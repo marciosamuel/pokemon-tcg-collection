@@ -97,7 +97,7 @@ export function ExploreScreen() {
   const browsing = !query.trim() && !openSet;
 
   const header = (
-    <View style={{ gap: 12, paddingBottom: 12 }}>
+    <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         {picker ? <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} /> : null}
         <View style={{ flex: 1 }}>
@@ -130,17 +130,20 @@ export function ExploreScreen() {
     </View>
   );
 
-  const pad = { padding: 20, paddingTop: insets.top + 16, paddingBottom: 40 };
+  // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
+  const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
   if (browsing) {
     return (
       <Screen>
+        {header}
         <FlatList
           key="sets"
+          style={{ flex: 1 }}
           contentContainerStyle={pad}
           data={sets}
           keyExtractor={(s) => s.id}
-          ListHeaderComponent={header}
+          keyboardShouldPersistTaps="handled"
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           ListEmptyComponent={<ActivityIndicator color={p.link} />}
           renderItem={({ item }) => (
@@ -171,15 +174,16 @@ export function ExploreScreen() {
 
   return (
     <Screen>
+      {header}
       <FlatList
         key="results"
+        style={{ flex: 1 }}
         contentContainerStyle={pad}
         data={shown}
         numColumns={3}
         columnWrapperStyle={{ gap: 12 }}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         keyExtractor={(c) => c.id}
-        ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
           loading ? (

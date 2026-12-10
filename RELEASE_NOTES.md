@@ -6,3 +6,4 @@ Venda e troca com mais detalhes.
 - Atalho "Vender cartas" no início e texto de venda editável em Ajustes
 - O CSV do backup passa a levar estado e preço
 - Marcadores em cada carta da coleção e da busca: Tenho, Troca e Quero, com a quantidade
+- Correção: o teclado não fecha mais ao digitar ou apagar na busca

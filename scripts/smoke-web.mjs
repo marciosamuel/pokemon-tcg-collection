@@ -91,6 +91,21 @@ await step('08-deck-import', async () => {
   await page.getByText('Adicionar cartas').waitFor();
 });
 await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await page.getByText('Delta Reign').waitFor(); await tap('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
+await step('09b-search-focus', async () => {
+  // The search field must keep focus when the list under it switches between sets and results.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar');
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)');
+  await input.click();
+  await page.keyboard.type('h');
+  await page.getByText('Só as que não tenho').waitFor();
+  const focused = () => page.evaluate(() => document.activeElement?.tagName === 'INPUT');
+  if (!(await focused())) throw new Error('search field lost focus after the first letter');
+  await page.keyboard.type('on');
+  await page.getByText('Honchkrow').first().waitFor();
+  await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace');
+  await page.getByText('Expansões').waitFor();
+  if (!(await focused())) throw new Error('search field lost focus after clearing');
+});
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Novo fichário'); await tap('Master set'); await tap('Delta Reign'); await tap('Criar fichário');
