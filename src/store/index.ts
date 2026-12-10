@@ -1,0 +1,218 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Card, CardState, Deck, Lang, Owned, Settings, UserList } from '../types';
+
+export const DEFAULT_WANT_TEMPLATE =
+  'Olá! Estou procurando estas cartas de Pokémon TCG:\n\n{lista}\n\nSe tiver alguma, me chama! 🙏';
+export const DEFAULT_TRADE_TEMPLATE =
+  'Olá! Tenho estas cartas de Pokémon TCG disponíveis para troca:\n\n{lista}\n\nSe interessar alguma, me chama! 🤝';
+
+export const ownedKey = (cardId: string, lang: Lang) => `${cardId}|${lang}`;
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export type PersistedData = {
+  cards: Record<string, Card>;
+  owned: Record<string, Owned>;
+  states: Record<string, CardState>;
+  lists: UserList[];
+  decks: Deck[];
+  settings: Settings;
+};
+
+type Actions = {
+  upsertCards: (cards: Card[]) => void;
+  addOwned: (cardId: string, lang: Lang, delta: number) => void;
+  addTrade: (cardId: string, lang: Lang, delta: number) => void;
+  setWant: (cardId: string, want: number) => void;
+  addWant: (cardId: string, delta: number) => void;
+  toggleList: (cardId: string, listId: string, on?: boolean) => void;
+  createList: (list: Omit<UserList, 'id'>) => string;
+  updateList: (id: string, patch: Partial<Omit<UserList, 'id'>>) => void;
+  deleteList: (id: string) => void;
+  createDeck: (name: string, cards?: Deck['cards'], color?: string) => string;
+  updateDeck: (id: string, patch: Partial<Omit<Deck, 'id' | 'createdAt'>>) => void;
+  deleteDeck: (id: string) => void;
+  setDeckQty: (deckId: string, cardId: string, qty: number) => void;
+  setSettings: (patch: Partial<Settings>) => void;
+  replaceAll: (data: PersistedData) => void;
+};
+
+export type Store = PersistedData & Actions;
+
+const ensureState = (states: Record<string, CardState>, cardId: string): CardState =>
+  states[cardId] ?? { want: 0, lists: [], addedAt: Date.now() };
+
+export const initialData = (): PersistedData => ({
+  cards: {},
+  owned: {},
+  states: {},
+  lists: [
+    { id: 'favoritos', name: 'Favoritos', color: '#E0528F', kind: 'custom', pockets: 9, columns: 3, sort: 'pokedex' },
+    { id: 'dark', name: 'Dark', color: '#1F4E63', kind: 'custom', pockets: 12, columns: 4, sort: 'pokedex' },
+  ],
+  decks: [],
+  settings: {
+    theme: 'system',
+    defaultLang: 'PT',
+    whatsappWantTemplate: DEFAULT_WANT_TEMPLATE,
+    whatsappTradeTemplate: DEFAULT_TRADE_TEMPLATE,
+  },
+});
+
+export const useStore = create<Store>()(
+  persist(
+    (set, get) => ({
+      ...initialData(),
+
+      upsertCards: (cards) =>
+        set((s) => {
+          const next = { ...s.cards };
+          for (const c of cards) {
+            const prev = next[c.id];
+            next[c.id] = prev ? { ...prev, ...stripUndefined(c), detailed: prev.detailed || c.detailed } : c;
+          }
+          return { cards: next };
+        }),
+
+      addOwned: (cardId, lang, delta) =>
+        set((s) => {
+          const key = ownedKey(cardId, lang);
+          const prev = s.owned[key] ?? { cardId, lang, qty: 0, trade: 0 };
+          const qty = Math.max(0, prev.qty + delta);
+          const owned = { ...s.owned };
+          if (qty === 0 && prev.trade === 0) delete owned[key];
+          else owned[key] = { ...prev, qty, trade: Math.min(prev.trade, qty) };
+          const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
+          return { owned, states };
+        }),
+
+      addTrade: (cardId, lang, delta) =>
+        set((s) => {
+          const key = ownedKey(cardId, lang);
+          const prev = s.owned[key] ?? { cardId, lang, qty: 0, trade: 0 };
+          const trade = Math.max(0, prev.trade + delta);
+          // Marking for trade implies owning at least that many copies.
+          const qty = Math.max(prev.qty, trade);
+          const owned = { ...s.owned };
+          if (qty === 0) delete owned[key];
+          else owned[key] = { ...prev, qty, trade };
+          const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
+          return { owned, states };
+        }),
+
+      setWant: (cardId, want) =>
+        set((s) => ({
+          states: { ...s.states, [cardId]: { ...ensureState(s.states, cardId), want: Math.max(0, want) } },
+        })),
+
+      addWant: (cardId, delta) => {
+        const cur = get().states[cardId]?.want ?? 0;
+        get().setWant(cardId, cur + delta);
+      },
+
+      toggleList: (cardId, listId, on) =>
+        set((s) => {
+          const st = ensureState(s.states, cardId);
+          const has = st.lists.includes(listId);
+          const want = on ?? !has;
+          const lists = want ? (has ? st.lists : [...st.lists, listId]) : st.lists.filter((l) => l !== listId);
+          const userLists = s.lists.map((l) => {
+            if (l.id !== listId || !l.order) return l;
+            const order = want ? (l.order.includes(cardId) ? l.order : [...l.order, cardId]) : l.order.filter((x) => x !== cardId);
+            return { ...l, order };
+          });
+          return { states: { ...s.states, [cardId]: { ...st, lists } }, lists: userLists };
+        }),
+
+      createList: (list) => {
+        const id = uid();
+        set((s) => ({ lists: [...s.lists, { ...list, id }] }));
+        return id;
+      },
+
+      updateList: (id, patch) => set((s) => ({ lists: s.lists.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+
+      deleteList: (id) =>
+        set((s) => {
+          const states: Record<string, CardState> = {};
+          for (const [k, v] of Object.entries(s.states)) states[k] = { ...v, lists: v.lists.filter((l) => l !== id) };
+          return { lists: s.lists.filter((l) => l.id !== id), states };
+        }),
+
+      createDeck: (name, cards = [], color) => {
+        const id = uid();
+        const now = Date.now();
+        set((s) => ({ decks: [...s.decks, { id, name, cards, color, createdAt: now, updatedAt: now }] }));
+        return id;
+      },
+
+      updateDeck: (id, patch) =>
+        set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)) })),
+
+      deleteDeck: (id) => set((s) => ({ decks: s.decks.filter((d) => d.id !== id) })),
+
+      setDeckQty: (deckId, cardId, qty) =>
+        set((s) => ({
+          decks: s.decks.map((d) => {
+            if (d.id !== deckId) return d;
+            const exists = d.cards.some((c) => c.cardId === cardId);
+            let cards = exists
+              ? d.cards.map((c) => (c.cardId === cardId ? { ...c, qty } : c))
+              : [...d.cards, { cardId, qty }];
+            cards = cards.filter((c) => c.qty > 0);
+            return { ...d, cards, updatedAt: Date.now() };
+          }),
+        })),
+
+      setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+
+      replaceAll: (data) => set(() => ({ ...initialData(), ...data })),
+    }),
+    {
+      name: 'pokedeck-store-v1',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s): PersistedData => ({
+        cards: s.cards,
+        owned: s.owned,
+        states: s.states,
+        lists: s.lists,
+        decks: s.decks,
+        settings: s.settings,
+      }),
+    },
+  ),
+);
+
+function stripUndefined<T extends object>(o: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  return out;
+}
+
+/** Total owned copies of a card across languages. */
+export function ownedCount(owned: Record<string, Owned>, cardId: string): number {
+  let n = 0;
+  for (const o of Object.values(owned)) if (o.cardId === cardId) n += o.qty;
+  return n;
+}
+
+export function tradeCount(owned: Record<string, Owned>, cardId: string): number {
+  let n = 0;
+  for (const o of Object.values(owned)) if (o.cardId === cardId) n += o.trade;
+  return n;
+}
+
+/** Owned copies indexed by card id (sum across languages). */
+export function ownedIndex(owned: Record<string, Owned>): Map<string, { qty: number; trade: number; langs: Set<Lang> }> {
+  const m = new Map<string, { qty: number; trade: number; langs: Set<Lang> }>();
+  for (const o of Object.values(owned)) {
+    const cur = m.get(o.cardId) ?? { qty: 0, trade: 0, langs: new Set<Lang>() };
+    cur.qty += o.qty;
+    cur.trade += o.trade;
+    if (o.qty > 0) cur.langs.add(o.lang);
+    m.set(o.cardId, cur);
+  }
+  return m;
+}

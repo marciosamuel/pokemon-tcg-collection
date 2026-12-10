@@ -1,0 +1,93 @@
+// UI smoke test in a browser with mocked APIs.
+// 1) npx expo export --platform web --output-dir /tmp/web  2) node scripts/smoke-web.mjs (needs playwright)
+
+import { chromium } from 'playwright';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+
+const root = '/tmp/web';
+const mime = { '.html': 'text/html', '.js': 'application/javascript', '.ttf': 'font/ttf', '.png': 'image/png', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  let p = path.join(root, decodeURIComponent(req.url.split('?')[0]));
+  if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(root, 'index.html');
+  res.writeHead(200, { 'content-type': mime[path.extname(p)] ?? 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+}).listen(8099);
+
+const sets = [
+  { id: 'me01', name: 'Mega Evolution', cardCount: { total: 188, official: 132 } },
+  { id: 'me05', name: 'Delta Reign', cardCount: { total: 250, official: 217 } },
+];
+const names = ['Inkay', 'Mega Malamar ex', 'Sableye', 'Umbreon', 'Ultra Ball', 'Boss\'s Orders', 'Darkness Energy', 'Murkrow', 'Honchkrow', 'Absol', 'Zorua', 'Zoroark', 'Deino', 'Hydreigon'];
+const setCards = (id) => names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
+const detail = (id) => {
+  const [sid, num] = id.split('-');
+  const i = parseInt(num, 10) - 60;
+  const s = sets.find((x) => x.id === sid);
+  return { id, localId: num, name: names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, set: { id: sid, name: s.name }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+};
+
+const browser = await chromium.launch();
+const T = 6000;
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark' });
+const page = await ctx.newPage(); page.setDefaultTimeout(6000);
+const errors = [];
+page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
+await page.route('https://api.tcgdex.net/**', (route) => {
+  const u = new URL(route.request().url());
+  const p = u.pathname.replace('/v2/en', '');
+  let body;
+  if (p === '/sets') body = sets;
+  else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, cards: setCards(id) }; }
+  else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
+  else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
+});
+await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
+await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
+
+const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/tmp/smoke/${name}.png` }); };
+const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
+const steps = [];
+const step = async (name, fn) => { try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n')[0]); await shot(name + '-fail').catch(() => {}); } };
+
+await page.goto('http://localhost:8099/');
+await step('01-home', async () => { await page.getByText('Fichários').first().waitFor({ timeout: 8000 }); });
+await step('02-import', async () => {
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await tap('Exemplo');
+  await tap('Procurar cartas');
+  await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
+});
+await step('03-import-done', async () => { await tap('Adicionar à coleção'); });
+await step('04-collection', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); });
+await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); });
+await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
+await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
+await step('08-deck-import', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tap('Importar lista'); await tap('Exemplo'); await tap('Procurar cartas');
+  await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
+  await tap('Criar deck');
+  await page.getByText('Adicionar cartas').waitFor();
+});
+await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await page.getByText('Delta Reign').waitFor(); await tap('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
+await step('10-master', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Novo fichário'); await tap('Master set'); await tap('Delta Reign'); await tap('Criar fichário');
+  await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
+});
+await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor(); });
+await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
+await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
+await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });
+await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
+await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });
+await step('14-home-final', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); });
+
+console.log(steps.join('\n'));
+console.log([...new Set(errors)].slice(0, 15).join('\n'));
+await browser.close();
+server.close();

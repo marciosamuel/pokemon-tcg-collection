@@ -1,0 +1,36 @@
+# Pokédeck
+
+App Android pessoal para gerenciar coleção, fichários e decks de Pokémon TCG.
+Feito com Expo (React Native) e TypeScript. Os dados ficam só no aparelho.
+
+## O que faz
+
+- Coleção com Tenho, Quero e Troca por idioma, filtros, ordenação e visão por expansão
+- Fichários: personalizado ou master set, capa por tipo, cor ou carta favorita, bolsos por página
+- Decks: validação de 60 cartas, aviso de rotação, faltantes, exportar no formato do TCG Live
+- Importar listas do TCG Live, Liga Pokémon, Limitless ou CSV
+- Compartilhar imagem e mensagem no WhatsApp, proxy em PDF (A4, 9 por folha)
+- Scanner por foto (OCR do rodapé da carta), preços de referência, links para Liga Pokémon e MYP Cards
+- Backup em ZIP e atualização pelo próprio app (GitHub Releases)
+
+## Como gerar uma versão nova
+
+1. Mude `version` no `package.json` e escreva as novidades em `RELEASE_NOTES.md`.
+2. Faça push na `main`. O workflow `Build APK` compila, cria a release `vX.Y.Z` e anexa o APK.
+3. O app instalado encontra a release e oferece a atualização na tela inicial.
+
+O APK é assinado com a chave de debug padrão, a menos que os secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` existam no repositório.
+Trocar de chave exige desinstalar e instalar de novo (use o backup em ZIP antes).
+
+## Desenvolvimento
+
+```bash
+npm install
+npm run typecheck
+npx expo prebuild --platform android   # gera a pasta android/
+npx expo run:android                   # precisa do Android SDK
+```
+
+Dados e imagens das cartas vêm da [TCGdex](https://tcgdex.dev). App não oficial, sem vínculo com
+The Pokémon Company, Nintendo, Creatures ou GAME FREAK.

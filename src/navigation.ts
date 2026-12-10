@@ -1,0 +1,34 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+export type ShareItem = { cardId: string; qty: number };
+
+export type RootStackParamList = {
+  Tabs: { screen?: keyof TabParamList } | undefined;
+  Card: { cardId: string };
+  Deck: { deckId: string };
+  Search: { deckId?: string; listId?: string; initial?: string };
+  Import: { target?: string };
+  Share: { kind: 'want' | 'trade'; title: string; items: ShareItem[] };
+  Lists: undefined;
+  ListEdit: { listId?: string };
+  Binder: { listId: string };
+  Settings: undefined;
+};
+
+export type TabParamList = {
+  Home: undefined;
+  Collection: undefined;
+  Scan: undefined;
+  Decks: undefined;
+  Explore: undefined;
+};
+
+export type StackProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace ReactNavigation {
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    interface RootParamList extends RootStackParamList {}
+  }
+}

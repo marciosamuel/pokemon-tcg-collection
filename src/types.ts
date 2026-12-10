@@ -1,0 +1,89 @@
+export type Lang = 'PT' | 'EN' | 'JP' | 'ES' | 'FR' | 'DE' | 'IT' | 'OUTRO';
+export const LANGS: Lang[] = ['PT', 'EN', 'JP', 'ES', 'FR', 'DE', 'IT', 'OUTRO'];
+
+export type Category = 'Pokemon' | 'Trainer' | 'Energy';
+
+/** Card metadata cached locally (comes from TCGdex). */
+export type Card = {
+  id: string; // TCGdex id, e.g. "me01-130"
+  name: string;
+  setId: string;
+  setCode: string; // TCG Live code, e.g. "MEG"
+  setName?: string;
+  number: string; // printed local id, e.g. "130" or "TG20"
+  image?: string; // TCGdex asset base url (without quality/extension)
+  category?: Category;
+  regulationMark?: string;
+  rarity?: string;
+  types?: string[];
+  stage?: string;
+  trainerType?: string;
+  energyType?: string;
+  dexId?: number[];
+  detailed?: boolean; // true once full detail was fetched
+};
+
+/** Copies owned of one card in one language. */
+export type Owned = {
+  cardId: string;
+  lang: Lang;
+  qty: number;
+  trade: number;
+};
+
+export type CardState = {
+  want: number;
+  lists: string[];
+  note?: string;
+  addedAt: number;
+};
+
+/** A physical accessory (sleeves, deck box, binder) with a display color. */
+export type Accessory = { name: string; color: string };
+
+export type ListKind = 'custom' | 'master';
+export type SortKey = 'pokedex' | 'type' | 'set' | 'rarity' | 'number' | 'name' | 'custom';
+
+/** A user collection, usually mapped to a physical binder. */
+export type UserList = {
+  id: string;
+  name: string;
+  color: string; // cover color (hex)
+  coverCardId?: string; // featured card shown on the cover
+  binder?: Accessory; // physical binder model
+  sleeve?: Accessory; // sleeves used inside the binder
+  kind?: ListKind; // default 'custom'
+  setId?: string; // master set only (TCGdex set id)
+  setName?: string;
+  setTotal?: number;
+  pockets?: number; // cards per page (e.g. 9 for 3x3, 12 for 4x3)
+  columns?: number; // columns per page
+  sort?: SortKey;
+  order?: string[]; // manual order of card ids (sort = 'custom')
+};
+
+export type DeckCard = { cardId: string; qty: number };
+
+export type Deck = {
+  id: string;
+  name: string;
+  color?: string; // cover color (hex)
+  coverCardId?: string;
+  sleeve?: Accessory; // shields
+  deckbox?: Accessory;
+  cards: DeckCard[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type ThemePref = 'system' | 'light' | 'dark';
+
+export type Settings = {
+  theme: ThemePref;
+  defaultLang: Lang;
+  whatsappWantTemplate: string;
+  whatsappTradeTemplate: string;
+};
+
+/** Built-in filters + user lists. */
+export type ViewKey = 'all' | 'have' | 'want' | 'trade' | `list:${string}`;

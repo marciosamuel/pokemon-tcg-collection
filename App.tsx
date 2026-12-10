@@ -1,0 +1,106 @@
+import { SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StatusBar } from 'expo-status-bar';
+import React from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Icon, type IconName } from './src/components/Icon';
+import type { RootStackParamList, TabParamList } from './src/navigation';
+import { BinderScreen } from './src/screens/BinderScreen';
+import { CardScreen } from './src/screens/CardScreen';
+import { CollectionScreen } from './src/screens/CollectionScreen';
+import { DeckScreen } from './src/screens/DeckScreen';
+import { DecksScreen } from './src/screens/DecksScreen';
+import { ExploreScreen } from './src/screens/ExploreScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { ImportScreen } from './src/screens/ImportScreen';
+import { ListEditScreen, ListsScreen } from './src/screens/ListsScreen';
+import { ScanScreen } from './src/screens/ScanScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { ShareScreen } from './src/screens/ShareScreen';
+import { usePalette } from './src/theme';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<TabParamList>();
+
+const TAB_ICONS: Record<keyof TabParamList, IconName> = {
+  Home: 'home',
+  Collection: 'book',
+  Scan: 'scan',
+  Decks: 'decks',
+  Explore: 'search',
+};
+
+function Tabs() {
+  const p = usePalette();
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: p.dark ? p.accent : p.link,
+        tabBarInactiveTintColor: p.muted,
+        tabBarStyle: { backgroundColor: p.dark ? '#0F1528' : p.surface, borderTopColor: p.border, height: 70, paddingTop: 6 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarIcon: ({ color }) =>
+          route.name === 'Scan' ? (
+            <View
+              style={{
+                width: 54,
+                height: 54,
+                borderRadius: 18,
+                backgroundColor: p.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: -4,
+                elevation: 6,
+              }}
+            >
+              <Icon name="scan" size={24} color={p.onAccent} />
+            </View>
+          ) : (
+            <Icon name={TAB_ICONS[route.name]} size={22} color={color} />
+          ),
+      })}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Início' }} />
+      <Tab.Screen name="Collection" component={CollectionScreen} options={{ title: 'Coleção' }} />
+      <Tab.Screen name="Scan" component={ScanScreen} options={{ title: '', tabBarAccessibilityLabel: 'Escanear carta' }} />
+      <Tab.Screen name="Decks" component={DecksScreen} options={{ title: 'Decks' }} />
+      <Tab.Screen name="Explore" component={ExploreScreen} options={{ title: 'Buscar' }} />
+    </Tab.Navigator>
+  );
+}
+
+export default function App() {
+  const p = usePalette();
+  const [fontsLoaded] = useFonts({ SpaceGrotesk_700Bold });
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
+  const base = p.dark ? DarkTheme : DefaultTheme;
+  return (
+    <SafeAreaProvider>
+      <NavigationContainer
+        theme={{ ...base, colors: { ...base.colors, background: p.bg, card: p.surface, text: p.text, border: p.border, primary: p.link } }}
+      >
+        <StatusBar style={p.dark ? 'light' : 'dark'} />
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
+          <Stack.Screen name="Tabs" component={Tabs} />
+          <Stack.Screen
+            name="Card"
+            component={CardScreen}
+            options={{ headerShown: true, title: 'Carta', headerStyle: { backgroundColor: p.bg }, headerTintColor: p.text, headerShadowVisible: false }}
+          />
+          <Stack.Screen name="Deck" component={DeckScreen} />
+          <Stack.Screen name="Search" component={ExploreScreen} />
+          <Stack.Screen name="Import" component={ImportScreen} />
+          <Stack.Screen name="Share" component={ShareScreen} />
+          <Stack.Screen name="Lists" component={ListsScreen} />
+          <Stack.Screen name="ListEdit" component={ListEditScreen} />
+          <Stack.Screen name="Binder" component={BinderScreen} />
+          <Stack.Screen name="Settings" component={SettingsScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
+}

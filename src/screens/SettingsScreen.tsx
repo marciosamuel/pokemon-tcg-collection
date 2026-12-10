@@ -1,0 +1,160 @@
+import * as Linking from 'expo-linking';
+import React, { useState } from 'react';
+import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Body, Button, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
+import type { StackProps } from '../navigation';
+import { DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
+import { usePalette } from '../theme';
+import { LANGS, type ThemePref } from '../types';
+import { exportBackupZip, importBackupZip } from '../utils/backup';
+import { checkForUpdate, currentVersion, downloadAndInstall, REPO } from '../utils/updater';
+
+export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const settings = useStore((s) => s.settings);
+  const { setSettings } = useStore.getState();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const doExport = async () => {
+    setBusy('export');
+    try {
+      await exportBackupZip();
+    } catch (e) {
+      Alert.alert('Não deu para exportar', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doImport = () =>
+    Alert.alert('Restaurar backup?', 'Isso substitui toda a coleção, fichários e decks que estão no app agora.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Escolher arquivo',
+        onPress: async () => {
+          setBusy('import');
+          try {
+            const msg = await importBackupZip();
+            if (msg) Alert.alert('Backup restaurado', msg);
+          } catch (e) {
+            Alert.alert('Não deu para restaurar', (e as Error).message);
+          } finally {
+            setBusy(null);
+          }
+        },
+      },
+    ]);
+
+  const doUpdate = async () => {
+    setBusy('update');
+    try {
+      const info = await checkForUpdate();
+      if (!info) {
+        Alert.alert('Tudo em dia', `Você já está na versão mais recente (${currentVersion()}).`);
+        return;
+      }
+      Alert.alert(`Versão ${info.version} disponível`, info.notes || 'Nova versão do Pokédeck.', [
+        { text: 'Depois', style: 'cancel' },
+        {
+          text: 'Baixar e instalar',
+          onPress: async () => {
+            setBusy('update');
+            try {
+              await downloadAndInstall(info);
+            } catch (e) {
+              Alert.alert('Não deu para atualizar', (e as Error).message);
+            } finally {
+              setBusy(null);
+            }
+          },
+        },
+      ]);
+    } catch (e) {
+      Alert.alert('Não deu para checar', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const area = {
+    minHeight: 110,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: p.border,
+    backgroundColor: p.bg,
+    color: p.text,
+    padding: 12,
+    fontSize: 14,
+  } as const;
+  const themes: [ThemePref, string][] = [
+    ['system', 'Do sistema'],
+    ['light', 'Claro'],
+    ['dark', 'Escuro'],
+  ];
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 60, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
+          <Title style={{ flex: 1 }}>Ajustes</Title>
+        </View>
+
+        <Card_>
+          <H2>Tema</H2>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {themes.map(([k, label]) => (
+              <Chip key={k} label={label} active={settings.theme === k} onPress={() => setSettings({ theme: k })} />
+            ))}
+          </View>
+        </Card_>
+
+        <Card_>
+          <H2>Idioma padrão das cartas</H2>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {LANGS.map((l) => (
+              <Chip key={l} label={l} active={settings.defaultLang === l} onPress={() => setSettings({ defaultLang: l })} />
+            ))}
+          </View>
+        </Card_>
+
+        <Card_>
+          <H2>Backup</H2>
+          <Muted>O ZIP leva coleção, fichários, decks e ajustes, mais um CSV e os decks em texto para abrir em qualquer lugar.</Muted>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Exportar ZIP" icon="upload" style={{ flex: 1 }} loading={busy === 'export'} onPress={doExport} />
+            <Button label="Restaurar" icon="download" variant="secondary" style={{ flex: 1 }} loading={busy === 'import'} onPress={doImport} />
+          </View>
+        </Card_>
+
+        <Card_>
+          <H2>Mensagens do WhatsApp</H2>
+          <Muted>Use {'{lista}'} onde a lista de cartas deve entrar.</Muted>
+          <Body style={{ fontWeight: '600' }}>Quando procuro cartas</Body>
+          <TextInput multiline textAlignVertical="top" style={area} value={settings.whatsappWantTemplate} onChangeText={(t) => setSettings({ whatsappWantTemplate: t })} />
+          <Body style={{ fontWeight: '600' }}>Quando ofereço trocas</Body>
+          <TextInput multiline textAlignVertical="top" style={area} value={settings.whatsappTradeTemplate} onChangeText={(t) => setSettings({ whatsappTradeTemplate: t })} />
+          <Button
+            small
+            variant="ghost"
+            label="Voltar aos textos padrão"
+            onPress={() => setSettings({ whatsappWantTemplate: DEFAULT_WANT_TEMPLATE, whatsappTradeTemplate: DEFAULT_TRADE_TEMPLATE })}
+          />
+        </Card_>
+
+        <Card_>
+          <H2>Atualizações</H2>
+          <Muted>Versão instalada: {currentVersion()}</Muted>
+          <Button label="Procurar atualização" icon="refresh" loading={busy === 'update'} onPress={doUpdate} />
+          <Button small variant="ghost" label="Ver versões no GitHub" onPress={() => Linking.openURL(`https://github.com/${REPO}/releases`)} />
+        </Card_>
+
+        <Muted style={{ textAlign: 'center', fontSize: 12 }}>
+          App pessoal e não oficial. Dados e imagens das cartas vêm da TCGdex. Pokémon e os nomes das cartas são marcas de seus donos.
+        </Muted>
+      </ScrollView>
+    </Screen>
+  );
+}

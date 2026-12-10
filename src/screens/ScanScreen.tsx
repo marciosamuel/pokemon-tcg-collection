@@ -1,0 +1,132 @@
+import { useNavigation } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
+import React, { useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, ToastAndroid, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '../components/Icon';
+import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title } from '../components/ui';
+import { useOwnedIndex } from '../hooks';
+import { useStore } from '../store';
+import { usePalette } from '../theme';
+import { LANGS, type Lang } from '../types';
+import { cardCode } from '../utils/format';
+import { nameGuesses, scanCard, type ScanHit } from '../utils/scan';
+
+export function ScanScreen() {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const nav = useNavigation();
+  const defaultLang = useStore((s) => s.settings.defaultLang);
+  const idx = useOwnedIndex();
+  const [lang, setLang] = useState<Lang>(defaultLang);
+  const [busy, setBusy] = useState(false);
+  const [hits, setHits] = useState<ScanHit[] | null>(null);
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [session, setSession] = useState(0);
+
+  const run = async (camera: boolean) => {
+    try {
+      if (camera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Câmera bloqueada', 'Libere a câmera nas permissões do app para escanear cartas.');
+          return;
+        }
+      }
+      const res = camera
+        ? await ImagePicker.launchCameraAsync({ quality: 0.9 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (res.canceled || !res.assets?.length) return;
+      setBusy(true);
+      setHits(null);
+      const out = await scanCard(res.assets[0].uri);
+      useStore.getState().upsertCards(out.hits.map((h) => h.card));
+      setHits(out.hits);
+      setGuesses(nameGuesses(out.text.split('\n')).slice(0, 4));
+    } catch (e) {
+      Alert.alert('Não deu para ler a foto', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = (hit: ScanHit, what: 'have' | 'want' | 'trade') => {
+    const s = useStore.getState();
+    if (what === 'have') s.addOwned(hit.card.id, lang, 1);
+    else if (what === 'trade') s.addTrade(hit.card.id, lang, 1);
+    else s.addWant(hit.card.id, 1);
+    setSession((n) => n + 1);
+    ToastAndroid.show(`${hit.card.name} adicionada`, ToastAndroid.SHORT);
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 40, gap: 16 }}>
+        <View>
+          <Title>Escanear</Title>
+          <Muted>Fotografe a carta inteira, com o rodapé bem visível.</Muted>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label="Tirar foto" icon="scan" variant="accent" style={{ flex: 1 }} loading={busy} onPress={() => run(true)} />
+          <Button label="Galeria" icon="image" variant="secondary" style={{ flex: 1 }} disabled={busy} onPress={() => run(false)} />
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Muted>Idioma das cartas que vou adicionar</Muted>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {LANGS.map((l) => (
+              <Chip key={l} label={l} active={lang === l} onPress={() => setLang(l)} />
+            ))}
+          </View>
+        </View>
+
+        {session ? <Muted>{session} cartas adicionadas nesta sessão.</Muted> : null}
+
+        {hits === null && !busy ? (
+          <Card_>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+              <Icon name="info" size={18} color={p.muted} />
+              <H2>Como funciona</H2>
+            </View>
+            <Body style={{ color: p.muted, fontSize: 14 }}>
+              O app lê o código da coleção e o número impressos no canto de baixo da carta (por exemplo DLR 069/217) e encontra a carta exata. Boa luz e
+              foto sem reflexo ajudam bastante.
+            </Body>
+          </Card_>
+        ) : null}
+
+        {hits && !hits.length ? (
+          <Empty icon="scan" title="Não consegui identificar" text="Tente outra foto mais de perto do rodapé, ou busque pelo nome.">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+              {guesses.map((g) => (
+                <Chip key={g} label={`Buscar "${g}"`} onPress={() => nav.navigate('Search', { initial: g })} />
+              ))}
+            </View>
+          </Empty>
+        ) : null}
+
+        {hits?.map((h, i) => (
+          <Card_ key={h.card.id}>
+            <Pressable style={{ flexDirection: 'row', gap: 14 }} onPress={() => nav.navigate('Card', { cardId: h.card.id })}>
+              <CardImage card={h.card} quality="high" style={{ width: 96 }} />
+              <View style={{ flex: 1, gap: 4 }}>
+                {i === 0 ? <Text style={{ fontSize: 11, fontWeight: '800', color: p.success, letterSpacing: 0.5 }}>MELHOR RESULTADO</Text> : null}
+                <H2>{h.card.name}</H2>
+                <Muted>
+                  {cardCode(h.card)} · {h.card.setName ?? ''}
+                </Muted>
+                <Muted>Você tem {idx.get(h.card.id)?.qty ?? 0}</Muted>
+              </View>
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button small label="+1 Tenho" icon="plus" style={{ flex: 1 }} onPress={() => add(h, 'have')} />
+              <Button small label="+1 Quero" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'want')} />
+              <Button small label="+1 Troca" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'trade')} />
+            </View>
+          </Card_>
+        ))}
+      </ScrollView>
+    </Screen>
+  );
+}

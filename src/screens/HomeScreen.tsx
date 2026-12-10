@@ -1,0 +1,238 @@
+import { useNavigation } from '@react-navigation/native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccessoryLine, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
+import { Icon } from '../components/Icon';
+import { Logo } from '../components/Logo';
+import { Body, Button, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
+import { binderLabel, useListProgress, useOwnedIndex } from '../hooks';
+import { useStore } from '../store';
+import { chip, HEADING, usePalette } from '../theme';
+import type { Deck, UserList } from '../types';
+import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
+
+function BinderTile({ list }: { list: UserList }) {
+  const nav = useNavigation();
+  const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
+  const [owned, total] = useListProgress(list);
+  const kind = list.kind === 'master' ? 'Master set' : `${owned} de ${total}`;
+  return (
+    <CoverTile
+      color={list.color || DEFAULT_COVER}
+      card={cover}
+      sleeve={list.sleeve?.color}
+      title={list.name}
+      meta={`${list.kind === 'master' && total ? `${owned} de ${total}` : kind} · ${list.binder?.name || binderLabel(list)}`}
+      progress={total ? owned / total : 0}
+      onPress={() => nav.navigate('Binder', { listId: list.id })}
+      onLongPress={() => nav.navigate('ListEdit', { listId: list.id })}
+    />
+  );
+}
+
+export function DeckRow({ deck }: { deck: Deck }) {
+  const p = usePalette();
+  const nav = useNavigation();
+  const idx = useOwnedIndex();
+  const cover = useStore((s) => s.cards[deck.coverCardId ?? deck.cards[0]?.cardId ?? '']);
+  const total = deck.cards.reduce((a, c) => a + c.qty, 0);
+  const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, idx.get(c.cardId)?.qty ?? 0), 0);
+  const ok = chip('green', p);
+  const miss = chip('blue', p);
+  return (
+    <Pressable
+      onPress={() => nav.navigate('Deck', { deckId: deck.id })}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        backgroundColor: p.surface,
+        borderWidth: 1,
+        borderColor: p.border,
+        borderRadius: 20,
+        padding: 10,
+      }}
+    >
+      <View style={{ width: 64, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <FeaturedCard card={cover} width={36} tilt={-6} sleeve={deck.sleeve?.color} />
+      </View>
+      <View style={{ flex: 1, gap: 5 }}>
+        <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>
+          {deck.name}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ok.bg }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: ok.fg }}>Tenho {have}</Text>
+          </View>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: miss.bg }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: miss.fg }}>{total - have ? `Faltam ${total - have}` : 'Tenho todas'}</Text>
+          </View>
+        </View>
+        <AccessoryLine items={[['shield', deck.sleeve], ['box', deck.deckbox]]} />
+      </View>
+      <Text style={{ fontFamily: HEADING, fontSize: 15, color: total === 60 ? p.muted : p.danger, paddingRight: 6 }}>{total}</Text>
+    </Pressable>
+  );
+}
+
+export function HomeScreen() {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const nav = useNavigation();
+  const lists = useStore((s) => s.lists);
+  const decks = useStore((s) => s.decks);
+  const owned = useStore((s) => s.owned);
+  const states = useStore((s) => s.states);
+  const [update, setUpdate] = useState<ReleaseInfo | null>(null);
+  const [installing, setInstalling] = useState(false);
+
+  useEffect(() => {
+    checkForUpdate().then(setUpdate).catch(() => undefined);
+  }, []);
+
+  const stats = useMemo(() => {
+    let total = 0;
+    let trade = 0;
+    for (const o of Object.values(owned)) {
+      total += o.qty;
+      trade += o.trade;
+    }
+    let want = 0;
+    for (const st of Object.values(states)) want += st.want;
+    return { total, trade, want };
+  }, [owned, states]);
+
+  const Stat = ({ value, label, color, view }: { value: number; label: string; color: string; view: string }) => (
+    <Pressable
+      onPress={() => nav.navigate('Tabs', { screen: 'Collection' })}
+      accessibilityLabel={`${value} ${label} (${view})`}
+      style={{ flex: 1, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 }}
+    >
+      <Text style={{ fontFamily: HEADING, fontSize: 24, color }}>{value}</Text>
+      <Muted style={{ fontSize: 12 }}>{label}</Muted>
+    </Pressable>
+  );
+
+  const install = async () => {
+    if (!update) return;
+    setInstalling(true);
+    try {
+      await downloadAndInstall(update);
+    } catch (e) {
+      Alert.alert('Não deu para atualizar', (e as Error).message);
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 40, gap: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Logo size={40} />
+            <Title style={{ fontSize: 26 }}>Pokédeck</Title>
+          </View>
+          <IconButton icon="settings" label="Ajustes" onPress={() => nav.navigate('Settings')} />
+        </View>
+
+        {update ? (
+          <View style={{ backgroundColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+              <Icon name="download" size={20} color={p.onAccent} />
+              <Text style={{ flex: 1, color: p.onAccent, fontWeight: '700', fontSize: 15 }}>Versão {update.version} disponível</Text>
+            </View>
+            {update.notes ? (
+              <Text numberOfLines={4} style={{ color: p.onAccent, fontSize: 13 }}>
+                {update.notes}
+              </Text>
+            ) : null}
+            <Button label="Baixar e instalar" variant="secondary" loading={installing} onPress={install} />
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Stat value={stats.total} label="cartas" color={p.dark ? '#FFD23F' : '#B07A00'} view="Tenho" />
+          <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="Quero" />
+          <Stat value={stats.trade} label="para troca" color={p.dark ? '#FF7A8A' : '#D4283C'} view="Troca" />
+        </View>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <H2>Fichários</H2>
+          <Pressable onPress={() => nav.navigate('Lists')} hitSlop={10}>
+            <Body style={{ color: p.link, fontWeight: '600', fontSize: 13 }}>Gerenciar</Body>
+          </Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
+          {lists.map((l) => (
+            <BinderTile key={l.id} list={l} />
+          ))}
+          <Pressable
+            onPress={() => nav.navigate('ListEdit', {})}
+            style={{
+              width: 150,
+              height: 206,
+              borderRadius: 22,
+              borderWidth: 1.5,
+              borderStyle: 'dashed',
+              borderColor: p.muted,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <Icon name="plus" size={24} color={p.muted} />
+            <Muted style={{ fontWeight: '600' }}>Novo fichário</Muted>
+          </Pressable>
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <H2>Decks</H2>
+          <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Decks' })} hitSlop={10}>
+            <Body style={{ color: p.link, fontWeight: '600', fontSize: 13 }}>Ver todos</Body>
+          </Pressable>
+        </View>
+        {decks.length ? (
+          <View style={{ gap: 10 }}>
+            {decks.slice(0, 4).map((d) => (
+              <DeckRow key={d.id} deck={d} />
+            ))}
+          </View>
+        ) : (
+          <Empty icon="decks" title="Nenhum deck ainda" text="Monte um deck ou importe uma lista do TCG Live.">
+            <Button small label="Importar lista" icon="download" onPress={() => nav.navigate('Import', { target: 'deck' })} />
+          </Empty>
+        )}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip label="Importar lista" onPress={() => nav.navigate('Import', {})} />
+          <Chip
+            label="Pedir cartas no WhatsApp"
+            onPress={() =>
+              nav.navigate('Share', {
+                kind: 'want',
+                title: 'Cartas que procuro',
+                items: Object.entries(states)
+                  .filter(([, st]) => st.want > 0)
+                  .map(([cardId, st]) => ({ cardId, qty: st.want })),
+              })
+            }
+          />
+          <Chip
+            label="Oferecer trocas"
+            onPress={() =>
+              nav.navigate('Share', {
+                kind: 'trade',
+                title: 'Cartas para troca',
+                items: Object.values(owned)
+                  .filter((o) => o.trade > 0)
+                  .map((o) => ({ cardId: o.cardId, qty: o.trade })),
+              })
+            }
+          />
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}

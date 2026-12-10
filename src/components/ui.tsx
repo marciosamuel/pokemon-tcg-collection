@@ -1,0 +1,315 @@
+import { Image } from 'expo-image';
+import React from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { imageUrl } from '../api/tcgdex';
+import { chip, usePalette } from '../theme';
+import type { Card } from '../types';
+import { cardCode } from '../utils/format';
+import { EnergyPattern } from './EnergyPattern';
+import { Icon, type IconName } from './Icon';
+
+export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
+  const p = usePalette();
+  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
+}
+
+export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
+  const p = usePalette();
+  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: p.text }, style]}>{children}</Text>;
+}
+
+export function Muted({ children, style, numberOfLines }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  const p = usePalette();
+  return (
+    <Text numberOfLines={numberOfLines} style={[{ fontSize: 13, color: p.muted }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+export function Body({ children, style, numberOfLines }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  const p = usePalette();
+  return (
+    <Text numberOfLines={numberOfLines} style={[{ fontSize: 15, color: p.text }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+type BtnProps = {
+  label: string;
+  onPress?: () => void;
+  icon?: IconName;
+  variant?: 'primary' | 'secondary' | 'accent' | 'danger' | 'ghost';
+  loading?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  small?: boolean;
+};
+
+export function Button({ label, onPress, icon, variant = 'primary', loading, disabled, style, small }: BtnProps) {
+  const p = usePalette();
+  const colors = {
+    primary: { bg: p.primary, fg: p.onPrimary, border: p.primary },
+    accent: { bg: p.accent, fg: p.onAccent, border: p.accent },
+    secondary: { bg: p.surface, fg: p.text, border: p.border },
+    danger: { bg: p.surface, fg: p.danger, border: p.border },
+    ghost: { bg: 'transparent', fg: p.link, border: 'transparent' },
+  }[variant];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled || loading}
+      style={({ pressed }) => [
+        {
+          height: small ? 38 : 48,
+          paddingHorizontal: small ? 12 : 16,
+          borderRadius: 12,
+          backgroundColor: colors.bg,
+          borderWidth: 1,
+          borderColor: colors.border,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+        },
+        style,
+      ]}
+    >
+      {loading ? <ActivityIndicator color={colors.fg} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={colors.fg} /> : null}
+      <Text style={{ color: colors.fg, fontWeight: '600', fontSize: small ? 13 : 15 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function IconButton({ icon, onPress, label, color }: { icon: IconName; onPress: () => void; label: string; color?: string }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? p.surface2 : 'transparent',
+      })}
+    >
+      <Icon name={icon} size={22} color={color ?? p.text} />
+    </Pressable>
+  );
+}
+
+export function Chip({
+  label,
+  color = 'gray',
+  active,
+  onPress,
+  onLongPress,
+  count,
+  dot,
+}: {
+  label: string;
+  color?: string;
+  active?: boolean;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  count?: number;
+  dot?: string;
+}) {
+  const p = usePalette();
+  const c = chip(color, p);
+  const bg = active ? p.text : c.bg;
+  const fg = active ? p.bg : c.fg;
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={{ paddingHorizontal: 14, height: 36, borderRadius: 999, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+    >
+      {dot ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} /> : null}
+      <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+      {count !== undefined ? <Text style={{ color: fg, opacity: 0.7, fontSize: 12 }}>{count}</Text> : null}
+    </Pressable>
+  );
+}
+
+export function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
+  const p = usePalette();
+  const btn = {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: p.border,
+    backgroundColor: p.bg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Pressable accessibilityLabel="Diminuir" style={btn} onPress={() => onChange(Math.max(min, value - 1))}>
+        <Icon name="minus" size={16} color={p.text} />
+      </Pressable>
+      <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
+      <Pressable accessibilityLabel="Aumentar" style={btn} onPress={() => onChange(value + 1)}>
+        <Icon name="plus" size={16} color={p.text} />
+      </Pressable>
+    </View>
+  );
+}
+
+export function Input(props: TextInputProps & { icon?: IconName }) {
+  const p = usePalette();
+  const { icon, style, ...rest } = props;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 46,
+        paddingHorizontal: 14,
+        backgroundColor: p.surface,
+        borderWidth: 1,
+        borderColor: p.border,
+        borderRadius: 14,
+      }}
+    >
+      {icon ? <Icon name={icon} size={18} color={p.muted} /> : null}
+      <TextInput
+        placeholderTextColor={p.muted}
+        style={[{ flex: 1, fontSize: 15, color: p.text, paddingVertical: 10 }, style]}
+        {...rest}
+      />
+    </View>
+  );
+}
+
+export function Card_({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const p = usePalette();
+  return (
+    <View style={[{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 14, gap: 10 }, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function CardImage({
+  card,
+  quality = 'low',
+  style,
+  onLoadEnd,
+}: {
+  card: Pick<Card, 'image' | 'name'>;
+  quality?: 'low' | 'high';
+  style?: StyleProp<ViewStyle>;
+  onLoadEnd?: () => void;
+}) {
+  const p = usePalette();
+  const src = imageUrl(card.image, quality);
+  return (
+    <View style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
+      {src ? (
+        <Image
+          source={src}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          cachePolicy="disk"
+          onLoadEnd={onLoadEnd}
+          recyclingKey={src}
+        />
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd}>
+          <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{card.name}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function Badge({ text, bg, fg }: { text: string | number; bg: string; fg: string }) {
+  return (
+    <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{text}</Text>
+    </View>
+  );
+}
+
+export function CardTile({
+  card,
+  owned,
+  want,
+  onPress,
+  onLongPress,
+  width,
+}: {
+  card: Card;
+  owned?: number;
+  want?: number;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  width: number;
+}) {
+  const p = usePalette();
+  return (
+    <Pressable onPress={onPress} onLongPress={onLongPress} style={{ width, gap: 4 }}>
+      <View>
+        <CardImage card={card} />
+        <View style={{ position: 'absolute', top: 4, right: 4, gap: 4, alignItems: 'flex-end' }}>
+          {owned ? <Badge text={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {want ? <Badge text={`♡ ${want}`} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+        </View>
+      </View>
+      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
+        {card.name}
+      </Text>
+      <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
+        {cardCode(card)}
+        {card.regulationMark ? ` · ${card.regulationMark}` : ''}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function Empty({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: React.ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={{ alignItems: 'center', padding: 32, gap: 10 }}>
+      <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={28} color={p.muted} />
+      </View>
+      <H2>{title}</H2>
+      {text ? <Muted style={{ textAlign: 'center' }}>{text}</Muted> : null}
+      {children}
+    </View>
+  );
+}
+
+/** Full-screen background with the energy pattern. */
+export function Screen({ children }: { children: React.ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <EnergyPattern color={p.pattern} />
+      {children}
+    </View>
+  );
+}
