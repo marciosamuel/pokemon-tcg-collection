@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import { binderLabel, useListProgress, useOwnedIndex } from '../hooks';
-import { useStore } from '../store';
+import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList } from '../types';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
@@ -155,7 +155,7 @@ export function HomeScreen() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Stat value={stats.total} label="cartas" color={p.dark ? '#FFD23F' : '#B07A00'} view="Tenho" />
           <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="Quero" />
-          <Stat value={stats.trade} label="para troca" color={p.dark ? '#FF7A8A' : '#D4283C'} view="Troca" />
+          <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="Troca" />
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -219,18 +219,8 @@ export function HomeScreen() {
               })
             }
           />
-          <Chip
-            label="Oferecer trocas"
-            onPress={() =>
-              nav.navigate('Share', {
-                kind: 'trade',
-                title: 'Cartas para troca',
-                items: Object.values(owned)
-                  .filter((o) => o.trade > 0)
-                  .map((o) => ({ cardId: o.cardId, qty: o.trade })),
-              })
-            }
-          />
+          <Chip label="Oferecer trocas" onPress={() => nav.navigate('Share', { kind: 'trade', title: 'Cartas para troca', items: offerItems(owned) })} />
+          <Chip label="Vender cartas" onPress={() => nav.navigate('Share', { kind: 'sell', title: 'Cartas à venda', items: offerItems(owned) })} />
         </View>
       </ScrollView>
     </Screen>

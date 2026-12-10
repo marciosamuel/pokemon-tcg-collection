@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { fetchCard, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
@@ -8,7 +8,7 @@ import { Body, Button, CardImage, Card_, Chip, H2, Muted, Stepper, Title } from 
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
 import { usePalette } from '../theme';
-import { LANGS, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, LANGS, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl } from '../utils/format';
 
 function priceRows(pricing?: Pricing): { label: string; value: string }[] {
@@ -35,6 +35,45 @@ function priceRows(pricing?: Pricing): { label: string; value: string }[] {
   return rows;
 }
 
+/** Asking price field. Keeps the typed text locally so "5," is not rewritten while typing. */
+function PriceInput({ value, onChange }: { value?: number; onChange: (v?: number) => void }) {
+  const p = usePalette();
+  const [text, setText] = useState(value ? String(value).replace('.', ',') : '');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Muted>Preço por carta</Muted>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          height: 42,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: p.border,
+          backgroundColor: p.bg,
+          paddingHorizontal: 12,
+        }}
+      >
+        <Body style={{ fontWeight: '600' }}>R$</Body>
+        <TextInput
+          value={text}
+          placeholder="0,00"
+          placeholderTextColor={p.muted}
+          keyboardType="decimal-pad"
+          onChangeText={(t) => {
+            setText(t);
+            const n = parseFloat(t.replace(/\./g, '').replace(',', '.'));
+            onChange(Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined);
+          }}
+          style={{ flex: 1, minWidth: 0, color: p.text, fontSize: 15, padding: 0 }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
   const { cardId } = route.params;
@@ -44,7 +83,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
   const defaultLang = useStore((s) => s.settings.defaultLang);
-  const { addOwned, addTrade, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
+  const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
   const [loading, setLoading] = useState(true);
   const [extra, setExtra] = useState<{ illustrator?: string; hp?: number }>({});
@@ -157,13 +196,38 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       </Card_>
 
       <Card_>
-        <H2>Para troca</H2>
-        {shownLangs.map((lang) => (
-          <View key={lang} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Body style={{ fontWeight: '600', width: 70 }}>{lang}</Body>
-            <Stepper value={tradeOf(lang)} onChange={(v) => addTrade(cardId, lang, v - tradeOf(lang))} />
-          </View>
-        ))}
+        <H2>Para troca ou venda</H2>
+        {shownLangs.map((lang) => {
+          const offer = owned[ownedKey(cardId, lang)];
+          return (
+            <View key={lang} style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Body style={{ fontWeight: '600', width: 70 }}>{lang}</Body>
+                <Stepper value={tradeOf(lang)} onChange={(v) => addTrade(cardId, lang, v - tradeOf(lang))} />
+              </View>
+              {offer && offer.trade > 0 ? (
+                <>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {CONDITIONS.map((c) => (
+                      <Chip
+                        key={c}
+                        label={c}
+                        color="orange"
+                        active={offer.condition === c}
+                        onPress={() => setOffer(cardId, lang, { condition: offer.condition === c ? undefined : c })}
+                      />
+                    ))}
+                  </View>
+                  <Muted style={{ fontSize: 12 }}>
+                    {offer.condition ? `Estado: ${CONDITION_LABELS[offer.condition]}` : 'Escolha o estado da carta.'}
+                  </Muted>
+                  <PriceInput value={offer.price} onChange={(price) => setOffer(cardId, lang, { price })} />
+                </>
+              ) : null}
+            </View>
+          );
+        })}
+        <Muted style={{ fontSize: 12 }}>Estado, idioma, preço e quantidade entram na lista que você compartilha no WhatsApp.</Muted>
       </Card_>
 
       <Card_>

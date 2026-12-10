@@ -4,7 +4,7 @@ import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
-import { DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
+import { DEFAULT_SELL_TEMPLATE, DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type ThemePref } from '../types';
 import { exportBackupZip, importBackupZip } from '../utils/backup';
@@ -136,11 +136,25 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
           <TextInput multiline textAlignVertical="top" style={area} value={settings.whatsappWantTemplate} onChangeText={(t) => setSettings({ whatsappWantTemplate: t })} />
           <Body style={{ fontWeight: '600' }}>Quando ofereço trocas</Body>
           <TextInput multiline textAlignVertical="top" style={area} value={settings.whatsappTradeTemplate} onChangeText={(t) => setSettings({ whatsappTradeTemplate: t })} />
+          <Body style={{ fontWeight: '600' }}>Quando vendo cartas</Body>
+          <TextInput
+            multiline
+            textAlignVertical="top"
+            style={area}
+            value={settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE}
+            onChangeText={(t) => setSettings({ whatsappSellTemplate: t })}
+          />
           <Button
             small
             variant="ghost"
             label="Voltar aos textos padrão"
-            onPress={() => setSettings({ whatsappWantTemplate: DEFAULT_WANT_TEMPLATE, whatsappTradeTemplate: DEFAULT_TRADE_TEMPLATE })}
+            onPress={() =>
+              setSettings({
+                whatsappWantTemplate: DEFAULT_WANT_TEMPLATE,
+                whatsappTradeTemplate: DEFAULT_TRADE_TEMPLATE,
+                whatsappSellTemplate: DEFAULT_SELL_TEMPLATE,
+              })
+            }
           />
         </Card_>
 

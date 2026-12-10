@@ -6,7 +6,7 @@ import { FilterSheet } from '../components/FilterSheet';
 import { Icon } from '../components/Icon';
 import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, Screen, Title } from '../components/ui';
 import { emptyFilters, useGridWidth, useSetOrder, useViewItems, type Filters, type ViewItem } from '../hooks';
-import { useStore } from '../store';
+import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
 import { ensureDetails } from '../utils/details';
@@ -97,10 +97,11 @@ export function CollectionScreen() {
               nav.navigate('Share', {
                 kind: view === 'trade' || view === 'have' ? 'trade' : 'want',
                 title: view === 'want' ? 'Cartas que procuro' : view === 'trade' ? 'Cartas para troca' : currentList?.name ?? 'Minhas cartas',
-                items: items.map((it) => ({
-                  cardId: it.card.id,
-                  qty: view === 'want' ? it.want : view === 'trade' ? it.trade : Math.max(1, it.owned),
-                })),
+                items:
+                  view === 'trade'
+                    ? // One entry per language, with condition and price.
+                      offerItems(useStore.getState().owned, new Set(items.map((it) => it.card.id)))
+                    : items.map((it) => ({ cardId: it.card.id, qty: view === 'want' ? it.want : Math.max(1, it.owned) })),
               })
             }
           />
@@ -131,7 +132,7 @@ export function CollectionScreen() {
         <Chip label="Todas" active={view === 'all'} onPress={() => setView('all')} />
         <Chip label="Tenho" color="green" active={view === 'have'} onPress={() => setView('have')} />
         <Chip label="Quero" color="blue" active={view === 'want'} onPress={() => setView('want')} />
-        <Chip label="Troca" color="orange" active={view === 'trade'} onPress={() => setView('trade')} />
+        <Chip label="Troca e venda" color="orange" active={view === 'trade'} onPress={() => setView('trade')} />
         {lists.map((l) => (
           <Chip
             key={l.id}

@@ -23,12 +23,29 @@ export type Card = {
   detailed?: boolean; // true once full detail was fetched
 };
 
+/** Card condition grades, same scale Brazilian stores use. */
+export const CONDITIONS = ['M', 'NM', 'SP', 'MP', 'HP', 'D'] as const;
+export type Condition = (typeof CONDITIONS)[number];
+export const CONDITION_LABELS: Record<Condition, string> = {
+  M: 'Nova',
+  NM: 'Praticamente nova',
+  SP: 'Pouco jogada',
+  MP: 'Moderadamente jogada',
+  HP: 'Muito jogada',
+  D: 'Danificada',
+};
+
 /** Copies owned of one card in one language. */
 export type Owned = {
   cardId: string;
   lang: Lang;
   qty: number;
+  /** Copies offered for trade or sale. */
   trade: number;
+  /** Condition of the offered copies. */
+  condition?: Condition;
+  /** Asking price per copy, in BRL. */
+  price?: number;
 };
 
 export type CardState = {
@@ -83,6 +100,7 @@ export type Settings = {
   defaultLang: Lang;
   whatsappWantTemplate: string;
   whatsappTradeTemplate: string;
+  whatsappSellTemplate?: string;
 };
 
 /** Built-in filters + user lists. */

@@ -25,8 +25,20 @@ export function exportTcgLive(entries: { card: Card; qty: number }[]): string {
   return parts.join('\n');
 }
 
-export function plainList(entries: { card: Card; qty: number; extra?: string }[]): string {
-  return entries.map((e) => `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${e.extra ? ` ${e.extra}` : ''}`).join('\n');
+export const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+
+/** "PT · NM · R$ 5,00" for an offered card; empty when nothing was filled in. */
+export function offerDetails(e: { lang?: string; condition?: string; price?: number }): string {
+  return [e.lang, e.condition, e.price ? fmtBRL(e.price) : undefined].filter(Boolean).join(' · ');
+}
+
+export function plainList(entries: { card: Card; qty: number; lang?: string; condition?: string; price?: number }[]): string {
+  return entries
+    .map((e) => {
+      const details = offerDetails(e);
+      return `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${details ? ` · ${details}` : ''}`;
+    })
+    .join('\n');
 }
 
 export const ligaUrl = (name: string) =>

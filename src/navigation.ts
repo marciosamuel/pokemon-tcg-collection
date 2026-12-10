@@ -1,6 +1,9 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { Condition, Lang } from './types';
 
-export type ShareItem = { cardId: string; qty: number };
+export type ShareKind = 'want' | 'trade' | 'sell';
+
+export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: Condition; price?: number };
 
 export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList } | undefined;
@@ -8,7 +11,7 @@ export type RootStackParamList = {
   Deck: { deckId: string };
   Search: { deckId?: string; listId?: string; initial?: string };
   Import: { target?: string };
-  Share: { kind: 'want' | 'trade'; title: string; items: ShareItem[] };
+  Share: { kind: ShareKind; title: string; items: ShareItem[] };
   Lists: undefined;
   ListEdit: { listId?: string };
   Binder: { listId: string };

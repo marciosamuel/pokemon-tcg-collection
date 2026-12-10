@@ -1,12 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Card, CardState, Deck, Lang, Owned, Settings, UserList } from '../types';
+import type { ShareItem } from '../navigation';
+import type { Card, CardState, Condition, Deck, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
   'Olá! Estou procurando estas cartas de Pokémon TCG:\n\n{lista}\n\nSe tiver alguma, me chama! 🙏';
 export const DEFAULT_TRADE_TEMPLATE =
   'Olá! Tenho estas cartas de Pokémon TCG disponíveis para troca:\n\n{lista}\n\nSe interessar alguma, me chama! 🤝';
+
+export const DEFAULT_SELL_TEMPLATE =
+  'Olá! Estou vendendo estas cartas de Pokémon TCG:\n\n{lista}\n\nSe interessar alguma, me chama! 💬';
 
 export const ownedKey = (cardId: string, lang: Lang) => `${cardId}|${lang}`;
 
@@ -25,6 +29,7 @@ type Actions = {
   upsertCards: (cards: Card[]) => void;
   addOwned: (cardId: string, lang: Lang, delta: number) => void;
   addTrade: (cardId: string, lang: Lang, delta: number) => void;
+  setOffer: (cardId: string, lang: Lang, patch: { condition?: Condition; price?: number }) => void;
   setWant: (cardId: string, want: number) => void;
   addWant: (cardId: string, delta: number) => void;
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
@@ -58,6 +63,7 @@ export const initialData = (): PersistedData => ({
     defaultLang: 'PT',
     whatsappWantTemplate: DEFAULT_WANT_TEMPLATE,
     whatsappTradeTemplate: DEFAULT_TRADE_TEMPLATE,
+    whatsappSellTemplate: DEFAULT_SELL_TEMPLATE,
   },
 });
 
@@ -100,6 +106,14 @@ export const useStore = create<Store>()(
           else owned[key] = { ...prev, qty, trade };
           const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
           return { owned, states };
+        }),
+
+      setOffer: (cardId, lang, patch) =>
+        set((s) => {
+          const key = ownedKey(cardId, lang);
+          const prev = s.owned[key];
+          if (!prev) return s;
+          return { owned: { ...s.owned, [key]: { ...prev, ...patch } } };
         }),
 
       setWant: (cardId, want) =>
@@ -196,6 +210,13 @@ export function ownedCount(owned: Record<string, Owned>, cardId: string): number
   let n = 0;
   for (const o of Object.values(owned)) if (o.cardId === cardId) n += o.qty;
   return n;
+}
+
+/** One share entry per card and language offered for trade or sale. */
+export function offerItems(owned: Record<string, Owned>, cardIds?: Set<string>): ShareItem[] {
+  return Object.values(owned)
+    .filter((o) => o.trade > 0 && (!cardIds || cardIds.has(o.cardId)))
+    .map((o) => ({ cardId: o.cardId, qty: o.trade, lang: o.lang, condition: o.condition, price: o.price }));
 }
 
 export function tradeCount(owned: Record<string, Owned>, cardId: string): number {

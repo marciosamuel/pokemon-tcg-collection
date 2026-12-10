@@ -7,14 +7,19 @@ import { captureRef } from 'react-native-view-shot';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { Logo } from '../components/Logo';
 import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
-import type { StackProps } from '../navigation';
-import { useStore } from '../store';
+import type { ShareItem, ShareKind, StackProps } from '../navigation';
+import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card } from '../types';
-import { cardCode, plainList } from '../utils/format';
+import { cardCode, fmtBRL, offerDetails, plainList } from '../utils/format';
 import { shareProxyPdf } from '../utils/proxy';
 
 const MAX_IN_IMAGE = 40;
+
+type Entry = Omit<ShareItem, 'cardId'> & { card: Card };
+
+const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO' };
+const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97' };
 
 export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const p = usePalette();
@@ -30,21 +35,30 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const entries = useMemo(
     () =>
       route.params.items
-        .map((i) => ({ card: cards[i.cardId], qty: i.qty }))
-        .filter((e): e is { card: Card; qty: number } => !!e.card)
-        .sort((a, b) => a.card.name.localeCompare(b.card.name)),
+        .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
+        .filter((e): e is Entry => !!e.card)
+        .sort((a, b) => a.card.name.localeCompare(b.card.name) || (a.lang ?? '').localeCompare(b.lang ?? '')),
     [route.params.items, cards],
   );
 
-  const template = kind === 'want' ? settings.whatsappWantTemplate : settings.whatsappTradeTemplate;
-  const buildMessage = (tpl: string) => {
-    const list = plainList(entries);
+  // The sale total only makes sense when every card has a price.
+  const total = entries.reduce((a, e) => a + (e.price ?? 0) * e.qty, 0);
+  const allPriced = entries.length > 0 && entries.every((e) => !!e.price);
+  const templateFor = (k: ShareKind) =>
+    k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
+  const buildMessage = (k: ShareKind) => {
+    const tpl = templateFor(k);
+    // Asking prices stay out of the "looking for" and "trade" messages.
+    let list = plainList(k === 'sell' ? entries : entries.map((e) => ({ ...e, price: undefined })));
+    if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
     return tpl.includes('{lista}') ? tpl.replace('{lista}', list) : `${tpl}\n\n${list}`;
   };
-  const [message, setMessage] = useState(() => buildMessage(template));
-  const switchKind = (k: 'want' | 'trade') => {
+  const [message, setMessage] = useState(() => buildMessage(kind));
+  const switchKind = (k: ShareKind) => {
     setKind(k);
-    setMessage(buildMessage(k === 'want' ? settings.whatsappWantTemplate : settings.whatsappTradeTemplate));
+    setMessage(buildMessage(k));
+    const defaults: Record<ShareKind, string> = { want: 'Cartas que procuro', trade: 'Cartas para troca', sell: 'Cartas à venda' };
+    if (Object.values(defaults).includes(title)) setTitle(defaults[k]);
   };
 
   const inImage = entries.slice(0, MAX_IN_IMAGE);
@@ -52,7 +66,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const imgW = width - 40;
   const gap = 10;
   const tileW = Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
-  const accent = kind === 'want' ? '#4C8DFF' : '#FFD23F';
+  const accent = ACCENT[kind];
 
   const capture = () => captureRef(shot, { format: 'png', quality: 1, result: 'tmpfile' });
 
@@ -101,13 +115,17 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         </View>
 
         {!entries.length ? (
-          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou Troca primeiro." />
+          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro." />
         ) : (
           <>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Chip label="Estou procurando" color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
-              <Chip label="Tenho para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Chip label="Procurando" color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
+              <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
+              <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
             </View>
+            {kind === 'sell' && !allPriced ? (
+              <Muted>Algumas cartas estão sem preço. Abra a carta e preencha em "Para troca ou venda".</Muted>
+            ) : null}
 
             <View ref={shot} collapsable={false} style={{ width: imgW, backgroundColor: '#0A0F1F', borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}>
               <EnergyPattern color="rgba(255,255,255,0.06)" />
@@ -122,12 +140,12 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                   </Text>
                 </View>
                 <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0A0F1F' }}>{kind === 'want' ? 'PROCURO' : 'TROCO'}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0A0F1F' }}>{BADGE[kind]}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
                 {inImage.map((e) => (
-                  <View key={e.card.id} style={{ width: tileW, gap: 3 }}>
+                  <View key={`${e.card.id}|${e.lang ?? ''}`} style={{ width: tileW, gap: 3 }}>
                     <View>
                       <CardImage card={e.card} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
                       <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -138,13 +156,21 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                       {e.card.name}
                     </Text>
                     <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: '#9AA6C7' }}>
-                      {cardCode(e.card)}
+                      {[cardCode(e.card), offerDetails({ lang: e.lang, condition: e.condition })].filter(Boolean).join(' · ')}
                     </Text>
+                    {kind === 'sell' && e.price ? (
+                      <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
+                        {fmtBRL(e.price)}
+                      </Text>
+                    ) : null}
                   </View>
                 ))}
               </View>
               {entries.length > MAX_IN_IMAGE ? (
                 <Text style={{ fontSize: 12, color: '#9AA6C7' }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
+              ) : null}
+              {kind === 'sell' && allPriced ? (
+                <Text style={{ fontFamily: HEADING, fontSize: 15, color: '#F4F6FF', textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
               ) : null}
             </View>
 

@@ -65,6 +65,23 @@ await step('03-import-done', async () => { await tap('Adicionar à coleção'); 
 await step('04-collection', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); });
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
+await step('06b-offer', async () => {
+  // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
+  await page.getByLabel('Aumentar').nth(1).click();
+  await page.getByText('NM', { exact: true }).click();
+  await page.getByPlaceholder('0,00').fill('12,50');
+  await page.getByText('Estado: Praticamente nova').waitFor();
+});
+await step('06c-sell-share', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Vender cartas');
+  await page.getByText('VENDO').waitFor();
+  const msg = await page.locator('textarea').last().inputValue();
+  if (!/Honchkrow.*· PT · NM · R\$\s12,50/.test(msg) || !/Total: R\$\s12,50/.test(msg)) throw new Error('sale message: ' + msg);
+  await tap('Para troca');
+  const msg2 = await page.locator('textarea').last().inputValue();
+  if (!/· PT · NM/.test(msg2) || /R\$/.test(msg2)) throw new Error('trade message: ' + msg2);
+});
 await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
 await step('08-deck-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
