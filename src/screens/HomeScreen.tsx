@@ -9,7 +9,7 @@ import { Body, Button, Chip, Empty, H2, IconButton, Muted, Screen, Title } from 
 import { binderLabel, useListProgress, useOwnedIndex } from '../hooks';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
-import type { Deck, UserList } from '../types';
+import type { Deck, UserList, ViewKey } from '../types';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
 
 function BinderTile({ list }: { list: UserList }) {
@@ -103,10 +103,10 @@ export function HomeScreen() {
     return { total, trade, want };
   }, [owned, states]);
 
-  const Stat = ({ value, label, color, view }: { value: number; label: string; color: string; view: string }) => (
+  const Stat = ({ value, label, color, view }: { value: number; label: string; color: string; view: ViewKey }) => (
     <Pressable
-      onPress={() => nav.navigate('Tabs', { screen: 'Collection' })}
-      accessibilityLabel={`${value} ${label} (${view})`}
+      onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view, at: Date.now() } })}
+      accessibilityLabel={`${value} ${label}`}
       style={{ flex: 1, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 }}
     >
       <Text style={{ fontFamily: HEADING, fontSize: 24, color }}>{value}</Text>
@@ -153,9 +153,9 @@ export function HomeScreen() {
         ) : null}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Stat value={stats.total} label="cartas" color={p.dark ? '#FFD23F' : '#B07A00'} view="Tenho" />
-          <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="Quero" />
-          <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="Troca" />
+          <Stat value={stats.total} label="cartas" color={p.dark ? '#FFD23F' : '#B07A00'} view="have" />
+          <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="want" />
+          <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="trade" />
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>

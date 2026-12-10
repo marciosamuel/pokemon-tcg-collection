@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, ToastAndroid, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNShare, { Social } from '../native/share';
@@ -11,7 +11,8 @@ import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card } from '../types';
-import { cardCode, fmtBRL, offerDetails, plainList } from '../utils/format';
+import { ensureDetails } from '../utils/details';
+import { cardCode, conditionLegend, fmtBRL, offerDetails, plainList } from '../utils/format';
 import { shareProxyPdf } from '../utils/proxy';
 
 const MAX_IN_IMAGE = 40;
@@ -49,12 +50,30 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const buildMessage = (k: ShareKind) => {
     const tpl = templateFor(k);
     // Prices show on trade and sale lists; a "looking for" list has none.
-    let list = plainList(k === 'want' ? entries.map((e) => ({ ...e, price: undefined })) : entries);
+    let list = plainList(
+      k === 'want' ? entries.map((e) => ({ card: e.card, qty: e.qty })) : entries.map((e) => ({ ...e, lang: e.lang ?? undefined })),
+    );
     if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
+    const legend = k === 'want' ? '' : conditionLegend(entries);
+    if (legend) list += `\n\n${legend}`;
     return tpl.includes('{lista}') ? tpl.replace('{lista}', list) : `${tpl}\n\n${list}`;
   };
   const [message, setMessage] = useState(() => buildMessage(kind));
+  // Once the person edits the text, it is theirs: later data must not overwrite it.
+  const edited = useRef(false);
+
+  // Rarity and set name come with the full card details, which may still be loading.
+  useEffect(() => {
+    ensureDetails(entries.map((e) => e.card));
+  }, [entries]);
+  useEffect(() => {
+    if (!edited.current) setMessage(buildMessage(kind));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries]);
+
+  const legend = kind === 'want' ? '' : conditionLegend(entries);
   const switchKind = (k: ShareKind) => {
+    edited.current = false;
     setKind(k);
     setMessage(buildMessage(k));
     const defaults: Record<ShareKind, string> = { want: 'Cartas que procuro', trade: 'Cartas para troca', sell: 'Cartas à venda' };
@@ -156,7 +175,9 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                       {e.card.name}
                     </Text>
                     <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: '#9AA6C7' }}>
-                      {[cardCode(e.card), offerDetails({ lang: e.lang, condition: e.condition })].filter(Boolean).join(' · ')}
+                      {[cardCode(e.card), kind === 'want' ? '' : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                     {kind !== 'want' && e.price ? (
                       <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
@@ -172,6 +193,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               {kind === 'sell' && allPriced ? (
                 <Text style={{ fontFamily: HEADING, fontSize: 15, color: '#F4F6FF', textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
               ) : null}
+              {legend ? <Text style={{ fontSize: 11, color: '#9AA6C7' }}>{legend}</Text> : null}
             </View>
 
             <Card_>
@@ -185,7 +207,10 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <TextInput
                 multiline
                 value={message}
-                onChangeText={setMessage}
+                onChangeText={(t) => {
+                  edited.current = true;
+                  setMessage(t);
+                }}
                 textAlignVertical="top"
                 style={{ minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14 }}
               />

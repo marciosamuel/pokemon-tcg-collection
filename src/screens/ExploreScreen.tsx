@@ -1,8 +1,19 @@
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, ToastAndroid, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, ToastAndroid, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cardFromBrief, findByCode, getSet, listSets, searchByName, type SetBrief } from '../api/tcgdex';
+import {
+  CARD_DBS,
+  cardFromBrief,
+  findByCode,
+  findInSet,
+  getSet,
+  listSets,
+  searchByEnglishName,
+  searchByName,
+  type CardDb,
+  type SetBrief,
+} from '../api/tcgdex';
 import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, Screen, Title } from '../components/ui';
 import { useGridWidth, useOwnedIndex } from '../hooks';
 import type { RootStackParamList } from '../navigation';
@@ -10,7 +21,7 @@ import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card } from '../types';
 
-const CODE_QUERY = /^([a-z0-9]{2,4}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
+const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 
 /** Search every card (owned or not). Also works as a picker for a deck or a collection. */
 export function ExploreScreen() {
@@ -28,6 +39,7 @@ export function ExploreScreen() {
   const [sets, setSets] = useState<SetBrief[]>([]);
   const [openSet, setOpenSet] = useState<SetBrief | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [db, setDb] = useState<CardDb>('en');
   const idx = useOwnedIndex();
   const states = useStore((s) => s.states);
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
@@ -35,10 +47,46 @@ export function ExploreScreen() {
   const seq = useRef(0);
 
   useEffect(() => {
-    listSets()
-      .then((s) => setSets([...s].reverse()))
+    let alive = true;
+    setSets([]);
+    listSets(db)
+      .then((s) => alive && setSets([...s].reverse()))
       .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [db]);
+
+  const changeDb = (next: CardDb) => {
+    if (next === db) return;
+    setOpenSet(null);
+    setResults([]);
+    setDb(next);
+  };
+
+  // "Back" first undoes what was typed or opened here, and only then leaves the screen.
+  const canReset = !!query || !!openSet;
+  const reset = useCallback(() => {
+    setQuery('');
+    setOpenSet(null);
   }, []);
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!canReset) return false;
+        reset();
+        return true;
+      });
+      return () => sub.remove();
+    }, [canReset, reset]),
+  );
+  // Tapping the Buscar tab again while it is open goes back to the list of sets.
+  useEffect(() => {
+    if (picker) return;
+    return (nav as unknown as { addListener: (e: string, cb: () => void) => () => void }).addListener('tabPress', () => {
+      if (nav.isFocused()) reset();
+    });
+  }, [nav, picker, reset]);
 
   useEffect(() => {
     const q = query.trim();
@@ -53,17 +101,19 @@ export function ExploreScreen() {
       try {
         let cards: Card[] = [];
         if (!q && openSet) {
-          const set = await getSet(openSet.id);
-          cards = await Promise.all(set.cards.map((b) => cardFromBrief(b, set.name)));
+          const set = await getSet(openSet.id, db);
+          cards = await Promise.all(set.cards.map((b) => cardFromBrief(b, set.name, db)));
         } else {
           const m = q.match(CODE_QUERY);
           if (m) {
-            const hit = await findByCode(m[1], m[2]);
+            const hit = db === 'en' ? await findByCode(m[1], m[2]) : await findInSet(m[1], m[2], db);
             if (hit) cards = [hit];
           }
           if (!cards.length) {
-            const briefs = await searchByName(q);
-            cards = await Promise.all(briefs.map((b) => cardFromBrief(b)));
+            let briefs = await searchByName(q, 120, db);
+            // Asian databases only know local names, so a name typed in English goes through the Pokédex number.
+            if (!briefs.length && db !== 'en' && /^[\x20-\x7e]+$/.test(q)) briefs = await searchByEnglishName(q, db);
+            cards = await Promise.all(briefs.map((b) => cardFromBrief(b, undefined, db)));
           }
         }
         if (my !== seq.current) return;
@@ -79,7 +129,7 @@ export function ExploreScreen() {
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [query, openSet]);
+  }, [query, openSet, db]);
 
   const onTile = (c: Card) => {
     if (deckId && deck) {
@@ -99,9 +149,11 @@ export function ExploreScreen() {
   const header = (
     <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {picker ? <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} /> : null}
+        {picker || canReset ? (
+          <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
+        ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{deckId ? 'Adicionar ao deck' : listId ? 'Adicionar ao fichário' : 'Buscar'}</Title>
+          <Title>{openSet && !query.trim() ? openSet.name : deckId ? 'Adicionar ao deck' : listId ? 'Adicionar ao fichário' : 'Buscar'}</Title>
           <Muted>{picker ? 'Toque para adicionar. Segure para ver a carta.' : 'Todas as cartas, tendo ou não.'}</Muted>
         </View>
       </View>
@@ -114,11 +166,12 @@ export function ExploreScreen() {
         autoCapitalize="none"
         returnKeyType="search"
       />
-      {openSet && !query.trim() ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Chip label={`✕ ${openSet.name}`} active onPress={() => setOpenSet(null)} />
-        </View>
-      ) : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        {CARD_DBS.map((d) => (
+          <Chip key={d.id} label={d.label} active={db === d.id} onPress={() => changeDb(d.id)} />
+        ))}
+      </ScrollView>
+      {db !== 'en' ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta ou pelo código, como SV9 001.</Muted> : null}
       {!browsing ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Muted>{loading ? 'Buscando…' : `${shown.length} cartas`}</Muted>
@@ -144,6 +197,7 @@ export function ExploreScreen() {
           data={sets}
           keyExtractor={(s) => s.id}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           ListEmptyComponent={<ActivityIndicator color={p.link} />}
           renderItem={({ item }) => (
@@ -185,6 +239,7 @@ export function ExploreScreen() {
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         keyExtractor={(c) => c.id}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           loading ? (
             <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />

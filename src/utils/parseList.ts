@@ -15,7 +15,7 @@ export type ParsedLine = {
 const HEADER =
   /^(pok[eé]mon|trainers?|treinador(?:es)?|energy|energia(?:s)?|energies|total(?: cards| de cartas)?|cartas?)\s*[:(\-–]?\s*\d*\s*\)?\s*$/i;
 
-const LANG_TAG = /\s*[\[(]?\b(PT|EN|JP|ES|FR|DE|IT|PT-BR)\b[\])]?\s*$/i;
+const LANG_TAG = /\s*[\[(]?\b(PT|EN|JP|ZH|KO|ES|FR|DE|IT|PT-BR)\b[\])]?\s*$/i;
 
 function splitCsv(line: string): string[] {
   const out: string[] = [];

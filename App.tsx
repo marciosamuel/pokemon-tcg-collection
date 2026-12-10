@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './src/components/Icon';
 import type { RootStackParamList, TabParamList } from './src/navigation';
 import { BinderScreen } from './src/screens/BinderScreen';
@@ -35,13 +35,25 @@ const TAB_ICONS: Record<keyof TabParamList, IconName> = {
 
 function Tabs() {
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
+      // The system back button returns to the tab that was open before, not always to the first one.
+      backBehavior="history"
       screenOptions={({ route }) => ({
         headerShown: false,
+        // Without this the bar sits on top of the keyboard and eats half of the screen.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: p.dark ? p.accent : p.link,
         tabBarInactiveTintColor: p.muted,
-        tabBarStyle: { backgroundColor: p.dark ? '#0F1528' : p.surface, borderTopColor: p.border, height: 70, paddingTop: 6 },
+        // The bar grows by the system navigation area, so labels never end up under it.
+        tabBarStyle: {
+          backgroundColor: p.dark ? '#0F1528' : p.surface,
+          borderTopColor: p.border,
+          height: 64 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom,
+        },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarIcon: ({ color }) =>
           route.name === 'Scan' ? (

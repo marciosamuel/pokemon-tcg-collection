@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,7 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { imageUrl } from '../api/tcgdex';
+import { imageCandidates } from '../api/tcgdex';
 import { chip, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
@@ -195,9 +195,14 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
       {icon ? <Icon name={icon} size={18} color={p.muted} /> : null}
       <TextInput
         placeholderTextColor={p.muted}
-        style={[{ flex: 1, fontSize: 15, color: p.text, paddingVertical: 10 }, style]}
+        style={[{ flex: 1, minWidth: 0, fontSize: 15, color: p.text, paddingVertical: 10 }, style]}
         {...rest}
       />
+      {rest.value && rest.onChangeText ? (
+        <Pressable accessibilityLabel="Limpar" hitSlop={12} onPress={() => rest.onChangeText?.('')}>
+          <Icon name="close" size={18} color={p.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -217,13 +222,20 @@ export function CardImage({
   style,
   onLoadEnd,
 }: {
-  card: Pick<Card, 'image' | 'name'>;
+  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>>;
   quality?: 'low' | 'high';
   style?: StyleProp<ViewStyle>;
   onLoadEnd?: () => void;
 }) {
   const p = usePalette();
-  const src = imageUrl(card.image, quality);
+  const { image, db, setId, setCode, number, serieId } = card;
+  const candidates = useMemo(
+    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality),
+    [image, db, setId, setCode, number, serieId, quality],
+  );
+  // URLs that failed to load; the next candidate takes over.
+  const [failed, setFailed] = useState<Record<string, true>>({});
+  const src = candidates.find((u) => !failed[u]);
   return (
     <View style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
       {src ? (
@@ -233,7 +245,8 @@ export function CardImage({
           contentFit="cover"
           transition={150}
           cachePolicy="disk"
-          onLoadEnd={onLoadEnd}
+          onLoad={onLoadEnd}
+          onError={() => setFailed((f) => ({ ...f, [src]: true }))}
           recyclingKey={src}
         />
       ) : (

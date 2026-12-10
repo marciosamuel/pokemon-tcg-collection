@@ -1,11 +1,15 @@
-export type Lang = 'PT' | 'EN' | 'JP' | 'ES' | 'FR' | 'DE' | 'IT' | 'OUTRO';
-export const LANGS: Lang[] = ['PT', 'EN', 'JP', 'ES', 'FR', 'DE', 'IT', 'OUTRO'];
+export type Lang = 'PT' | 'EN' | 'JP' | 'ZH' | 'KO' | 'ES' | 'FR' | 'DE' | 'IT' | 'OUTRO';
+export const LANGS: Lang[] = ['PT', 'EN', 'JP', 'ZH', 'KO', 'ES', 'FR', 'DE', 'IT', 'OUTRO'];
 
 export type Category = 'Pokemon' | 'Trainer' | 'Energy';
 
 /** Card metadata cached locally (comes from TCGdex). */
 export type Card = {
   id: string; // TCGdex id, e.g. "me01-130"
+  /** TCGdex database the card came from when it is not the international one (ja, zh-tw, zh-cn, ko). */
+  db?: string;
+  /** Series id of an Asian set, used to guess an image when the API has none. */
+  serieId?: string;
   name: string;
   setId: string;
   setCode: string; // TCG Live code, e.g. "MEG"
@@ -35,6 +39,10 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   D: 'Danificada',
 };
 
+export const FINISHES = ['normal', 'foil', 'reverse'] as const;
+export type Finish = (typeof FINISHES)[number];
+export const FINISH_LABELS: Record<Finish, string> = { normal: 'Normal', foil: 'Foil', reverse: 'Reverse foil' };
+
 /** Copies owned of one card in one language. */
 export type Owned = {
   cardId: string;
@@ -44,6 +52,8 @@ export type Owned = {
   trade: number;
   /** Condition of the offered copies. */
   condition?: Condition;
+  /** Finish of the offered copies. */
+  finish?: Finish;
   /** Asking price per copy, in BRL. */
   price?: number;
 };

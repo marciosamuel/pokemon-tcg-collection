@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
-import type { Card, CardState, Condition, Deck, Lang, Owned, Settings, UserList } from '../types';
+import type { Card, CardState, Condition, Deck, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
   'Olá! Estou procurando estas cartas de Pokémon TCG:\n\n{lista}\n\nSe tiver alguma, me chama! 🙏';
@@ -29,7 +29,7 @@ type Actions = {
   upsertCards: (cards: Card[]) => void;
   addOwned: (cardId: string, lang: Lang, delta: number) => void;
   addTrade: (cardId: string, lang: Lang, delta: number) => void;
-  setOffer: (cardId: string, lang: Lang, patch: { condition?: Condition; price?: number }) => void;
+  setOffer: (cardId: string, lang: Lang, patch: { condition?: Condition; finish?: Finish; price?: number }) => void;
   setWant: (cardId: string, want: number) => void;
   addWant: (cardId: string, delta: number) => void;
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
@@ -216,7 +216,7 @@ export function ownedCount(owned: Record<string, Owned>, cardId: string): number
 export function offerItems(owned: Record<string, Owned>, cardIds?: Set<string>): ShareItem[] {
   return Object.values(owned)
     .filter((o) => o.trade > 0 && (!cardIds || cardIds.has(o.cardId)))
-    .map((o) => ({ cardId: o.cardId, qty: o.trade, lang: o.lang, condition: o.condition, price: o.price }));
+    .map((o) => ({ cardId: o.cardId, qty: o.trade, lang: o.lang, condition: o.condition, finish: o.finish, price: o.price }));
 }
 
 export function tradeCount(owned: Record<string, Owned>, cardId: string): number {

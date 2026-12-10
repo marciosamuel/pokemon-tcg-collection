@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { FilterSheet } from '../components/FilterSheet';
 import { Icon } from '../components/Icon';
 import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, Screen, Title } from '../components/ui';
 import { emptyFilters, useGridWidth, useSetOrder, useViewItems, type Filters, type ViewItem } from '../hooks';
+import type { TabParamList } from '../navigation';
 import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
@@ -19,7 +20,12 @@ export function CollectionScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
-  const [view, setView] = useState<ViewKey>('all');
+  const route = useRoute<RouteProp<TabParamList, 'Collection'>>();
+  const [view, setView] = useState<ViewKey>(route.params?.view ?? 'all');
+  // Shortcuts on the home screen open the collection already filtered.
+  useEffect(() => {
+    if (route.params?.view) setView(route.params.view);
+  }, [route.params?.view, route.params?.at]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [sort, setSort] = useState<SortKey>('name');

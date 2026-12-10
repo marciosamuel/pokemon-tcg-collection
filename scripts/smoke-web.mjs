@@ -37,9 +37,11 @@ page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
 await page.route('https://api.tcgdex.net/**', (route) => {
   const u = new URL(route.request().url());
-  const p = u.pathname.replace('/v2/en', '');
+  const asian = !u.pathname.startsWith('/v2/en');
+  const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
-  if (p === '/sets') body = sets;
+  if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }] : sets;
+  else if (p.startsWith('/series/')) body = { sets: [] };
   else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, cards: setCards(id) }; }
   else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
@@ -47,6 +49,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
 });
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
+await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
 
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/tmp/smoke/${name}.png` }); };
 const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
@@ -70,17 +73,18 @@ await step('06b-offer', async () => {
   await page.getByLabel('Aumentar').nth(1).click();
   await page.getByText('NM', { exact: true }).click();
   await page.getByPlaceholder('0,00').fill('12,50');
-  await page.getByText('Estado: Praticamente nova').waitFor();
+  await page.getByText('Estado: NM, praticamente nova').waitFor();
+  await page.getByText('Foil', { exact: true }).click();
 });
 await step('06c-sell-share', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Vender cartas');
   await page.getByText('VENDO').waitFor();
   const msg = await page.locator('textarea').last().inputValue();
-  if (!/Honchkrow.*· PT · NM · R\$\s12,50/.test(msg) || !/Total: R\$\s12,50/.test(msg)) throw new Error('sale message: ' + msg);
+  if (!/Honchkrow \(DLR 068\) · Delta Reign\n\s+(Comum · )?Foil · PT · NM · R\$\s12,50/.test(msg) || !/Total: R\$\s12,50/.test(msg) || !/Estado: NM = praticamente nova/.test(msg)) throw new Error('sale message: ' + msg);
   await tap('Para troca');
   const msg2 = await page.locator('textarea').last().inputValue();
-  if (!/· PT · NM · R\$\s12,50/.test(msg2) || /Total/.test(msg2)) throw new Error('trade message: ' + msg2);
+  if (!/Foil · PT · NM · R\$\s12,50/.test(msg2) || /Total/.test(msg2)) throw new Error('trade message: ' + msg2);
 });
 await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
 await step('08-deck-import', async () => {
@@ -105,6 +109,14 @@ await step('09b-search-focus', async () => {
   await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace');
   await page.getByText('Expansões').waitFor();
   if (!(await focused())) throw new Error('search field lost focus after clearing');
+  // Back arrow and clear button bring the list of sets back.
+  await tap('Delta Reign'); await page.getByText('Hydreigon').first().waitFor();
+  await page.getByLabel('Voltar').first().click(); await page.getByText('Expansões').waitFor();
+  await input.fill('abs'); await page.getByText('Absol').first().waitFor();
+  await page.getByLabel('Limpar').first().click(); await page.getByText('Expansões').waitFor();
+  // Asian database: sets come from another endpoint.
+  await tap('Japonês'); await page.getByText('Set JA').waitFor();
+  await tap('Internacional'); await page.getByText('Delta Reign').waitFor();
 });
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

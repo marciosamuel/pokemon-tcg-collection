@@ -1,4 +1,4 @@
-import type { Card, Category } from '../types';
+import { CONDITION_LABELS, FINISH_LABELS, type Card, type Category, type Condition, type Finish } from '../types';
 
 export const padNumber = (n: string) => (/^\d+$/.test(n) ? n.padStart(3, '0') : n);
 
@@ -27,18 +27,60 @@ export function exportTcgLive(entries: { card: Card; qty: number }[]): string {
 
 export const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
-/** "PT · NM · R$ 5,00" for an offered card; empty when nothing was filled in. */
-export function offerDetails(e: { lang?: string; condition?: string; price?: number }): string {
-  return [e.lang, e.condition, e.price ? fmtBRL(e.price) : undefined].filter(Boolean).join(' · ');
+const RARITY_PT: Record<string, string> = {
+  common: 'Comum',
+  uncommon: 'Incomum',
+  rare: 'Rara',
+  'holo rare': 'Rara Holo',
+  'rare holo': 'Rara Holo',
+  'double rare': 'Rara Dupla',
+  'ultra rare': 'Ultra Rara',
+  'illustration rare': 'Ilustração Rara',
+  'special illustration rare': 'Ilustração Rara Especial',
+  'hyper rare': 'Hiper Rara',
+  'mega hyper rare': 'Mega Hiper Rara',
+  'shiny rare': 'Rara Brilhante',
+  'shiny ultra rare': 'Ultra Rara Brilhante',
+  'ace spec rare': 'ACE SPEC',
+  'black white rare': 'Rara Preto e Branco',
+  promo: 'Promo',
+  none: '',
+};
+
+/** Rarity in Portuguese; unknown rarities stay as the API names them. */
+export const rarityLabel = (rarity?: string) => (rarity ? RARITY_PT[rarity.toLowerCase()] ?? rarity : '');
+
+export type OfferInfo = { lang?: string; condition?: Condition; finish?: Finish; price?: number };
+
+/** "Foil · PT · NM · R$ 5,00" for an offered card; empty when nothing was filled in. */
+export function offerDetails(e: OfferInfo): string {
+  return [e.finish && e.finish !== 'normal' ? FINISH_LABELS[e.finish] : undefined, e.lang, e.condition, e.price ? fmtBRL(e.price) : undefined]
+    .filter(Boolean)
+    .join(' · ');
 }
 
-export function plainList(entries: { card: Card; qty: number; lang?: string; condition?: string; price?: number }[]): string {
+/**
+ * Text list for a message. Each card takes one line with name, code and set, and offered cards
+ * get a second line with rarity, finish, language, condition and price.
+ */
+export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[]): string {
   return entries
     .map((e) => {
-      const details = offerDetails(e);
-      return `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${details ? ` · ${details}` : ''}`;
+      const head = `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${e.card.setName ? ` · ${e.card.setName}` : ''}`;
+      const isOffer = !!(e.lang || e.condition || e.finish || e.price);
+      const details = isOffer ? [rarityLabel(e.card.rarity), offerDetails(e)].filter(Boolean).join(' · ') : '';
+      return details ? `${head}\n   ${details}` : head;
     })
     .join('\n');
+}
+
+/** "Estado: NM = praticamente nova, SP = pouco jogada" for the conditions that appear in a list. */
+export function conditionLegend(entries: OfferInfo[]): string {
+  const used = Array.from(new Set(entries.map((e) => e.condition).filter((c): c is Condition => !!c)));
+  if (!used.length) return '';
+  const order = Object.keys(CONDITION_LABELS) as Condition[];
+  used.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return `Estado: ${used.map((c) => `${c} = ${CONDITION_LABELS[c].toLowerCase()}`).join(', ')}`;
 }
 
 export const ligaUrl = (name: string) =>

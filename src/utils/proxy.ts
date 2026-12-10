@@ -1,6 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { imageUrl } from '../api/tcgdex';
+import { imageCandidates } from '../api/tcgdex';
 import type { Card } from '../types';
 
 /**
@@ -8,8 +8,11 @@ import type { Card } from '../types';
  * with thin cut marks between them.
  */
 export async function makeProxyPdf(entries: { card: Card; qty: number }[], title: string): Promise<string> {
-  const imgs: { src?: string; name: string }[] = [];
-  for (const e of entries) for (let i = 0; i < e.qty; i++) imgs.push({ src: imageUrl(e.card.image, 'high', 'png'), name: e.card.name });
+  const imgs: { src?: string; alt?: string; name: string }[] = [];
+  for (const e of entries) {
+    const [src, alt] = imageCandidates(e.card, 'high', 'png');
+    for (let i = 0; i < e.qty; i++) imgs.push({ src, alt, name: e.card.name });
+  }
 
   const pages: string[] = [];
   for (let i = 0; i < imgs.length; i += 9) {
@@ -17,7 +20,7 @@ export async function makeProxyPdf(entries: { card: Card; qty: number }[], title
       .slice(i, i + 9)
       .map((im) =>
         im.src
-          ? `<div class="c"><img src="${im.src}"/></div>`
+          ? `<div class="c"><img src="${im.src}"${im.alt ? ` onerror="this.onerror=null;this.src='${im.alt}'"` : ''}/></div>`
           : `<div class="c empty"><span>${escapeHtml(im.name)}</span></div>`,
       )
       .join('');

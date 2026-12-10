@@ -1,12 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { Condition, Lang } from './types';
+import type { Condition, Finish, Lang, ViewKey } from './types';
 
 export type ShareKind = 'want' | 'trade' | 'sell';
 
-export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: Condition; price?: number };
+export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: Condition; finish?: Finish; price?: number };
 
 export type RootStackParamList = {
-  Tabs: { screen?: keyof TabParamList } | undefined;
+  Tabs: { screen?: keyof TabParamList; params?: TabParamList[keyof TabParamList] } | undefined;
   Card: { cardId: string };
   Deck: { deckId: string };
   Search: { deckId?: string; listId?: string; initial?: string };
@@ -20,7 +20,8 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Home: undefined;
-  Collection: undefined;
+  /** `at` makes repeated jumps to the same view count as a change. */
+  Collection: { view?: ViewKey; at?: number } | undefined;
   Scan: undefined;
   Decks: undefined;
   Explore: undefined;

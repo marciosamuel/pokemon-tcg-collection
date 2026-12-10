@@ -1,9 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Card, Category } from '../types';
+import type { Card, Category, Lang } from '../types';
 import { CODE_NAMES, normalizeCode } from './setCodes';
 
-const BASE = 'https://api.tcgdex.net/v2/en';
+const API = 'https://api.tcgdex.net/v2';
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Card databases. "en" holds the international sets; the others hold the Asian releases, with their own set ids.
+ * Korean is left out: TCGdex lists its sets but has almost no cards in them.
+ */
+export const CARD_DBS = [
+  { id: 'en', label: 'Internacional', lang: undefined },
+  { id: 'ja', label: 'Japonês', lang: 'JP' },
+  { id: 'zh-tw', label: 'Chinês tradicional', lang: 'ZH' },
+  { id: 'zh-cn', label: 'Chinês simplificado', lang: 'ZH' },
+] as const;
+export type CardDb = (typeof CARD_DBS)[number]['id'];
+
+/** Collection language that matches a card database, if any. */
+export const langForDb = (db?: string): Lang | undefined => CARD_DBS.find((d) => d.id === db)?.lang;
+
+/** Series that are not the physical card game (TCG Pocket). */
+const DIGITAL_SERIES = ['tcgp'];
 
 export type SetBrief = {
   id: string;
@@ -17,6 +35,7 @@ export type CardBrief = { id: string; localId: string; name: string; image?: str
 
 export type SetDetail = SetBrief & {
   tcgOnline?: string;
+  abbreviation?: { official?: string };
   releaseDate?: string;
   serie?: { id: string; name: string };
   legal?: { standard?: boolean; expanded?: boolean };
@@ -50,8 +69,8 @@ export type CardDetail = {
 
 const mem = new Map<string, { at: number; data: unknown }>();
 
-async function cachedJson<T>(path: string, ttl: number): Promise<T> {
-  const key = `tcgdex:${path}`;
+async function cachedJson<T>(path: string, ttl: number, db: CardDb = 'en'): Promise<T> {
+  const key = db === 'en' ? `tcgdex:${path}` : `tcgdex:${db}:${path}`;
   const hit = mem.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.data as T;
   try {
@@ -67,7 +86,7 @@ async function cachedJson<T>(path: string, ttl: number): Promise<T> {
     // ignore cache errors
   }
   try {
-    const data = await fetchJson<T>(path);
+    const data = await fetchJson<T>(path, db);
     const entry = { at: Date.now(), data };
     mem.set(key, entry);
     AsyncStorage.setItem(key, JSON.stringify(entry)).catch(() => undefined);
@@ -80,14 +99,40 @@ async function cachedJson<T>(path: string, ttl: number): Promise<T> {
   }
 }
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
+async function fetchJson<T>(path: string, db: CardDb = 'en'): Promise<T> {
+  const res = await fetch(`${API}/${db}${path}`);
   if (!res.ok) throw new Error(`TCGdex ${res.status} em ${path}`);
   return (await res.json()) as T;
 }
 
 export function imageUrl(image: string | undefined, quality: 'low' | 'high' = 'low', ext: 'webp' | 'png' | 'jpg' = 'webp') {
   return image ? `${image}/${quality}.${ext}` : undefined;
+}
+
+const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
+const ASSETS = 'https://assets.tcgdex.net';
+
+type ImageRef = Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>;
+
+/**
+ * Image URLs to try for a card, best first. TCGdex has no image for promos, energies and most
+ * Chinese cards, so the list goes on with a second source and, for Asian cards, the Japanese print.
+ */
+export function imageCandidates(card: Partial<ImageRef>, quality: 'low' | 'high' = 'low', ext: 'webp' | 'png' = 'webp'): string[] {
+  const out: string[] = [];
+  const own = imageUrl(card.image, quality, ext);
+  if (own) out.push(own);
+  const db = card.db ?? 'en';
+  if (db === 'en') {
+    const code = card.setCode ?? '';
+    const num = card.number ?? '';
+    if (/^[A-Z0-9]{2,4}$/.test(code) && /^\d+$/.test(num)) {
+      out.push(`${LIMITLESS}/${code}/${code}_${num.padStart(3, '0')}_R_EN_${quality === 'high' ? 'LG' : 'SM'}.png`);
+    }
+  } else if (card.serieId && card.setId && card.number && db !== 'ja') {
+    out.push(`${ASSETS}/ja/${card.serieId}/${card.setId}/${card.number}/${quality}.${ext}`);
+  }
+  return out;
 }
 
 export function setIdFromCardId(cardId: string): string {
@@ -103,21 +148,43 @@ const normName = (s: string) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]/g, '');
 
-export async function listSets(): Promise<SetBrief[]> {
-  return cachedJson<SetBrief[]>('/sets', 2 * DAY);
+let digitalSets: Set<string> | null = null;
+
+/** Ids of sets that belong to digital-only series, so they can be left out of the physical collection. */
+async function digitalSetIds(): Promise<Set<string>> {
+  if (digitalSets) return digitalSets;
+  const ids = new Set<string>();
+  for (const serie of DIGITAL_SERIES) {
+    try {
+      const d = await cachedJson<{ sets?: { id: string }[] }>(`/series/${serie}`, 7 * DAY);
+      for (const s of d.sets ?? []) ids.add(s.id);
+    } catch {
+      // Without the list we simply keep every set.
+    }
+  }
+  if (ids.size) digitalSets = ids;
+  return ids;
 }
 
-export async function getSet(id: string): Promise<SetDetail> {
-  return cachedJson<SetDetail>(`/sets/${encodeURIComponent(id)}`, 3 * DAY);
+/** Physical sets of a database, oldest first for the international one. */
+export async function listSets(db: CardDb = 'en'): Promise<SetBrief[]> {
+  const sets = await cachedJson<SetBrief[]>('/sets', 2 * DAY, db);
+  if (db !== 'en') return sets;
+  const digital = await digitalSetIds();
+  return digital.size ? sets.filter((s) => !digital.has(s.id)) : sets;
 }
 
-export async function getCardDetail(id: string): Promise<CardDetail> {
-  return cachedJson<CardDetail>(`/cards/${encodeURIComponent(id)}`, 1 * DAY);
+export async function getSet(id: string, db: CardDb = 'en'): Promise<SetDetail> {
+  return cachedJson<SetDetail>(`/sets/${encodeURIComponent(id)}`, 3 * DAY, db);
+}
+
+export async function getCardDetail(id: string, db: CardDb = 'en'): Promise<CardDetail> {
+  return cachedJson<CardDetail>(`/cards/${encodeURIComponent(id)}`, 1 * DAY, db);
 }
 
 /** Position of each set in release order (newer = bigger). */
-export async function setOrder(): Promise<Map<string, number>> {
-  const sets = await listSets();
+export async function setOrder(db: CardDb = 'en'): Promise<Map<string, number>> {
+  const sets = await listSets(db);
   return new Map(sets.map((s, i) => [s.id, i]));
 }
 
@@ -181,7 +248,8 @@ async function scanTcgOnline(sets: SetBrief[]) {
       if (setToCode![s.id]) continue;
       try {
         const d = await getSet(s.id);
-        if (d.tcgOnline) remember(normalizeCode(d.tcgOnline), [d.id]);
+        const abbr = d.abbreviation?.official ?? d.tcgOnline;
+        if (abbr) remember(normalizeCode(abbr), [d.id]);
       } catch {
         // ignore
       }
@@ -207,8 +275,9 @@ export async function codeForSet(setId: string): Promise<string> {
       }
     }
     const d = await getSet(setId);
-    if (d.tcgOnline) {
-      const code = normalizeCode(d.tcgOnline);
+    const abbr = d.abbreviation?.official ?? d.tcgOnline;
+    if (abbr) {
+      const code = normalizeCode(abbr);
       remember(code, [setId]);
       return code;
     }
@@ -228,8 +297,9 @@ function toCategory(c?: string): Category | undefined {
   return undefined;
 }
 
-export function cardFromDetail(d: CardDetail, setCode: string): Card {
+export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'): Card {
   return {
+    ...(db !== 'en' ? { db } : null),
     id: d.id,
     name: d.name,
     setId: d.set.id,
@@ -249,24 +319,44 @@ export function cardFromDetail(d: CardDetail, setCode: string): Card {
   };
 }
 
-export async function cardFromBrief(b: CardBrief, setName?: string): Promise<Card> {
+export async function cardFromBrief(b: CardBrief, setName?: string, db: CardDb = 'en'): Promise<Card> {
   const setId = setIdFromCardId(b.id);
+  let serieId: string | undefined;
+  if (db !== 'en' && !b.image) {
+    // The series id lets the app borrow the Japanese image of the same card.
+    serieId = await getSet(setId, db)
+      .then((s) => s.serie?.id)
+      .catch(() => undefined);
+  }
   return {
+    ...(db !== 'en' ? { db } : null),
+    ...(serieId ? { serieId } : null),
     id: b.id,
     name: b.name,
     setId,
     setName,
-    setCode: await codeForSet(setId),
+    // Asian sets have no TCG Live code: their own id is what is printed on the card.
+    setCode: db === 'en' ? await codeForSet(setId) : setId.toUpperCase(),
     number: b.localId,
     image: b.image,
   };
 }
 
 /** Fetch full detail and return an enriched Card. */
-export async function fetchCard(id: string): Promise<{ card: Card; detail: CardDetail }> {
-  const detail = await getCardDetail(id);
-  const code = await codeForSet(detail.set.id);
-  return { card: cardFromDetail(detail, code), detail };
+export async function fetchCard(id: string, db: CardDb = 'en'): Promise<{ card: Card; detail: CardDetail }> {
+  const detail = await getCardDetail(id, db);
+  const code = db === 'en' ? await codeForSet(detail.set.id) : detail.set.id.toUpperCase();
+  return { card: cardFromDetail(detail, code, db), detail };
+}
+
+/** Find a card by set id + number in an Asian database, e.g. ("SV9", "001"). */
+export async function findInSet(setId: string, number: string, db: CardDb): Promise<Card | null> {
+  const sets = await listSets(db);
+  const match = sets.find((s) => s.id.toLowerCase() === setId.toLowerCase());
+  if (!match) return null;
+  const set = await getSet(match.id, db);
+  const hit = set.cards.find((c) => normNumber(c.localId) === normNumber(number));
+  return hit ? cardFromBrief(hit, set.name, db) : null;
 }
 
 /** Find a card by TCG Live code + number, e.g. ("DLR", "69"). */
@@ -289,19 +379,39 @@ export async function findByCode(code: string, number: string): Promise<Card | n
 }
 
 /** Search cards by name across every set. Newest prints first. */
-export async function searchByName(query: string, limit = 120): Promise<CardBrief[]> {
+export async function searchByName(query: string, limit = 120, db: CardDb = 'en'): Promise<CardBrief[]> {
   const q = query.trim();
-  if (q.length < 2) return [];
-  const res = await fetchJson<CardBrief[]>(
+  // One CJK character is already a meaningful query; one Latin letter is not.
+  if (q.length < (db === 'en' ? 2 : 1)) return [];
+  const found = await fetchJson<CardBrief[]>(
     `/cards?name=like:${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=${limit}`,
+    db,
   );
-  const order = await setOrder().catch(() => new Map<string, number>());
+  const order = await setOrder(db).catch(() => new Map<string, number>());
+  // Cards from sets we do not list (TCG Pocket) are not part of a physical collection.
+  const res = db === 'en' && order.size ? found.filter((c) => order.has(setIdFromCardId(c.id))) : found;
   return [...res].sort((a, b) => {
     const sa = order.get(setIdFromCardId(a.id)) ?? -1;
     const sb = order.get(setIdFromCardId(b.id)) ?? -1;
     if (sa !== sb) return sb - sa;
     return a.localId.localeCompare(b.localId, undefined, { numeric: true });
   });
+}
+
+/**
+ * Cards of one Pokémon in an Asian database, found through its English name: the name is looked up
+ * in the international database to get the Pokédex number, which is the same everywhere.
+ */
+export async function searchByEnglishName(query: string, db: CardDb, limit = 120): Promise<CardBrief[]> {
+  const en = await searchByName(query, 20);
+  for (const brief of en.slice(0, 4)) {
+    const dex = await getCardDetail(brief.id)
+      .then((d) => d.dexId?.[0])
+      .catch(() => undefined);
+    if (!dex) continue;
+    return fetchJson<CardBrief[]>(`/cards?dexId=${dex}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
+  }
+  return [];
 }
 
 /** Sets whose official printed count equals `total` (for "123/217" style numbers). */

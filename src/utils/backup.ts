@@ -7,7 +7,7 @@ import { cardCode } from './format';
 const BACKUP_VERSION = 1;
 
 function collectionCsv(data: PersistedData): string {
-  const rows = ['qty,name,set,number,lang,trade,want,lists,condition,price'];
+  const rows = ['qty,name,set,number,lang,trade,want,lists,condition,price,finish'];
   const listName = new Map(data.lists.map((l) => [l.id, l.name]));
   const seen = new Set<string>();
   const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -16,7 +16,7 @@ function collectionCsv(data: PersistedData): string {
     if (!c) continue;
     const st = data.states[o.cardId];
     const lists = (st?.lists ?? []).map((l) => listName.get(l) ?? l).join('|');
-    rows.push([o.qty, q(c.name), c.setCode, c.number, o.lang, o.trade, seen.has(c.id) ? 0 : st?.want ?? 0, q(lists), o.condition ?? '', o.price ?? ''].join(','));
+    rows.push([o.qty, q(c.name), c.setCode, c.number, o.lang, o.trade, seen.has(c.id) ? 0 : st?.want ?? 0, q(lists), o.condition ?? '', o.price ?? '', o.finish ?? ''].join(','));
     seen.add(c.id);
   }
   for (const [id, st] of Object.entries(data.states)) {
@@ -24,7 +24,7 @@ function collectionCsv(data: PersistedData): string {
     const c = data.cards[id];
     if (!c || (!st.want && !st.lists.length)) continue;
     const lists = st.lists.map((l) => listName.get(l) ?? l).join('|');
-    rows.push([0, q(c.name), c.setCode, c.number, '', 0, st.want, q(lists), '', ''].join(','));
+    rows.push([0, q(c.name), c.setCode, c.number, '', 0, st.want, q(lists), '', '', ''].join(','));
   }
   return rows.join('\n');
 }

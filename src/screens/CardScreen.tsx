@@ -1,14 +1,14 @@
 import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { fetchCard, type Pricing } from '../api/tcgdex';
+import { fetchCard, langForDb, type CardDb, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { Body, Button, CardImage, Card_, Chip, H2, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
 import { usePalette } from '../theme';
-import { CONDITIONS, CONDITION_LABELS, LANGS, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANGS, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl } from '../utils/format';
 
 function priceRows(pricing?: Pricing): { label: string; value: string }[] {
@@ -90,7 +90,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   useEffect(() => {
     let alive = true;
-    fetchCard(cardId)
+    fetchCard(cardId, useStore.getState().cards[cardId]?.db as CardDb | undefined)
       .then(({ card: c, detail }) => {
         if (!alive) return;
         upsertCards([c]);
@@ -107,9 +107,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const mine = useMemo(() => Object.values(owned).filter((o) => o.cardId === cardId), [owned, cardId]);
   const langsShown = useMemo(() => {
     const set = new Set<Lang>(mine.map((m) => m.lang));
-    if (!set.size) set.add(defaultLang);
+    // A card from an Asian database starts in that language.
+    if (!set.size) set.add(langForDb(card?.db) ?? defaultLang);
     return LANGS.filter((l) => set.has(l));
-  }, [mine, defaultLang]);
+  }, [mine, defaultLang, card?.db]);
   const [extraLangs, setExtraLangs] = useState<Lang[]>([]);
   const shownLangs = LANGS.filter((l) => langsShown.includes(l) || extraLangs.includes(l));
 
@@ -219,15 +220,31 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                     ))}
                   </View>
                   <Muted style={{ fontSize: 12 }}>
-                    {offer.condition ? `Estado: ${CONDITION_LABELS[offer.condition]}` : 'Escolha o estado da carta.'}
+                    {offer.condition ? `Estado: ${offer.condition}, ${CONDITION_LABELS[offer.condition].toLowerCase()}` : 'Escolha o estado da carta.'}
                   </Muted>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {FINISHES.map((f) => (
+                      <Chip
+                        key={f}
+                        label={FINISH_LABELS[f]}
+                        color="blue"
+                        active={(offer.finish ?? 'normal') === f}
+                        onPress={() => setOffer(cardId, lang, { finish: f })}
+                      />
+                    ))}
+                  </View>
                   <PriceInput value={offer.price} onChange={(price) => setOffer(cardId, lang, { price })} />
                 </>
               ) : null}
             </View>
           );
         })}
-        <Muted style={{ fontSize: 12 }}>Estado, idioma, preço e quantidade entram na lista que você compartilha no WhatsApp.</Muted>
+        <Muted style={{ fontSize: 12 }}>
+          Estados: {CONDITIONS.map((c) => `${c} ${CONDITION_LABELS[c].toLowerCase()}`).join(' · ')}.
+        </Muted>
+        <Muted style={{ fontSize: 12 }}>
+          Nome, código, coleção, raridade, acabamento, idioma, estado, preço e quantidade entram na lista que você compartilha no WhatsApp.
+        </Muted>
       </Card_>
 
       <Card_>
