@@ -98,11 +98,7 @@ export default function App() {
         <StatusBar style={p.dark ? 'light' : 'dark'} />
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
           <Stack.Screen name="Tabs" component={Tabs} />
-          <Stack.Screen
-            name="Card"
-            component={CardScreen}
-            options={{ headerShown: true, title: 'Carta', headerStyle: { backgroundColor: p.bg }, headerTintColor: p.text, headerShadowVisible: false }}
-          />
+          <Stack.Screen name="Card" component={CardScreen} />
           <Stack.Screen name="Deck" component={DeckScreen} />
           <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Import" component={ImportScreen} />

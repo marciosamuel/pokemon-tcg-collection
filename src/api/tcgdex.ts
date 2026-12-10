@@ -62,6 +62,13 @@ export type CardDetail = {
   hp?: number;
   dexId?: number[];
   illustrator?: string;
+  evolveFrom?: string;
+  effect?: string;
+  abilities?: { type?: string; name?: string; effect?: string }[];
+  attacks?: { cost?: string[]; name?: string; effect?: string; damage?: string | number }[];
+  weaknesses?: { type?: string; value?: string }[];
+  resistances?: { type?: string; value?: string }[];
+  retreat?: number;
   set: { id: string; name: string };
   legal?: { standard?: boolean; expanded?: boolean };
   pricing?: Pricing;

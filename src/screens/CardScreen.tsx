@@ -1,15 +1,19 @@
 import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { fetchCard, langForDb, type CardDb, type Pricing } from '../api/tcgdex';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchCard, langForDb, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
-import { Body, Button, CardImage, Card_, Chip, H2, Muted, Stepper, Title } from '../components/ui';
+import { EnergyPattern } from '../components/EnergyPattern';
+import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
-import { usePalette } from '../theme';
+import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANGS, type Lang } from '../types';
-import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl } from '../utils/format';
+import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl, rarityLabel } from '../utils/format';
+
+const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
 function priceRows(pricing?: Pricing): { label: string; value: string }[] {
   if (!pricing) return [];
@@ -86,7 +90,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
   const [loading, setLoading] = useState(true);
-  const [extra, setExtra] = useState<{ illustrator?: string; hp?: number }>({});
+  const [extra, setExtra] = useState<{ detail?: CardDetail }>({});
+  const [zoom, setZoom] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
   useEffect(() => {
     let alive = true;
@@ -95,7 +102,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         if (!alive) return;
         upsertCards([c]);
         setPricing(detail.pricing);
-        setExtra({ illustrator: detail.illustrator, hp: detail.hp });
+        setExtra({ detail });
       })
       .catch(() => undefined)
       .finally(() => alive && setLoading(false));
@@ -150,22 +157,50 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     );
   };
 
+  const tint = typeColor(card.types?.[0]) ?? (card.category === 'Energy' ? '#B8922A' : card.category === 'Trainer' ? '#3C4566' : '#26304F');
+  const onTint = onColor(tint);
+  const heroW = Math.min(Math.round(width * 0.52), 300);
+  const totalOwned = mine.reduce((a, o) => a + o.qty, 0);
+  const totalTrade = mine.reduce((a, o) => a + o.trade, 0);
+  const facts = [
+    card.category ? categoryLabel[card.category] : undefined,
+    card.types?.map((t) => typeLabel(t)).join(' / '),
+    extra.detail?.stage,
+    extra.detail?.hp ? `${extra.detail.hp} HP` : undefined,
+    rarityLabel(card.rarity),
+  ].filter(Boolean);
+  const text = extra.detail;
+  const hasText = !!(text?.abilities?.length || text?.attacks?.length || text?.effect || text?.weaknesses?.length || text?.retreat !== undefined);
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: p.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }}>
-      <View style={{ flexDirection: 'row', gap: 16 }}>
-        <CardImage card={card} quality="high" style={{ width: 150, borderRadius: 10 }} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Title style={{ fontSize: 24 }}>{card.name}</Title>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+      <View style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+        <EnergyPattern color={onTint === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(10,15,31,0.12)'} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
+          <IconButton icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
+          <Text style={{ fontFamily: HEADING, fontSize: 15, color: onTint }}>{cardCode(card)}</Text>
+          <IconButton icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
+        </View>
+        <Pressable accessibilityLabel="Ampliar carta" onPress={() => setZoom(true)} style={{ alignSelf: 'center', marginTop: 6, elevation: 12 }}>
+          <CardImage card={card} quality="high" style={{ width: heroW, borderRadius: heroW / 22 }} />
+        </Pressable>
+      </View>
+
+      <View style={{ padding: 20, gap: 16 }}>
+        <View style={{ gap: 6 }}>
+          <Title style={{ fontSize: 26 }}>{card.name}</Title>
           <Muted>
-            {cardCode(card)} · {card.setName ?? card.setId}
+            {card.setName ?? card.setId} · {cardCode(card)}
           </Muted>
-          {card.category ? <Muted>{categoryLabel[card.category]}{extra.hp ? ` · ${extra.hp} HP` : ''}</Muted> : null}
-          {card.rarity ? <Muted>{card.rarity}</Muted> : null}
-          {extra.illustrator ? <Muted>Ilustração: {extra.illustrator}</Muted> : null}
+          {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
+          {text?.evolveFrom ? <Muted style={{ fontSize: 12 }}>Evolui de {text.evolveFrom}</Muted> : null}
+          {text?.illustrator ? <Muted style={{ fontSize: 12 }}>Ilustração: {text.illustrator}</Muted> : null}
           {mark ? (
             <View
               style={{
                 alignSelf: 'flex-start',
+                marginTop: 2,
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 borderRadius: 999,
@@ -179,7 +214,33 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             </View>
           ) : null}
         </View>
-      </View>
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {(
+            [
+              ['Tenho', totalOwned, p.dark ? '#F4F6FF' : '#0E1430'],
+              ['Troca', totalTrade, '#FF9F43'],
+              ['Quero', st?.want ?? 0, '#4C8DFF'],
+            ] as const
+          ).map(([label, value, color]) => (
+            <View
+              key={label}
+              style={{
+                flex: 1,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: value ? color : p.border,
+                backgroundColor: p.surface,
+                paddingVertical: 10,
+                alignItems: 'center',
+                opacity: value ? 1 : 0.6,
+              }}
+            >
+              <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? color : p.muted }}>{value}</Text>
+              <Muted style={{ fontSize: 12 }}>{label}</Muted>
+            </View>
+          ))}
+        </View>
 
       <Card_>
         <H2>Tenho</H2>
@@ -267,6 +328,44 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         </View>
       </Card_>
 
+      {hasText && text ? (
+        <Card_>
+          <H2>Texto da carta</H2>
+          {text.abilities?.map((ab, i) => (
+            <View key={`ab${i}`} style={{ gap: 2 }}>
+              <Body style={{ fontWeight: '700' }}>
+                {ab.type ?? 'Ability'}: {ab.name}
+              </Body>
+              {ab.effect ? <Muted>{ab.effect}</Muted> : null}
+            </View>
+          ))}
+          {text.attacks?.map((at, i) => (
+            <View key={`at${i}`} style={{ gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 3 }}>
+                  {(at.cost ?? []).map((c, j) => (
+                    <View key={j} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: typeColor(c) ?? p.muted, borderWidth: 1, borderColor: p.border }} />
+                  ))}
+                </View>
+                <Body style={{ fontWeight: '700', flex: 1 }}>{at.name}</Body>
+                {at.damage !== undefined && at.damage !== '' ? <Text style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>{at.damage}</Text> : null}
+              </View>
+              {at.effect ? <Muted>{at.effect}</Muted> : null}
+            </View>
+          ))}
+          {text.effect ? <Muted>{text.effect}</Muted> : null}
+          <Muted style={{ fontSize: 12 }}>
+            {[
+              text.weaknesses?.length ? `Fraqueza: ${text.weaknesses.map((w) => `${typeLabel(w.type)} ${w.value ?? ''}`.trim()).join(', ')}` : undefined,
+              text.resistances?.length ? `Resistência: ${text.resistances.map((w) => `${typeLabel(w.type)} ${w.value ?? ''}`.trim()).join(', ')}` : undefined,
+              text.retreat !== undefined ? `Recuo: ${text.retreat}` : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Muted>
+        </Card_>
+      ) : null}
+
       <Card_>
         <H2>Preço de referência</H2>
         {loading ? <ActivityIndicator color={p.link} /> : null}
@@ -291,6 +390,18 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <Body style={{ color: p.link, fontWeight: '600' }}>Ver outras versões de {card.name}</Body>
         </View>
       </Pressable>
+      </View>
     </ScrollView>
+    <Modal visible={zoom} transparent animationType="fade" onRequestClose={() => setZoom(false)}>
+      <Pressable
+        accessibilityLabel="Fechar"
+        onPress={() => setZoom(false)}
+        style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.94)', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <CardImage card={card} quality="high" style={{ width: Math.min(width - 32, 480), borderRadius: 18 }} />
+        <Text style={{ color: '#9AA6C7', marginTop: 14, fontSize: 13 }}>Toque para fechar</Text>
+      </Pressable>
+    </Modal>
+    </View>
   );
 }

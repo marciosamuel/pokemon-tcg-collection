@@ -9,7 +9,7 @@ export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList; params?: TabParamList[keyof TabParamList] } | undefined;
   Card: { cardId: string };
   Deck: { deckId: string };
-  Search: { deckId?: string; listId?: string; initial?: string };
+  Search: { deckId?: string; listId?: string; initial?: string; setId?: string; at?: number };
   Import: { target?: string };
   Share: { kind: ShareKind; title: string; items: ShareItem[] };
   Lists: undefined;
@@ -24,7 +24,7 @@ export type TabParamList = {
   Collection: { view?: ViewKey; at?: number } | undefined;
   Scan: undefined;
   Decks: undefined;
-  Explore: undefined;
+  Explore: { setId?: string; at?: number } | undefined;
 };
 
 export type StackProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

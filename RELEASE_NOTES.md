@@ -1,12 +1,9 @@
-Busca, imagens e lista de troca melhores.
+Página da carta, expansões e progresso.
 
-- Lista de troca e venda completa: nome, código, coleção, raridade, foil ou não, idioma, estado e preço, com legenda das siglas de estado (NM, SP...)
-- Em cada carta dá para marcar o acabamento (normal, foil, reverse) e as siglas de estado vêm explicadas
-- Imagens que faltavam: promos, energias e outras cartas agora buscam a imagem em uma segunda fonte
-- Busca de cartas japonesas e chinesas: escolha a base no topo da busca e procure pelo nome em inglês, no idioma da carta ou pelo código
-- Novos idiomas ZH e KO para marcar as cartas
-- A busca não mistura mais cartas do TCG Pocket
-- Busca com botão de limpar e de voltar; o voltar do celular fecha a expansão aberta antes de sair
-- Abas: a barra some quando o teclado abre, respeita a barra do sistema e o voltar retorna para a aba anterior
-- Os números do início abrem a coleção já filtrada em Tenho, Quero ou Troca
-- Correção: o teclado não fecha mais ao digitar ou apagar na busca
+- Página da carta nova: imagem grande com a cor do tipo, toque para ampliar, resumo de Tenho, Troca e Quero e o texto da carta (ataques, habilidades, fraqueza, recuo)
+- Expansões em cards com logo ou arte, código, ano e barra de progresso do que você tem
+- Dentro de uma expansão: progresso no topo, filtros Todas, Tenho e Não tenho, e as cartas que faltam ficam esmaecidas
+- Início com "Progresso por expansão", que abre a expansão direto
+- Coleção agrupada por expansão mostra "Tenho X de Y" em cada grupo
+
+Da 1.2.0, para quem pulou: lista de troca e venda completa (coleção, raridade, foil, idioma, estado com legenda, preço), imagens de promos e energias por uma segunda fonte, busca de cartas japonesas e chinesas, busca sem TCG Pocket, botões de limpar e voltar, e abas que respeitam o teclado e a barra do sistema.

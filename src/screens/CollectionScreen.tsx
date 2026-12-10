@@ -4,8 +4,8 @@ import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FilterSheet } from '../components/FilterSheet';
 import { Icon } from '../components/Icon';
-import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, Screen, Title } from '../components/ui';
-import { emptyFilters, useGridWidth, useSetOrder, useViewItems, type Filters, type ViewItem } from '../hooks';
+import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
+import { emptyFilters, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
 import type { TabParamList } from '../navigation';
 import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
@@ -32,6 +32,9 @@ export function CollectionScreen() {
   const [groupBySet, setGroupBySet] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const order = useSetOrder();
+  const allSets = useSets();
+  const setTotals = useMemo(() => new Map(allSets.map((s) => [s.id, s.cardCount?.total ?? 0])), [allSets]);
+  const setProgress = useSetProgress();
   const w = useGridWidth(COLS);
 
   const raw = useViewItems(view, query, filters);
@@ -69,7 +72,7 @@ export function CollectionScreen() {
       const its = by.get(k)!;
       const rows: ViewItem[][] = [];
       for (let i = 0; i < its.length; i += COLS) rows.push(its.slice(i, i + COLS));
-      return { title: `${k} · ${its[0].card.setName ?? ''}`, count: its.length, data: rows };
+      return { title: `${k} · ${its[0].card.setName ?? ''}`, count: its.length, setId: its[0].card.setId, data: rows };
     });
   }, [groupBySet, items, order]);
 
@@ -189,9 +192,20 @@ export function CollectionScreen() {
           ListEmptyComponent={empty}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (
-            <View style={{ paddingTop: 12, paddingBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Muted style={{ fontWeight: '700', color: p.text }}>{section.title}</Muted>
-              <Muted>{section.count}</Muted>
+            <View style={{ paddingTop: 12, paddingBottom: 8, gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Muted numberOfLines={1} style={{ fontWeight: '700', color: p.text, flex: 1 }}>
+                  {section.title}
+                </Muted>
+                <Muted>
+                  {setTotals.get(section.setId)
+                    ? `Tenho ${setProgress.get(section.setId) ?? 0} de ${setTotals.get(section.setId)}`
+                    : section.count}
+                </Muted>
+              </View>
+              {setTotals.get(section.setId) ? (
+                <ProgressBar value={setProgress.get(section.setId) ?? 0} total={setTotals.get(section.setId) ?? 0} label={false} />
+              ) : null}
             </View>
           )}
           renderItem={({ item: row }) => <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>{row.map(tile)}</View>}

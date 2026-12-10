@@ -14,8 +14,9 @@ import {
   type CardDb,
   type SetBrief,
 } from '../api/tcgdex';
-import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, Screen, Title } from '../components/ui';
-import { useGridWidth, useOwnedIndex } from '../hooks';
+import { SetTile } from '../components/SetTile';
+import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
+import { useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
@@ -38,7 +39,9 @@ export function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const [sets, setSets] = useState<SetBrief[]>([]);
   const [openSet, setOpenSet] = useState<SetBrief | null>(null);
-  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [own, setOwn] = useState<'all' | 'have' | 'missing'>('all');
+  const progress = useSetProgress();
+  const setW = useGridWidth(2);
   const [db, setDb] = useState<CardDb>('en');
   const idx = useOwnedIndex();
   const states = useStore((s) => s.states);
@@ -56,6 +59,23 @@ export function ExploreScreen() {
       alive = false;
     };
   }, [db]);
+
+  // Opening an expansion from another screen (home progress list).
+  const wantedSet = route.params?.setId;
+  const wantedAt = route.params?.at;
+  useEffect(() => {
+    if (!wantedSet) return;
+    if (db !== 'en') {
+      setDb('en');
+      return;
+    }
+    const hit = sets.find((s) => s.id === wantedSet);
+    if (hit) {
+      setQuery('');
+      setOpenSet(hit);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedSet, wantedAt, sets]);
 
   const changeDb = (next: CardDb) => {
     if (next === db) return;
@@ -143,7 +163,10 @@ export function ExploreScreen() {
     } else nav.navigate('Card', { cardId: c.id });
   };
 
-  const shown = onlyMissing ? results.filter((c) => !(idx.get(c.id)?.qty ?? 0)) : results;
+  const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
+  const shown = own === 'all' ? results : results.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  const haveCount = results.filter(has).length;
+  const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet;
 
   const header = (
@@ -173,9 +196,15 @@ export function ExploreScreen() {
       </ScrollView>
       {db !== 'en' ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta ou pelo código, como SV9 001.</Muted> : null}
       {!browsing ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Muted>{loading ? 'Buscando…' : `${shown.length} cartas`}</Muted>
-          <Chip label="Só as que não tenho" active={onlyMissing} onPress={() => setOnlyMissing(!onlyMissing)} />
+        <View style={{ gap: 10 }}>
+          {inSet && !loading && results.length ? <ProgressBar value={haveCount} total={results.length} /> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
+            <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
+            <Chip label="Não tenho" color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
+            <View style={{ flex: 1 }} />
+            <Muted>{loading ? 'Buscando…' : `${shown.length} cartas`}</Muted>
+          </View>
         </View>
       ) : (
         <H2>Expansões</H2>
@@ -195,31 +224,15 @@ export function ExploreScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={pad}
           data={sets}
+          numColumns={2}
+          columnWrapperStyle={{ gap: 12 }}
           keyExtractor={(s) => s.id}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           ListEmptyComponent={<ActivityIndicator color={p.link} />}
           renderItem={({ item }) => (
-            <Pressable
-              onPress={() => setOpenSet(item)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: p.surface,
-                borderWidth: 1,
-                borderColor: p.border,
-                borderRadius: 16,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
-              }}
-            >
-              <Text style={{ fontFamily: HEADING, fontSize: 15, color: p.text, flex: 1 }} numberOfLines={1}>
-                {item.name}
-              </Text>
-              <Muted>{item.cardCount?.total ?? ''} cartas</Muted>
-            </Pressable>
+            <SetTile set={item} db={db} owned={progress.get(item.id) ?? 0} width={setW} onPress={() => setOpenSet(item)} />
           )}
         />
       </Screen>
@@ -258,6 +271,8 @@ export function ExploreScreen() {
                 card={item}
                 width={w}
                 owned={idx.get(item.id)?.qty}
+                // Inside an expansion, missing cards are faded so the owned ones stand out.
+                dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
                 onPress={() => onTile(item)}

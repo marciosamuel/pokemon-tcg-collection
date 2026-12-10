@@ -25,7 +25,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, set: { id: sid, name: s.name }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s.name }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 const browser = await chromium.launch();
@@ -42,7 +42,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   let body;
   if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }] : sets;
   else if (p.startsWith('/series/')) body = { sets: [] };
-  else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, cards: setCards(id) }; }
+  else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
   else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
@@ -52,7 +52,10 @@ await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
 await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
 
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/tmp/smoke/${name}.png` }); };
+// Hidden tabs stay in the DOM, so only visible matches count.
+const seen = (text, exact = true) => page.getByText(text, { exact }).filter({ visible: true }).last();
 const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
+const tapSeen = async (text) => { await seen(text).click(); };
 const steps = [];
 const step = async (name, fn) => { try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n')[0]); await shot(name + '-fail').catch(() => {}); } };
 
@@ -94,14 +97,14 @@ await step('08-deck-import', async () => {
   await tap('Criar deck');
   await page.getByText('Adicionar cartas').waitFor();
 });
-await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await page.getByText('Delta Reign').waitFor(); await tap('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
+await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await seen('Delta Reign').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
 await step('09b-search-focus', async () => {
   // The search field must keep focus when the list under it switches between sets and results.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar');
   const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)');
   await input.click();
   await page.keyboard.type('h');
-  await page.getByText('Só as que não tenho').waitFor();
+  await page.getByText('Não tenho', { exact: true }).waitFor();
   const focused = () => page.evaluate(() => document.activeElement?.tagName === 'INPUT');
   if (!(await focused())) throw new Error('search field lost focus after the first letter');
   await page.keyboard.type('on');
@@ -110,17 +113,17 @@ await step('09b-search-focus', async () => {
   await page.getByText('Expansões').waitFor();
   if (!(await focused())) throw new Error('search field lost focus after clearing');
   // Back arrow and clear button bring the list of sets back.
-  await tap('Delta Reign'); await page.getByText('Hydreigon').first().waitFor();
-  await page.getByLabel('Voltar').first().click(); await page.getByText('Expansões').waitFor();
+  await tapSeen('Delta Reign'); await page.getByText('Hydreigon').first().waitFor();
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await page.getByText('Expansões').waitFor();
   await input.fill('abs'); await page.getByText('Absol').first().waitFor();
   await page.getByLabel('Limpar').first().click(); await page.getByText('Expansões').waitFor();
   // Asian database: sets come from another endpoint.
   await tap('Japonês'); await page.getByText('Set JA').waitFor();
-  await tap('Internacional'); await page.getByText('Delta Reign').waitFor();
+  await tap('Internacional'); await seen('Delta Reign').waitFor();
 });
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Novo fichário'); await tap('Master set'); await tap('Delta Reign'); await tap('Criar fichário');
+  await tap('Novo fichário'); await tap('Master set'); await tapSeen('Delta Reign'); await tap('Criar fichário');
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
 });
 await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor(); });

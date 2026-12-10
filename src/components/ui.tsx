@@ -266,6 +266,26 @@ export function Badge({ text, bg, fg }: { text: string | number; bg: string; fg:
   );
 }
 
+/** Thin bar with "have / total" and the percentage. */
+export function ProgressBar({ value, total, label = true }: { value: number; total: number; label?: boolean }) {
+  const p = usePalette();
+  const ratio = total > 0 ? Math.min(1, value / total) : 0;
+  const done = total > 0 && value >= total;
+  const color = done ? '#3DDC97' : p.dark ? p.accent : p.link;
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: p.surface2, overflow: 'hidden' }}>
+        <View style={{ width: `${ratio * 100}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
+      </View>
+      {label ? (
+        <Text style={{ fontSize: 11, fontWeight: '600', color: value ? p.text : p.muted }}>
+          {value ? `Tenho ${value} de ${total} · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 /** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
 function Marker({ label, value, bg, fg }: { label: string; value: number; bg: string; fg: string }) {
   return (
@@ -282,6 +302,7 @@ export function CardTile({
   owned,
   want,
   trade,
+  dim,
   onPress,
   onLongPress,
   width,
@@ -291,6 +312,8 @@ export function CardTile({
   want?: number;
   /** Copies offered for trade or sale. */
   trade?: number;
+  /** Fade the card, to tell missing cards from owned ones at a glance. */
+  dim?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   width: number;
@@ -299,7 +322,7 @@ export function CardTile({
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} style={{ width, gap: 4 }}>
       <View>
-        <CardImage card={card} />
+        <CardImage card={card} style={dim ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {owned ? <Marker label="Tenho" value={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}

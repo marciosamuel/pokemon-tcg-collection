@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessoryLine, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
-import { Body, Button, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
-import { binderLabel, useListProgress, useOwnedIndex } from '../hooks';
+import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
+import { binderLabel, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
@@ -84,6 +84,18 @@ export function HomeScreen() {
   const decks = useStore((s) => s.decks);
   const owned = useStore((s) => s.owned);
   const states = useStore((s) => s.states);
+  const sets = useSets();
+  const setProgress = useSetProgress();
+  // Expansions with at least one owned card, the fullest first.
+  const topSets = useMemo(
+    () =>
+      sets
+        .filter((s) => setProgress.has(s.id) && (s.cardCount?.total ?? 0) > 0)
+        .map((s) => ({ set: s, owned: setProgress.get(s.id) ?? 0, total: s.cardCount?.total ?? 0 }))
+        .sort((a, b) => b.owned / b.total - a.owned / a.total)
+        .slice(0, 5),
+    [sets, setProgress],
+  );
   const [update, setUpdate] = useState<ReleaseInfo | null>(null);
   const [installing, setInstalling] = useState(false);
 
@@ -204,6 +216,34 @@ export function HomeScreen() {
             <Button small label="Importar lista" icon="download" onPress={() => nav.navigate('Import', { target: 'deck' })} />
           </Empty>
         )}
+
+        {topSets.length ? (
+          <>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <H2>Progresso por expansão</H2>
+              <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Explore' })} hitSlop={10}>
+                <Body style={{ color: p.link, fontWeight: '600', fontSize: 13 }}>Ver todas</Body>
+              </Pressable>
+            </View>
+            <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 14 }}>
+              {topSets.map(({ set, owned: have, total }) => (
+                <Pressable
+                  key={set.id}
+                  onPress={() => nav.navigate('Tabs', { screen: 'Explore', params: { setId: set.id, at: Date.now() } })}
+                  style={{ gap: 6 }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, flex: 1 }}>
+                      {set.name}
+                    </Text>
+                    <Muted style={{ fontSize: 12 }}>Faltam {total - have}</Muted>
+                  </View>
+                  <ProgressBar value={have} total={total} />
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="Importar lista" onPress={() => nav.navigate('Import', {})} />

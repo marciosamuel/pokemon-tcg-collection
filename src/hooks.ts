@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
-import { cardFromBrief, getSet, setOrder as loadSetOrder } from './api/tcgdex';
+import { cardFromBrief, getSet, listSets, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, UserList, ViewKey } from './types';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
@@ -87,6 +87,37 @@ export function useSetOrder(): Map<string, number> {
       .catch(() => undefined);
   }, []);
   return order;
+}
+
+let cachedSets: SetBrief[] | null = null;
+
+/** International sets, oldest first. Empty until loaded (or when offline with no cache). */
+export function useSets(): SetBrief[] {
+  const [sets, setSets] = useState<SetBrief[]>(cachedSets ?? []);
+  useEffect(() => {
+    if (cachedSets) return;
+    listSets()
+      .then((s) => {
+        cachedSets = s;
+        setSets(s);
+      })
+      .catch(() => undefined);
+  }, []);
+  return sets;
+}
+
+/** How many different cards of each set are owned (TCGdex set id -> count). */
+export function useSetProgress(): Map<string, number> {
+  const cards = useStore((s) => s.cards);
+  const idx = useOwnedIndex();
+  return useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [id, o] of idx) {
+      const setId = cards[id]?.setId;
+      if (o.qty > 0 && setId) m.set(setId, (m.get(setId) ?? 0) + 1);
+    }
+    return m;
+  }, [cards, idx]);
 }
 
 export type BinderItem = { card: Card; owned: number; want: number };
