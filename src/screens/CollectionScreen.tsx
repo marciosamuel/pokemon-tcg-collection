@@ -72,8 +72,9 @@ export function CollectionScreen() {
       key={it.card.id}
       card={it.card}
       width={w}
-      owned={view === 'trade' ? it.trade : it.owned}
-      want={view === 'want' || view === 'all' ? it.want : undefined}
+      owned={it.owned}
+      trade={it.trade}
+      want={it.want}
       onPress={() => nav.navigate('Card', { cardId: it.card.id })}
     />
   );

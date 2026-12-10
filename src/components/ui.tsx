@@ -253,10 +253,22 @@ export function Badge({ text, bg, fg }: { text: string | number; bg: string; fg:
   );
 }
 
+/** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
+function Marker({ label, value, bg, fg }: { label: string; value: number; bg: string; fg: string }) {
+  return (
+    <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
+        {label} {value}
+      </Text>
+    </View>
+  );
+}
+
 export function CardTile({
   card,
   owned,
   want,
+  trade,
   onPress,
   onLongPress,
   width,
@@ -264,6 +276,8 @@ export function CardTile({
   card: Card;
   owned?: number;
   want?: number;
+  /** Copies offered for trade or sale. */
+  trade?: number;
   onPress?: () => void;
   onLongPress?: () => void;
   width: number;
@@ -273,9 +287,10 @@ export function CardTile({
     <Pressable onPress={onPress} onLongPress={onLongPress} style={{ width, gap: 4 }}>
       <View>
         <CardImage card={card} />
-        <View style={{ position: 'absolute', top: 4, right: 4, gap: 4, alignItems: 'flex-end' }}>
-          {owned ? <Badge text={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
-          {want ? <Badge text={`♡ ${want}`} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+        <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
+          {owned ? <Marker label="Tenho" value={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
+          {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>
       </View>
       <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>

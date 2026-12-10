@@ -80,7 +80,7 @@ await step('06c-sell-share', async () => {
   if (!/Honchkrow.*· PT · NM · R\$\s12,50/.test(msg) || !/Total: R\$\s12,50/.test(msg)) throw new Error('sale message: ' + msg);
   await tap('Para troca');
   const msg2 = await page.locator('textarea').last().inputValue();
-  if (!/· PT · NM/.test(msg2) || /R\$/.test(msg2)) throw new Error('trade message: ' + msg2);
+  if (!/· PT · NM · R\$\s12,50/.test(msg2) || /Total/.test(msg2)) throw new Error('trade message: ' + msg2);
 });
 await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
 await step('08-deck-import', async () => {

@@ -199,6 +199,7 @@ export function ExploreScreen() {
                 card={item}
                 width={w}
                 owned={idx.get(item.id)?.qty}
+                trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
                 onPress={() => onTile(item)}
                 onLongPress={() => nav.navigate('Card', { cardId: item.id })}

@@ -48,8 +48,8 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
   const buildMessage = (k: ShareKind) => {
     const tpl = templateFor(k);
-    // Asking prices stay out of the "looking for" and "trade" messages.
-    let list = plainList(k === 'sell' ? entries : entries.map((e) => ({ ...e, price: undefined })));
+    // Prices show on trade and sale lists; a "looking for" list has none.
+    let list = plainList(k === 'want' ? entries.map((e) => ({ ...e, price: undefined })) : entries);
     if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
     return tpl.includes('{lista}') ? tpl.replace('{lista}', list) : `${tpl}\n\n${list}`;
   };
@@ -158,7 +158,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                     <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: '#9AA6C7' }}>
                       {[cardCode(e.card), offerDetails({ lang: e.lang, condition: e.condition })].filter(Boolean).join(' · ')}
                     </Text>
-                    {kind === 'sell' && e.price ? (
+                    {kind !== 'want' && e.price ? (
                       <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
                         {fmtBRL(e.price)}
                       </Text>
