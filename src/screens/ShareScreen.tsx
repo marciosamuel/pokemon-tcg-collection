@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNShare, { Social } from '../native/share';
 import { captureRef } from 'react-native-view-shot';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { Logo } from '../components/Logo';
+import { alert } from '../components/Dialog';
 import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
@@ -142,7 +143,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
       }
       if (message) toast('A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
-      Alert.alert('Não deu para compartilhar', (e as Error).message);
+      alert('Não deu para compartilhar', (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -153,7 +154,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     try {
       await shareProxyPdf(entries, title);
     } catch (e) {
-      Alert.alert('Não deu para gerar o PDF', (e as Error).message);
+      alert('Não deu para gerar o PDF', (e as Error).message);
     } finally {
       setBusy(null);
     }

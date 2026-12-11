@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { File } from 'expo-file-system';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
+import { alert } from '../components/Dialog';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedIndex, useStore } from '../store';
@@ -69,7 +70,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       const res = await File.pickFileAsync({ mimeTypes: ['text/*', 'text/csv', 'text/plain', '*/*'] });
       if (!res.canceled && res.result) setText(await res.result.text());
     } catch (e) {
-      Alert.alert('Não deu para abrir o arquivo', (e as Error).message);
+      alert('Não deu para abrir o arquivo', (e as Error).message);
     }
   };
 
@@ -130,7 +131,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         const kept = rest.some((id) => !id.startsWith('blank:')) ? rest : [];
         useStore.getState().updateList(listId, { sort: 'custom', order: [...kept, ...seq], ...(metaBinder ? layout : undefined) });
       }
-      Alert.alert(
+      alert(
         'Importação concluída',
         `${found.length} cartas no fichário${marked ? `, ${marked} marcadas como Tenho` : ''}${notFound.length ? `. ${notFound.length} não encontradas ficaram como bolso vago` : ''}.`,
         [{ text: 'Abrir fichário', onPress: () => navigation.replace('Binder', { listId }) }],
@@ -144,7 +145,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       else if (target === 'trade') s.addTrade(id, l, r.line.qty);
       else if (target === 'want') s.addWant(id, r.line.qty);
     }
-    Alert.alert('Importação concluída', `${found.length} cartas diferentes adicionadas.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
+    alert('Importação concluída', `${found.length} cartas diferentes adicionadas.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
 
   const notFound = resolved?.filter((r) => !r.card && !r.line.blank) ?? [];

@@ -1,7 +1,7 @@
-Mais opções na hora de compartilhar.
+Caixas de diálogo e menus com a cara do app.
 
-- Imagem clara ou escura: escolha em Compartilhar, independente do tema do app
-- Texto em quatro jeitos: Completo (com coleção, raridade, acabamento, idioma, estado e preço), Simples (uma linha por carta), Sem texto (só a imagem) ou Personalizado (o seu texto, guardado para a próxima vez; {lista} e {simples} colocam a lista dentro dele)
-- O app lembra o que você escolheu
-
-Da 1.4.0, para quem pulou: importação de fichário por arquivo na ordem das páginas, bolsos vagos, Marcar rápido dentro da expansão e guia de primeiros passos no Início.
+- Saem os alertas do sistema: avisos, confirmações e menus agora são do próprio app, no tema claro e no escuro
+- Todo menu e aviso fecha ao tocar fora ou no botão voltar, sem obrigar a escolher uma ação
+- Menu de três pontinhos do deck virou uma folha que sobe de baixo, com Renomear, Duplicar, Excluir e Cancelar
+- "Adicionar ao deck" na página da carta mostra todos os decks e confirma com um aviso curto
+- Avisos rápidos (carta adicionada, lista copiada) também passam a ser do app

@@ -67,7 +67,7 @@ await step('02-import', async () => {
   await tap('Procurar cartas');
   await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
 });
-await step('03-import-done', async () => { await tap('Adicionar à coleção'); });
+await step('03-import-done', async () => { await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK'); await page.getByText('Fichários').first().waitFor(); });
 await step('04-collection', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); });
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
@@ -156,6 +156,22 @@ await step('10-master', async () => {
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
 });
 await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor(); });
+await step('10b2-deck-menu', async () => {
+  await page.getByLabel('Mais opções').click();
+  await page.getByText('Excluir deck').waitFor();
+  // A tap outside closes the menu without choosing anything.
+  await page.getByLabel('Fechar').click({ position: { x: 20, y: 20 } });
+  await page.getByText('Excluir deck').waitFor({ state: 'detached' });
+  await page.getByLabel('Mais opções').click();
+  await tap('Excluir deck');
+  await page.getByText('Excluir este deck?').waitFor();
+  await page.waitForTimeout(600); await page.screenshot({ path: '/tmp/smoke/10b3-confirm.png' });
+  await tap('Cancelar');
+  await page.getByText('Excluir este deck?').waitFor({ state: 'detached' });
+  await page.getByLabel('Mais opções').click();
+  await page.getByText('Duplicar').waitFor();
+});
+await step('10b4-menu-closed', async () => { await tap('Cancelar'); await page.getByText('Duplicar').waitFor({ state: 'detached' }); });
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
 await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });
@@ -168,9 +184,9 @@ await step('11b-binder-import', async () => {
   await tap('Procurar cartas');
   await page.getByText('3 de 4 encontradas').waitFor({ timeout: 10000 });
   await tap('Adicionar ao fichário');
-  await page.waitForTimeout(300);
-  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Pikachu');
+  // The app's own dialog, which leads straight to the binder.
+  await page.getByText('Importação concluída').waitFor();
+  await tap('Abrir fichário');
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
   const blanks = await page.getByText('vago', { exact: true }).filter({ visible: true }).count();
   if (blanks !== 2) throw new Error('blank pockets on page 1: ' + blanks);

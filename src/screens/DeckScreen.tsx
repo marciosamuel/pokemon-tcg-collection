@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { AccessoryLine, CoverHeader, CoverPicker, CoverPill, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
+import { alert, menu } from '../components/Dialog';
 import { Body, Button, CardImage, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
 import { useOwnedIndex } from '../hooks';
 import type { StackProps } from '../navigation';
@@ -74,17 +75,18 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       const entries = (onlyMissing ? missing.map((r) => ({ card: r.card, qty: r.qty - r.owned })) : rows.map((r) => ({ card: r.card, qty: r.qty })));
       await shareProxyPdf(entries, `Proxy ${deck.name}`);
     } catch (e) {
-      Alert.alert('Não deu para gerar o PDF', (e as Error).message);
+      alert('Não deu para gerar o PDF', (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
   const more = () =>
-    Alert.alert(deck.name, undefined, [
-      { text: 'Renomear', onPress: () => setEditing(true) },
+    menu(deck.name, [
+      { text: 'Renomear', icon: 'edit', onPress: () => setEditing(true) },
       {
         text: 'Duplicar',
+        icon: 'decks',
         onPress: () => {
           const id = createDeck(`${deck.name} (cópia)`, deck.cards, deck.color);
           navigation.replace('Deck', { deckId: id });
@@ -92,9 +94,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       },
       {
         text: 'Excluir deck',
+        icon: 'trash',
         style: 'destructive',
         onPress: () =>
-          Alert.alert('Excluir este deck?', 'As cartas da coleção não são alteradas.', [
+          alert('Excluir este deck?', 'As cartas da coleção não são alteradas.', [
             { text: 'Cancelar', style: 'cancel' },
             {
               text: 'Excluir',

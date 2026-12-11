@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listSets, type SetBrief } from '../api/tcgdex';
 import { AccessoryLine, CoverPicker, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
 import { Icon } from '../components/Icon';
+import { alert } from '../components/Dialog';
 import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title } from '../components/ui';
 import { binderLabel, useListProgress } from '../hooks';
 import type { StackProps } from '../navigation';
@@ -119,7 +120,7 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
   const save = () => {
     const finalName = name.trim() || (kind === 'master' ? pickedSetName : '') || 'Novo fichário';
     if (kind === 'master' && !setId) {
-      Alert.alert('Escolha a expansão', 'Um master set precisa de uma expansão.');
+      alert('Escolha a expansão', 'Um master set precisa de uma expansão.');
       return;
     }
     const data: Omit<UserList, 'id'> = {
@@ -147,7 +148,7 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
   };
 
   const remove = () =>
-    Alert.alert('Excluir este fichário?', 'As cartas continuam na sua coleção.', [
+    alert('Excluir este fichário?', 'As cartas continuam na sua coleção.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',

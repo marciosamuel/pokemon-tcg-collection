@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './src/components/Icon';
 import type { RootStackParamList, TabParamList } from './src/navigation';
+import { DialogHost } from './src/components/Dialog';
 import { BinderScreen } from './src/screens/BinderScreen';
 import { CardScreen } from './src/screens/CardScreen';
 import { CollectionScreen } from './src/screens/CollectionScreen';
@@ -109,6 +110,7 @@ export default function App() {
           <Stack.Screen name="Settings" component={SettingsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
+      <DialogHost />
     </SafeAreaProvider>
   );
 }

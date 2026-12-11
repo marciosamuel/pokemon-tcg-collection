@@ -1,11 +1,12 @@
 import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchCard, langForDb, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { EnergyPattern } from '../components/EnergyPattern';
+import { alert, menu, toast } from '../components/Dialog';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
@@ -138,22 +139,20 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   const addToDeck = () => {
     if (!decks.length) {
-      Alert.alert('Nenhum deck', 'Crie um deck na aba Decks primeiro.');
+      alert('Nenhum deck', 'Crie um deck na aba Decks primeiro.');
       return;
     }
-    Alert.alert(
+    menu(
       'Adicionar ao deck',
-      undefined,
-      [
-        ...decks.slice(0, 6).map((d) => ({
-          text: d.name,
-          onPress: () => {
-            const cur = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
-            setDeckQty(d.id, cardId, cur + 1);
-          },
-        })),
-        { text: 'Cancelar', style: 'cancel' as const },
-      ],
+      decks.map((d) => ({
+        text: d.name,
+        icon: 'decks' as const,
+        onPress: () => {
+          const cur = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
+          setDeckQty(d.id, cardId, cur + 1);
+          toast(`${card.name}: ${cur + 1} em ${d.name}`);
+        },
+      })),
     );
   };
 

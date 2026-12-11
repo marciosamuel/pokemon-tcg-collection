@@ -1,9 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
+import { alert } from '../components/Dialog';
 import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title, toast } from '../components/ui';
 import { useOwnedIndex } from '../hooks';
 import { useStore } from '../store';
@@ -29,7 +30,7 @@ export function ScanScreen() {
       if (camera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Câmera bloqueada', 'Libere a câmera nas permissões do app para escanear cartas.');
+          alert('Câmera bloqueada', 'Libere a câmera nas permissões do app para escanear cartas.');
           return;
         }
       }
@@ -44,7 +45,7 @@ export function ScanScreen() {
       setHits(out.hits);
       setGuesses(nameGuesses(out.text.split('\n')).slice(0, 4));
     } catch (e) {
-      Alert.alert('Não deu para ler a foto', (e as Error).message);
+      alert('Não deu para ler a foto', (e as Error).message);
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessoryLine, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
+import { alert } from '../components/Dialog';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { binderLabel, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
 import { offerItems, useStore } from '../store';
@@ -174,7 +175,7 @@ export function HomeScreen() {
     try {
       await downloadAndInstall(update);
     } catch (e) {
-      Alert.alert('Não deu para atualizar', (e as Error).message);
+      alert('Não deu para atualizar', (e as Error).message);
     } finally {
       setInstalling(false);
     }

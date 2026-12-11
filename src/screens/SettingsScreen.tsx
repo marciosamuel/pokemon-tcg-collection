@@ -1,7 +1,8 @@
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { alert } from '../components/Dialog';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
@@ -22,14 +23,14 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
     try {
       await exportBackupZip();
     } catch (e) {
-      Alert.alert('Não deu para exportar', (e as Error).message);
+      alert('Não deu para exportar', (e as Error).message);
     } finally {
       setBusy(null);
     }
   };
 
   const doImport = () =>
-    Alert.alert('Restaurar backup?', 'Isso substitui toda a coleção, fichários e decks que estão no app agora.', [
+    alert('Restaurar backup?', 'Isso substitui toda a coleção, fichários e decks que estão no app agora.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Escolher arquivo',
@@ -37,9 +38,9 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
           setBusy('import');
           try {
             const msg = await importBackupZip();
-            if (msg) Alert.alert('Backup restaurado', msg);
+            if (msg) alert('Backup restaurado', msg);
           } catch (e) {
-            Alert.alert('Não deu para restaurar', (e as Error).message);
+            alert('Não deu para restaurar', (e as Error).message);
           } finally {
             setBusy(null);
           }
@@ -52,10 +53,10 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
     try {
       const info = await checkForUpdate();
       if (!info) {
-        Alert.alert('Tudo em dia', `Você já está na versão mais recente (${currentVersion()}).`);
+        alert('Tudo em dia', `Você já está na versão mais recente (${currentVersion()}).`);
         return;
       }
-      Alert.alert(`Versão ${info.version} disponível`, info.notes || 'Nova versão do Pokédeck.', [
+      alert(`Versão ${info.version} disponível`, info.notes || 'Nova versão do Pokédeck.', [
         { text: 'Depois', style: 'cancel' },
         {
           text: 'Baixar e instalar',
@@ -64,7 +65,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
             try {
               await downloadAndInstall(info);
             } catch (e) {
-              Alert.alert('Não deu para atualizar', (e as Error).message);
+              alert('Não deu para atualizar', (e as Error).message);
             } finally {
               setBusy(null);
             }
@@ -72,7 +73,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
         },
       ]);
     } catch (e) {
-      Alert.alert('Não deu para checar', (e as Error).message);
+      alert('Não deu para checar', (e as Error).message);
     } finally {
       setBusy(null);
     }
