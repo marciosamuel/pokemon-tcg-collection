@@ -29,6 +29,7 @@ const map = {
   moon: 'moon',
   phone: 'smartphone',
   chevron: 'chevron-right',
+  chevronLeft: 'chevron-left',
   back: 'arrow-left',
   tag: 'tag',
   star: 'star',

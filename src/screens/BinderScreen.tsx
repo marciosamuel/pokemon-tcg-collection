@@ -1,11 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { menu } from '../components/Dialog';
 import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from '../components/Cover';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
 import { binderLabel, useBinderItems, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
-import { count } from '../utils/format';
+import { count, tcgLiveLine } from '../utils/format';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import { SORT_LABELS } from '../utils/sort';
@@ -25,6 +28,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // Position (in `slots`) of the pocket picked to be moved.
   const [picked, setPicked] = useState<number | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
+  // What a tap on a second pocket does while organizing.
+  const [mode, setMode] = useState<'move' | 'swap'>('move');
+  const insets = useSafeAreaInsets();
+  // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
+  const pos = useRef(new Animated.Value(0)).current;
+  const pageRef = useRef(0);
+  const dragFrom = useRef(0);
+  const pressX = useRef(0);
+  const live = useRef({ count: 0, width });
 
   const pockets = list?.pockets ?? 9;
   const cols = list?.columns ?? 3;
@@ -53,6 +65,54 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     return out;
   }, [slots, pockets]);
 
+  live.current = { count: pages.length, width };
+  const goTo = (i: number, animated = true) => {
+    const next = Math.max(0, Math.min(live.current.count - 1, i));
+    pageRef.current = next;
+    setPage(next);
+    if (animated) Animated.timing(pos, { toValue: next, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    else {
+      pos.stopAnimation();
+      pos.setValue(next);
+    }
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
+  // A sideways drag turns the page with the finger; up and down still scrolls the screen.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          dragFrom.current = pageRef.current;
+          pos.stopAnimation((v) => {
+            dragFrom.current = v;
+          });
+        },
+        onPanResponderMove: (_, g) => {
+          const { count, width: w } = live.current;
+          pos.setValue(Math.max(0, Math.min(count - 1, dragFrom.current - g.dx / w)));
+        },
+        onPanResponderRelease: (_, g) => {
+          const moved = -g.dx / live.current.width;
+          const at = dragFrom.current + moved;
+          // A short flick is enough; otherwise the page has to be about a quarter of the way.
+          const target = moved > 0.22 || g.vx < -0.35 ? Math.ceil(at) : moved < -0.22 || g.vx > 0.35 ? Math.floor(at) : Math.round(dragFrom.current);
+          goToRef.current(target);
+        },
+        onPanResponderTerminate: () => goToRef.current(Math.round(dragFrom.current)),
+      }),
+    [pos],
+  );
+
+  useEffect(() => {
+    // A page that no longer exists (cards taken out, filter switched on) falls back to the last one.
+    if (pages.length && page > pages.length - 1) goTo(pages.length - 1, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages.length]);
+
   if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
 
   const color = list.color || DEFAULT_COVER;
@@ -64,50 +124,158 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const pct = items.length ? owned / items.length : 0;
   const gap = cols >= 4 ? 6 : 8;
   const pocketW = Math.floor((width - 40 - 26 - gap * (cols - 1)) / cols);
+  // Every page has the size of a full one, so the page underneath never shows around the edges.
+  const pageW = width - 40;
+  const pageRows = Math.max(1, Math.ceil(pockets / cols));
+  const pageH = Math.ceil(26 + pageRows * ((pocketW * 88) / 63) + (pageRows - 1) * gap);
   const sort = list.sort ?? (master ? 'number' : 'pokedex');
   const ok = chip('green', p);
   const miss = chip('blue', p);
 
-  const saveOrder = (ids: string[]) => useStore.getState().updateList(list.id, { sort: 'custom', order: ids });
+  // A press that travelled sideways was a page being turned, not a tap on the pocket.
+  const pressIn = (e: GestureResponderEvent) => {
+    pressX.current = e.nativeEvent.pageX;
+  };
+  const isTap = (e: GestureResponderEvent) => !(Math.abs((e.nativeEvent.pageX ?? pressX.current) - pressX.current) > 8);
+
+  const ids = () => slots.map((sl) => sl.id);
+  const saveOrder = (order: string[]) => useStore.getState().arrangeList(list.id, order);
+  const blankId = () => `blank:${Date.now().toString(36)}`;
+  const nameOf = (slot: Slot) => slot.item?.card.name ?? 'Bolso vago';
 
   const tap = (slot: Slot, index: number) => {
     if (!organize) {
       if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id });
+      // An empty pocket asks for a card.
+      else if (!master) placeCard(index);
       return;
     }
-    if (picked === null) {
-      setPicked(index);
-      return;
-    }
+    if (picked === null) return setPicked(index);
     if (picked !== index) {
-      // Move the picked pocket to the tapped position and switch to manual order.
-      const ids = slots.map((s) => s.id);
-      const [moved] = ids.splice(picked, 1);
-      ids.splice(index, 0, moved);
-      saveOrder(ids);
-      toast('Ordem personalizada salva');
+      const order = ids();
+      if (mode === 'swap') {
+        [order[picked], order[index]] = [order[index], order[picked]];
+        toast('Bolsos trocados de lugar');
+      } else {
+        // The picked pocket goes to the tapped position and the ones in between shift.
+        const [moved] = order.splice(picked, 1);
+        order.splice(index, 0, moved);
+        toast('Bolso movido');
+      }
+      saveOrder(order);
     }
     setPicked(null);
   };
 
-  const addBlank = () => {
-    // The empty pocket goes right after the picked one, or to the end.
-    const ids = slots.map((s) => s.id);
-    ids.splice(picked === null ? ids.length : picked + 1, 0, `blank:${Date.now().toString(36)}`);
-    saveOrder(ids);
+  const addBlank = (at: number) => {
+    const order = ids();
+    order.splice(at, 0, blankId());
+    saveOrder(order);
     setPicked(null);
   };
 
-  const removeBlank = (index: number) => {
-    saveOrder(slots.map((s) => s.id).filter((_, i) => i !== index));
+  const removeAt = (index: number, leaveBlank: boolean) => {
+    const order = ids();
+    if (leaveBlank) order[index] = blankId();
+    else order.splice(index, 1);
+    saveOrder(order);
     setPicked(null);
   };
+
+  const removeBlank = (index: number) => removeAt(index, false);
+
+  /** Take a card out of the binder: its pocket either stays empty or closes up. */
+  const removeCard = (slot: Slot, index: number) =>
+    menu(`Tirar ${nameOf(slot)} do fichário?`, [
+      { text: 'Tirar e deixar o bolso vago', icon: 'trash', onPress: () => removeAt(index, true) },
+      { text: 'Tirar e puxar as seguintes', icon: 'trash', style: 'destructive', onPress: () => removeAt(index, false) },
+    ], 'A carta continua na sua coleção.');
+
+  /** Pick a card in the search for this exact pocket. */
+  const placeCard = (index: number) => {
+    // The search reads the saved order, so it has to be written out first.
+    saveOrder(ids());
+    setPicked(null);
+    navigation.navigate('Search', { listId: list.id, slot: index });
+  };
+
+  /** The binder as text, in the same format the import reads, to edit outside and bring back. */
+  const exportText = () => {
+    const rows = Math.max(1, Math.round(pockets / cols));
+    const out = [`# Fichário: ${list.name}`, `# Bolsos: ${cols}x${rows}`];
+    slots.forEach((sl, i) => {
+      if (i % pockets === 0) out.push('', `# Página ${i / pockets + 1}`);
+      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${tcgLiveLine(1, sl.item.card)}` : '(vago)');
+    });
+    return out.join('\n');
+  };
+  const copyList = async () => {
+    await Clipboard.setStringAsync(exportText());
+    toast('Lista do fichário copiada', true);
+  };
+
+  const jump = () =>
+    menu(
+      'Ir para a página',
+      pages.map((pg, i) => {
+        const first = pg.find((x) => x.slot.item)?.slot.item?.card.name;
+        return { text: `Página ${i + 1}${first ? ` · ${first}` : ''}`, icon: i === page ? ('check' as const) : ('book' as const), onPress: () => goTo(i, false) };
+      }),
+    );
 
   const HeaderBtn = ({ icon, label, onPress }: { icon: 'image' | 'edit' | 'plus'; label: string; onPress: () => void }) => (
     <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={20} color={fg} />
     </Pressable>
   );
+
+  const PageBtn = ({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) => (
+    <Pressable
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, opacity: disabled ? 0.3 : 1 })}
+    >
+      <Icon name={icon} size={20} color={p.text} />
+    </Pressable>
+  );
+
+  const BarBtn = ({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) => (
+    <Pressable accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14, backgroundColor: pressed ? p.surface2 : 'transparent' })}>
+      <Icon name={icon} size={20} color={danger ? p.danger : p.text} />
+      <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: danger ? p.danger : p.text }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
+  const pickedSlot = picked !== null ? slots[picked] : undefined;
+  // The actions for the picked pocket, always within reach of the thumb.
+  const bar = organize ? (
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12, backgroundColor: p.surface, borderRadius: 20, borderWidth: 1, borderColor: p.border, padding: 6, gap: 2, elevation: 8 }}>
+      {pickedSlot && picked !== null ? (
+        <>
+          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: p.muted, paddingHorizontal: 10, paddingTop: 4 }}>
+            {nameOf(pickedSlot)} · bolso {picked + 1}
+          </Text>
+          <View style={{ flexDirection: 'row' }}>
+            {!master ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Pôr carta'} onPress={() => placeCard(picked)} /> : null}
+            <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
+            <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
+            {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id })} /> : null}
+            {!pickedSlot.item ? <BarBtn icon="trash" label="Tirar bolso" danger onPress={() => removeBlank(picked)} /> : !master ? <BarBtn icon="trash" label="Tirar" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
+          </View>
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          {!master ? <BarBtn icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
+          <BarBtn icon="plus" label="Bolso vago no fim" onPress={() => addBlank(slots.length)} />
+          <BarBtn icon="check" label="Concluir" onPress={() => setOrganize(false)} />
+        </View>
+      )}
+    </View>
+  ) : null;
 
   const header = (
     <View>
@@ -142,27 +310,35 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       </CoverHeader>
       <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setPage(0); }} />
-          <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setPicked(null); }} />
+          <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
+          <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
         </View>
         {organize ? (
           <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Muted style={{ fontSize: 12 }}>Ao tocar no destino:</Muted>
+              <Chip label="Mover" active={mode === 'move'} onPress={() => setMode('move')} />
+              <Chip label="Trocar de lugar" active={mode === 'swap'} onPress={() => setMode('swap')} />
+            </View>
             <Muted>
-              {picked !== null ? 'Agora toque na posição de destino.' : 'Toque na carta ou no bolso que quer mover. Segure um bolso vago para tirar.'}
+              {picked === null
+                ? 'Toque no bolso que quer mexer. As ações aparecem embaixo.'
+                : mode === 'move'
+                  ? 'Toque no destino: o bolso entra ali e os outros andam. Toque nele de novo para soltar.'
+                  : 'Toque em outro bolso para os dois trocarem de lugar. Toque nele de novo para soltar.'}
             </Muted>
-            {!onlyMissing ? (
-              <View style={{ flexDirection: 'row' }}>
-                <Chip label={picked !== null ? '+ Bolso vago depois deste' : '+ Bolso vago no fim'} onPress={addBlank} />
-              </View>
-            ) : null}
           </View>
         ) : null}
         {pages.length ? (
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
-              Página {Math.min(page + 1, pages.length)} de {pages.length}
-            </Text>
-            {pages.length > 1 ? <Muted style={{ fontSize: 12 }}>Deslize para virar a página</Muted> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <PageBtn icon="chevronLeft" label="Página anterior" disabled={page <= 0} onPress={() => goTo(page - 1)} />
+            <Pressable accessibilityLabel="Ir para a página" onPress={jump} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', minWidth: 150, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
+                Página {Math.min(page + 1, pages.length)} de {pages.length}
+              </Text>
+              {pages.length > 1 ? <Muted style={{ fontSize: 12 }}>Deslize para virar · toque para escolher</Muted> : null}
+            </Pressable>
+            <PageBtn icon="chevron" label="Próxima página" disabled={page >= pages.length - 1} onPress={() => goTo(page + 1)} />
           </View>
         ) : null}
       </View>
@@ -208,6 +384,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           />
         </View>
       ) : null}
+      {slots.length && !onlyMissing ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Copiar lista do fichário" icon="copy" variant="secondary" onPress={copyList} />
+          <Muted style={{ fontSize: 12 }}>No formato de Importar lista: dá para editar fora e importar de volta, que o fichário é atualizado.</Muted>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -216,7 +398,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       <FlatList
         data={[0]}
         keyExtractor={() => 'binder'}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: organize ? 150 : 40 }}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         renderItem={() =>
@@ -234,17 +416,27 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               ) : null}
             </Empty>
           ) : (
-            <FlatList
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              data={pages}
-              keyExtractor={(_, i) => `p${i}`}
-              onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-              style={{ marginTop: 12 }}
-              renderItem={({ item: pg }) => (
-                <View style={{ width, paddingHorizontal: 20 }}>
-                  <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 12, flexDirection: 'row', flexWrap: 'wrap', gap }}>
+            <View {...pan.panHandlers} style={{ marginTop: 12, marginHorizontal: 20, height: pageH }}>
+              {pages
+                .map((pg, pi) => ({ pg, pi }))
+                .filter(({ pi }) => Math.abs(pi - page) <= 2)
+                // Later pages first, so the page being turned is drawn over the one it uncovers.
+                .reverse()
+                .map(({ pg, pi }) => {
+                // Like a sheet in a binder: it turns on the left edge and uncovers the next page.
+                const turn = {
+                  opacity: pos.interpolate({ inputRange: [pi, pi + 0.92, pi + 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }),
+                  transform: [
+                    { perspective: 1400 },
+                    { translateX: -pageW / 2 },
+                    { rotateY: pos.interpolate({ inputRange: [pi, pi + 1], outputRange: ['0deg', '-90deg'], extrapolate: 'clamp' }) },
+                    { translateX: pageW / 2 },
+                  ],
+                };
+                const shade = pos.interpolate({ inputRange: [pi - 1, pi, pi + 1], outputRange: [0.55, 0, 0.3], extrapolate: 'clamp' });
+                return (
+                <Animated.View key={`p${pi}`} pointerEvents={pi === page ? 'auto' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, top: 0 }, turn]}>
+                  <View style={{ height: pageH, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap, overflow: 'hidden' }}>
                     {pg.map(({ slot, index }) => {
                       const it = slot.item;
                       if (!it) {
@@ -252,7 +444,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                           <Pressable
                             key={index}
                             accessibilityLabel="Bolso vago"
-                            onPress={() => tap(slot, index)}
+                            onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)}
                             onLongPress={() => organize && removeBlank(index)}
                             style={{
                               width: pocketW,
@@ -265,12 +457,13 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                               justifyContent: 'center',
                             }}
                           >
+                            {!master && !organize ? <Icon name="plus" size={14} color={p.muted} /> : null}
                             <Text style={{ fontSize: 9, color: p.muted }}>vago</Text>
                           </Pressable>
                         );
                       }
                       return (
-                      <Pressable key={index} onPress={() => tap(slot, index)} style={{ width: pocketW }}>
+                      <Pressable key={index} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} style={{ width: pocketW }}>
                         <View style={{ opacity: it.owned ? 1 : 0.32 }}>
                           <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
                         </View>
@@ -290,16 +483,28 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       </Pressable>
                       );
                     })}
-                    {Array.from({ length: (cols - (pg.length % cols)) % cols }).map((_, i) => (
-                      <View key={`e${i}`} style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.border }} />
+                    {Array.from({ length: Math.max(0, pockets - pg.length) }).map((_, i) => (
+                      <Pressable
+                        key={`e${i}`}
+                        accessibilityLabel="Bolso livre"
+                        disabled={master || onlyMissing}
+                        // The pockets after the last card take the next card of the binder.
+                        onPress={() => navigation.navigate('Search', { listId: list.id })}
+                        style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.border, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        {!master && !onlyMissing ? <Icon name="plus" size={14} color={p.muted} /> : null}
+                      </Pressable>
                     ))}
+                    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#050812', opacity: shade }} />
                   </View>
-                </View>
-              )}
-            />
+                </Animated.View>
+                );
+              })}
+            </View>
           )
         }
       />
+      {bar}
       <CoverPicker
         visible={showCover}
         onClose={() => setShowCover(false)}

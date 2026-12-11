@@ -9,7 +9,8 @@ export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList; params?: TabParamList[keyof TabParamList] } | undefined;
   Card: { cardId: string };
   Deck: { deckId: string };
-  Search: { deckId?: string; listId?: string; initial?: string; setId?: string; at?: number };
+  /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
+  Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number };
   Import: { target?: string };
   Share: { kind: ShareKind; title: string; items: ShareItem[] };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };

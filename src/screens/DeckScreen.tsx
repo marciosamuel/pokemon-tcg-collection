@@ -144,6 +144,15 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         },
       },
       {
+        text: 'Copiar lista com o nome do deck',
+        icon: 'copy',
+        onPress: async () => {
+          // With the "# Deck:" line the import knows which deck to update.
+          await Clipboard.setStringAsync(`# Deck: ${deck.name}\n\n${exportText}`);
+          toast('Lista copiada. Importar de volta atualiza este deck.', true);
+        },
+      },
+      {
         text: 'Excluir deck',
         icon: 'trash',
         style: 'destructive',

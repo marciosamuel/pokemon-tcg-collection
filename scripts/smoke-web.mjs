@@ -33,7 +33,7 @@ const detail = (id) => {
 
 const browser = await chromium.launch();
 const T = 6000;
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
 const page = await ctx.newPage(); page.setDefaultTimeout(6000);
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
@@ -290,13 +290,88 @@ await step('11b-binder-import', async () => {
   await tap('Criar fichário Pikachu');
   await tap('Procurar cartas');
   await page.getByText('3 de 4 encontradas').waitFor({ timeout: 10000 });
-  await tap('Adicionar ao fichário');
+  await tap('Atualizar o fichário');
   // The app's own dialog, which leads straight to the binder.
   await page.getByText('Importação concluída').waitFor();
   await tap('Abrir fichário');
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
   const blanks = await page.getByText('vago', { exact: true }).filter({ visible: true }).count();
   if (blanks !== 2) throw new Error('blank pockets on page 1: ' + blanks);
+});
+await step('11c-binder-pages', async () => {
+  await page.getByLabel('Próxima página').click(); await seen('Página 2 de 2').waitFor();
+  await page.getByLabel('Ir para a página').click(); await tapSeen('Página 1 · Inkay'); await seen('Página 1 de 2').waitFor();
+  // Half way through a drag the page stands up on its left edge over the next one.
+  // (The drags start below the card name: with a mouse, a drag over text selects it instead.)
+  const box = await seen('Inkay').boundingBox();
+  const y = box.y + 80;
+  await page.mouse.move(box.x + 120, y); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 120 - i * 20, y);
+  await shot('11c-flip');
+  await page.mouse.up(); await seen('Página 2 de 2').waitFor();
+  await shot('11c-page2');
+  // A short drag back that does not go far enough leaves the page where it was, and opens no card.
+  await page.mouse.move(100, y); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) { await page.mouse.move(100 + i * 6, y); await page.waitForTimeout(120); }
+  await page.mouse.up(); await page.waitForTimeout(500);
+  await seen('Página 2 de 2').waitFor();
+  await page.getByLabel('Página anterior').click(); await seen('Página 1 de 2').waitFor(); await page.waitForTimeout(500);
+});
+await step('11d-binder-organize', async () => {
+  const blanks = () => page.getByText('vago', { exact: true }).filter({ visible: true }).count();
+  await tap('Organizar');
+  await seen('Inkay').click(); await seen('Inkay · bolso 1').waitFor();
+  await tap('Trocar de lugar'); await seen('Sableye').click(); await seen('Bolsos trocados de lugar').waitFor();
+  await page.getByLabel('Bolso vago').filter({ visible: true }).first().click(); await seen('Bolso vago · bolso 2').waitFor();
+  await page.getByLabel('Pôr carta').click(); await seen('Carta para o bolso').waitFor();
+  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('Zorua');
+  await seen('DLR 070').waitFor(); await seen('Zorua').click();
+  await seen('Página 1 de 2').waitFor();
+  if ((await blanks()) !== 1) throw new Error('the card should fill one blank pocket: ' + (await blanks()));
+  await shot('11d-organize-bar');
+  await seen('Zorua').click(); await seen('Zorua · bolso 2').waitFor();
+  await page.getByLabel('Tirar', { exact: true }).click(); await tapSeen('Tirar e deixar o bolso vago');
+  await page.getByText('Zorua', { exact: true }).filter({ visible: true }).first().waitFor({ state: 'detached' });
+  if ((await blanks()) !== 2) throw new Error('taking the card out should leave a blank pocket: ' + (await blanks()));
+  await page.getByLabel('Concluir').click(); await seen('Organizar').waitFor();
+});
+await step('11e-blank-pocket', async () => {
+  // Outside the organize mode a tap on an empty pocket asks for the card that goes there.
+  await page.getByLabel('Bolso vago').filter({ visible: true }).first().click();
+  await seen('Carta para o bolso').waitFor();
+  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('Murkrow');
+  await seen('DLR 067').waitFor(); await seen('Murkrow').click();
+  await seen('Página 1 de 2').waitFor(); await seen('Murkrow').waitFor();
+});
+await step('11f-binder-round-trip', async () => {
+  await tap('Copiar lista do fichário'); await seen('Lista do fichário copiada').waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const want = '# Fichário: Pikachu\n# Bolsos: 2x2\n\n# Página 1\n[ ] 1 Sableye DLR 62\n[ ] 1 Murkrow MEG 67\n[x] 1 Inkay DLR 60\n(vago)\n\n# Página 2\n[x] 1 Umbreon DLR 63';
+  if (text !== want) throw new Error('exported binder: ' + JSON.stringify(text));
+  // Edited outside: Murkrow leaves, Umbreon comes first, and the file goes back in.
+  const edited = '# Fichário: Pikachu\n# Bolsos: 2x2\n[x] 1 Umbreon DLR 63\n[ ] 1 Sableye DLR 62\n[x] 1 Inkay DLR 60';
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(edited);
+  await seen('O fichário fica igual ao arquivo', false).waitFor();
+  await tap('Procurar cartas'); await page.getByText('3 de 3 encontradas').waitFor({ timeout: 10000 });
+  await tap('Atualizar o fichário'); await tap('Abrir fichário');
+  await seen('Página 1 de 1').waitFor({ timeout: 8000 });
+  await seen('3 de 3 cartas', false).waitFor().catch(async () => { await seen('2 de 3 cartas').waitFor(); });
+  if (await page.getByText('Murkrow', { exact: true }).filter({ visible: true }).count()) throw new Error('Murkrow should have left the binder');
+  if (await page.getByText('vago', { exact: true }).filter({ visible: true }).count()) throw new Error('no blank pocket was in the file');
+});
+await step('11g-deck-reimport', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: deck importado\n[x] 4 Inkay DLR 60\n2 Umbreon DLR 63');
+  await seen('O deck "Deck importado" já existe', false).waitFor();
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Atualizar o deck');
+  await seen('6 de 60').waitFor(); await seen('Falta 1').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click();
+  await seen('2 decks · formato Standard').waitFor();
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });

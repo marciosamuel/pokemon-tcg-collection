@@ -33,6 +33,8 @@ type Actions = {
   setWant: (cardId: string, want: number) => void;
   addWant: (cardId: string, delta: number) => void;
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
+  /** Save the pockets of a binder in this exact order; in a custom binder the cards left out leave it and new ones join. */
+  arrangeList: (listId: string, order: string[]) => void;
   createList: (list: Omit<UserList, 'id'>) => string;
   updateList: (id: string, patch: Partial<Omit<UserList, 'id'>>) => void;
   deleteList: (id: string) => void;
@@ -138,6 +140,25 @@ export const useStore = create<Store>()(
             return { ...l, order };
           });
           return { states: { ...s.states, [cardId]: { ...st, lists } }, lists: userLists };
+        }),
+
+      arrangeList: (listId, order) =>
+        set((s) => {
+          const list = s.lists.find((l) => l.id === listId);
+          if (!list) return s;
+          const lists = s.lists.map((l) => (l.id === listId ? { ...l, sort: 'custom' as const, order } : l));
+          // A master set always shows the whole expansion: only the order changes.
+          if (list.kind === 'master') return { lists };
+          const keep = new Set(order.filter((id) => !id.startsWith('blank:')));
+          const states = { ...s.states };
+          for (const [id, st] of Object.entries(states)) {
+            if (st.lists.includes(listId) && !keep.has(id)) states[id] = { ...st, lists: st.lists.filter((l) => l !== listId) };
+          }
+          for (const id of keep) {
+            const st = ensureState(states, id);
+            if (!st.lists.includes(listId)) states[id] = { ...st, lists: [...st.lists, listId] };
+          }
+          return { lists, states };
         }),
 
       createList: (list) => {

@@ -1,13 +1,12 @@
-Etiquetas sem repetição: deck e fichário completos mostram só "Completo".
+Fichário com páginas que viram, edição completa dos bolsos e ida e volta por arquivo.
 
-- Deck: no lugar de "60 de 60", "Tenho 60" e "Tenho todas", aparece só "✓ Completo"; quando falta algo, aparece só o que falta
-- Lista de decks e fichário seguem a mesma regra
+- Fichário: arraste para o lado e a página vira como folha de fichário; setas para a página anterior e a próxima, e toque em "Página X de Y" para pular direto
+- Fichário: toque num bolso vago (ou num bolso livre depois da última carta) para escolher a carta que vai ali
+- Organizar: toque num bolso e escolha embaixo: trocar a carta, tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, ver a carta
+- Organizar: ao tocar no destino você escolhe entre "Mover" (as outras andam) e "Trocar de lugar" (só os dois bolsos trocam)
+- "Copiar lista do fichário" gera o texto no formato de Importar lista, com [x], (vago) e páginas, para editar fora e trazer de volta
+- Importar um arquivo de um fichário que já existe atualiza o fichário ("Substituir pelo arquivo") sem duplicar o Tenho; também dá para acrescentar no fim ou só adicionar
+- Importar com "# Deck: Nome" de um deck que já existe troca a lista desse deck em vez de criar outro; linhas com [x] entram em Tenho sem duplicar
+- Deck: menu de três pontos ganhou "Copiar lista com o nome do deck"
 
-Da 1.9.0, para quem pulou:
-- Segure uma carta na Coleção ou na Busca para abrir os atalhos: Tenho mais 1, tirar 1, pôr em Quero, pôr para troca ou venda e adicionar a um deck, sem abrir a carta
-- Decks: "Lista de compras dos decks" soma o que falta para ter todos completos ao mesmo tempo e leva direto para a mensagem do WhatsApp
-- Decks: etiquetas mais claras ("13 de 60 cartas", "Faltam 3", "Tenho todas") no lugar de um número solto
-- Deck: os avisos (60 cartas, rotação, cartas em outro deck, troca ou venda) ficam em um quadro só, e a lista de cartas aparece mais cedo
-- Carta: os outros idiomas ficam no botão "+ Outro idioma" e a explicação de troca ou venda só aparece quando você oferece a carta
-- Botões, etiquetas e cartas mostram que foram tocados; botões de mais e menos com área de toque maior
-- Textos corrigidos no singular ("1 carta", "Falta 1", "1 bolso vago")
+Da 1.9.1, para quem pulou: deck e fichário completos mostram só "✓ Completo".

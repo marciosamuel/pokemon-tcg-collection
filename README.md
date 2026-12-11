@@ -28,6 +28,8 @@ Além das listas do TCG Live, da Liga Pokémon e de CSV (`qty,name,set,number`),
 
 - `# Fichário: Nome` ou `# Deck: Nome` escolhe o destino. `# Bolsos: colunas x linhas` ajusta a página.
 - `[x]` marca a carta como Tenho, `[ ]` só coloca no fichário, `(vago)` deixa o bolso vazio.
+- Importar um arquivo com o nome de um fichário que já existe atualiza esse fichário ("Substituir pelo arquivo"): páginas e ordem ficam iguais ao arquivo e o Tenho não é duplicado. Com `# Deck: Nome` de um deck que já existe, a lista do deck é trocada.
+- No fichário, "Copiar lista do fichário" gera esse mesmo formato; no deck, o menu de três pontos tem "Copiar lista com o nome do deck".
 - Outras linhas com `#` ou `//` são comentários.
 
 ## Como gerar uma versão nova

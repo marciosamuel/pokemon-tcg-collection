@@ -34,6 +34,7 @@ export function ExploreScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Search'>>();
   const deckId = route.params?.deckId;
   const listId = route.params?.listId;
+  const slot = route.params?.slot;
   const picker = !!deckId || !!listId;
   const [query, setQuery] = useState(route.params?.initial ?? '');
   const [results, setResults] = useState<Card[]>([]);
@@ -161,6 +162,15 @@ export function ExploreScreen() {
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
       useStore.getState().setDeckQty(deckId, c.id, cur + 1);
       toast(`${c.name}: ${cur + 1} no deck`);
+    } else if (listId && slot !== undefined) {
+      // Chosen for one pocket of the binder: it takes that place and the search closes.
+      const order = [...(useStore.getState().lists.find((l) => l.id === listId)?.order ?? [])];
+      if (slot < order.length) order[slot] = c.id;
+      else order.push(c.id);
+      useStore.getState().upsertCards([c]);
+      useStore.getState().arrangeList(listId, order);
+      toast(`${c.name} no bolso`);
+      nav.goBack();
     } else if (listId) {
       const on = !states[c.id]?.lists.includes(listId);
       useStore.getState().toggleList(c.id, listId, on);
@@ -194,8 +204,8 @@ export function ExploreScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? openSet.name : deckId ? 'Adicionar ao deck' : listId ? 'Adicionar ao fichário' : 'Buscar'}</Title>
-          <Muted>{picker ? 'Toque para adicionar. Segure para ver a carta.' : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : 'Todas as cartas, tendo ou não.'}</Muted>
+          <Title>{openSet && !query.trim() ? openSet.name : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Muted>{picker ? (slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : 'Todas as cartas, tendo ou não.'}</Muted>
         </View>
       </View>
       <Input

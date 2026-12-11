@@ -35,7 +35,11 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const [resolved, setResolved] = useState<Resolved[] | null>(null);
   const [progress, setProgress] = useState<[number, number] | null>(null);
 
-  const [keepOrder, setKeepOrder] = useState(true);
+  // How a list lands in a binder: 'replace' makes the binder equal to the file, 'append' puts it after
+  // what is there, 'loose' only adds the cards and leaves the binder's own order alone.
+  const [binderMode, setBinderMode] = useState<'replace' | 'append' | 'loose'>('append');
+  const decks = useStore((s) => s.decks);
+  const [newDeck, setNewDeck] = useState(false);
 
   const parsed = useMemo(() => parseList(text), [text]);
   const cardLines = parsed.lines.filter((l) => !l.blank);
@@ -53,11 +57,15 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     } else if (metaBinder) {
       const hit = lists.find((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase());
       if (hit) setTarget(`list:${hit.id}`);
+      // A file that names its binder is the whole binder.
+      setBinderMode('replace');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metaDeck, metaBinder]);
   const missingBinder = metaBinder && !lists.some((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase()) ? metaBinder : undefined;
   const layout = parsed.meta.columns && parsed.meta.rows ? { columns: parsed.meta.columns, pockets: parsed.meta.columns * parsed.meta.rows } : undefined;
+  // A deck with the same name is updated instead of being created again.
+  const sameDeck = target === 'deck' && deckName.trim() ? decks.find((d) => d.name.trim().toLowerCase() === deckName.trim().toLowerCase()) : undefined;
   const createBinder = () => {
     if (!missingBinder) return;
     const id = useStore.getState().createList({ name: missingBinder, color: '#3B5BDB', kind: 'custom', pockets: 9, columns: 3, sort: 'custom', ...layout });
@@ -90,7 +98,20 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     if (target === 'deck') {
       const agg = new Map<string, number>();
       for (const r of found) agg.set(r.card!.id, (agg.get(r.card!.id) ?? 0) + r.line.qty);
-      const id = s.createDeck(deckName.trim() || 'Deck importado', Array.from(agg, ([cardId, qty]) => ({ cardId, qty })));
+      const cards = Array.from(agg, ([cardId, qty]) => ({ cardId, qty }));
+      // "[x]" lines are cards already bought: they count as owned, up to what the deck asks for.
+      for (const r of found) {
+        if (!r.line.have) continue;
+        const cur = ownedIndex(useStore.getState().owned).get(r.card!.id)?.qty ?? 0;
+        const need = agg.get(r.card!.id) ?? r.line.qty;
+        if (cur < need) useStore.getState().addOwned(r.card!.id, lang, need - cur);
+      }
+      if (sameDeck && !newDeck) {
+        s.updateDeck(sameDeck.id, { cards });
+        navigation.replace('Deck', { deckId: sameDeck.id });
+        return;
+      }
+      const id = s.createDeck(deckName.trim() || 'Deck importado', cards);
       navigation.replace('Deck', { deckId: id });
       return;
     }
@@ -124,7 +145,11 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
           }
         }
       });
-      if (keepOrder) {
+      if (binderMode === 'replace') {
+        // The binder becomes exactly the file: cards that are not in it leave the binder (not the collection).
+        useStore.getState().arrangeList(listId, seq);
+        if (metaBinder && layout) useStore.getState().updateList(listId, layout);
+      } else if (binderMode === 'append') {
         const incoming = new Set(seq);
         const rest = existing.filter((id) => !incoming.has(id));
         // Importing the same file again must not pile up the empty pockets of the first time.
@@ -189,15 +214,35 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               <Button small variant="secondary" icon="plus" label={`Criar fichário ${missingBinder}`} onPress={createBinder} />
             </View>
           ) : null}
-          {target.startsWith('list:') ? (
+          {sameDeck ? (
             <View style={{ gap: 6 }}>
-              <Chip label={(keepOrder ? '✓ ' : '') + 'Manter a ordem do arquivo'} active={keepOrder} onPress={() => setKeepOrder(!keepOrder)} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="Atualizar o existente" active={!newDeck} onPress={() => setNewDeck(false)} />
+                <Chip label="Criar outro" active={newDeck} onPress={() => setNewDeck(true)} />
+              </View>
               <Muted style={{ fontSize: 12 }}>
-                As páginas ficam na ordem da lista. Linhas "(vago)" viram bolso vazio e linhas com [x] entram também em Tenho.
+                {newDeck ? `Cria um segundo deck chamado "${sameDeck.name}".` : `O deck "${sameDeck.name}" já existe: a lista dele é trocada por esta. Capa e cores continuam.`}
               </Muted>
             </View>
           ) : null}
-          {target === 'have' || target === 'trade' || (target.startsWith('list:') && haveCount > 0) ? (
+          {target.startsWith('list:') ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="Substituir pelo arquivo" active={binderMode === 'replace'} onPress={() => setBinderMode('replace')} />
+                <Chip label="Acrescentar no fim" active={binderMode === 'append'} onPress={() => setBinderMode('append')} />
+                <Chip label="Só adicionar" active={binderMode === 'loose'} onPress={() => setBinderMode('loose')} />
+              </View>
+              <Muted style={{ fontSize: 12 }}>
+                {binderMode === 'replace'
+                  ? 'O fichário fica igual ao arquivo: mesmas páginas e ordem. O que não estiver no arquivo sai do fichário, mas continua na coleção.'
+                  : binderMode === 'append'
+                    ? 'As cartas do arquivo entram depois das que já estão no fichário, na ordem da lista.'
+                    : 'As cartas entram no fichário e a ordem continua a que o fichário já usa.'}{' '}
+                Linhas "(vago)" viram bolso vazio e linhas com [x] entram em Tenho sem duplicar.
+              </Muted>
+            </View>
+          ) : null}
+          {target === 'have' || target === 'trade' || ((target.startsWith('list:') || target === 'deck') && haveCount > 0) ? (
             <View style={{ gap: 8 }}>
               <Muted>Idioma das cópias</Muted>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -278,7 +323,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   </Muted>
                 </View>
               ))}
-            <Button label={target === 'deck' ? 'Criar deck' : target.startsWith('list:') ? 'Adicionar ao fichário' : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
+            <Button label={target === 'deck' ? (sameDeck && !newDeck ? 'Atualizar o deck' : 'Criar deck') : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
