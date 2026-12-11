@@ -10,9 +10,9 @@ import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, T
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
-import type { Card } from '../types';
+import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
-import { cardCode, conditionLegend, fmtBRL, offerDetails, plainList } from '../utils/format';
+import { cardCode, conditionLegend, fmtBRL, offerDetails, plainList, simpleList } from '../utils/format';
 import { shareProxyPdf } from '../utils/proxy';
 
 const MAX_IN_IMAGE = 40;
@@ -21,6 +21,21 @@ type Entry = Omit<ShareItem, 'cardId'> & { card: Card };
 
 const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO' };
 const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97' };
+// Darker accents keep prices and badges readable on the light image.
+const ACCENT_LIGHT: Record<ShareKind, string> = { want: '#2F5BFF', trade: '#A86E00', sell: '#0B8554' };
+
+/** Colors of the shared image, which has its own theme, apart from the app's. */
+const IMAGE_THEMES = {
+  dark: { bg: '#0A0F1F', text: '#F4F6FF', muted: '#9AA6C7', pattern: 'rgba(255,255,255,0.06)', onAccent: '#0A0F1F' },
+  light: { bg: '#FFFFFF', text: '#0E1430', muted: '#5B6688', pattern: 'rgba(14,20,48,0.06)', onAccent: '#FFFFFF' },
+} as const;
+
+const TEXT_MODES: { id: ShareTextMode; label: string; hint: string }[] = [
+  { id: 'full', label: 'Completo', hint: 'Lista com coleção, raridade, acabamento, idioma, estado e preço.' },
+  { id: 'simple', label: 'Simples', hint: 'Uma linha por carta: quantidade, nome, código e preço.' },
+  { id: 'none', label: 'Sem texto', hint: 'Vai só a imagem.' },
+  { id: 'custom', label: 'Personalizado', hint: 'Seu texto fica guardado. Use {lista} para a lista completa e {simples} para a lista simples.' },
+];
 
 export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const p = usePalette();
@@ -47,18 +62,38 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const allPriced = entries.length > 0 && entries.every((e) => !!e.price);
   const templateFor = (k: ShareKind) =>
     k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
-  const buildMessage = (k: ShareKind) => {
-    const tpl = templateFor(k);
+  const mode: ShareTextMode = settings.shareTextMode ?? 'full';
+  const imageTheme = settings.shareImageTheme ?? 'dark';
+  const setSettings = useStore((s) => s.setSettings);
+  const listText = (k: ShareKind, simple: boolean) => {
     // Prices show on trade and sale lists; a "looking for" list has none.
-    let list = plainList(
-      k === 'want' ? entries.map((e) => ({ card: e.card, qty: e.qty })) : entries.map((e) => ({ ...e, lang: e.lang ?? undefined })),
-    );
+    const rows = k === 'want' ? entries.map((e) => ({ card: e.card, qty: e.qty })) : entries.map((e) => ({ ...e, lang: e.lang ?? undefined }));
+    let list = simple ? simpleList(rows) : plainList(rows);
     if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
-    const legend = k === 'want' ? '' : conditionLegend(entries);
+    const legend = k === 'want' || simple ? '' : conditionLegend(entries);
     if (legend) list += `\n\n${legend}`;
+    return list;
+  };
+  const buildMessage = (k: ShareKind, m: ShareTextMode = mode) => {
+    const tpl = templateFor(k);
+    const list = listText(k, m === 'simple');
     return tpl.includes('{lista}') ? tpl.replace('{lista}', list) : `${tpl}\n\n${list}`;
   };
   const [message, setMessage] = useState(() => buildMessage(kind));
+  // The custom text is kept as typed, with its placeholders, and filled in only when it is sent.
+  const custom = settings.shareCustomText?.[kind] ?? '';
+  const setCustom = (t: string) => setSettings({ shareCustomText: { ...settings.shareCustomText, [kind]: t } });
+  const outgoing =
+    mode === 'none'
+      ? ''
+      : mode === 'custom'
+        ? custom.replace(/\{lista\}/g, () => listText(kind, false)).replace(/\{simples\}/g, () => listText(kind, true))
+        : message;
+  const switchMode = (m: ShareTextMode) => {
+    edited.current = false;
+    setSettings({ shareTextMode: m });
+    setMessage(buildMessage(kind, m));
+  };
   // Once the person edits the text, it is theirs: later data must not overwrite it.
   const edited = useRef(false);
 
@@ -85,7 +120,8 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const imgW = width - 40;
   const gap = 10;
   const tileW = Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
-  const accent = ACCENT[kind];
+  const img = IMAGE_THEMES[imageTheme];
+  const accent = (imageTheme === 'light' ? ACCENT_LIGHT : ACCENT)[kind];
 
   const capture = () => captureRef(shot, { format: 'png', quality: 1, result: 'tmpfile' });
 
@@ -93,7 +129,8 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     setBusy(whatsapp ? 'wa' : 'other');
     try {
       const uri = await capture();
-      await Clipboard.setStringAsync(message);
+      const message = outgoing;
+      if (message) await Clipboard.setStringAsync(message);
       if (whatsapp) {
         try {
           await RNShare.shareSingle({ social: Social.Whatsapp, url: uri, type: 'image/png', message, filename: 'pokedeck.png' });
@@ -103,7 +140,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
       } else {
         await RNShare.open({ url: uri, type: 'image/png', message, failOnCancel: false });
       }
-      toast('A mensagem também foi copiada, é só colar se precisar.', true);
+      if (message) toast('A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
       Alert.alert('Não deu para compartilhar', (e as Error).message);
     } finally {
@@ -146,20 +183,20 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Muted>Algumas cartas estão sem preço. Abra a carta e preencha em "Para troca ou venda".</Muted>
             ) : null}
 
-            <View ref={shot} collapsable={false} style={{ width: imgW, backgroundColor: '#0A0F1F', borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}>
-              <EnergyPattern color="rgba(255,255,255,0.06)" />
+            <View ref={shot} collapsable={false} style={{ width: imgW, backgroundColor: img.bg, borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}>
+              <EnergyPattern color={img.pattern} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Logo size={34} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: HEADING, fontSize: 18, color: '#F4F6FF' }} numberOfLines={2}>
+                  <Text style={{ fontFamily: HEADING, fontSize: 18, color: img.text }} numberOfLines={2}>
                     {title}
                   </Text>
-                  <Text style={{ fontSize: 12, color: '#9AA6C7' }}>
+                  <Text style={{ fontSize: 12, color: img.muted }}>
                     {entries.reduce((a, e) => a + e.qty, 0)} cartas · {entries.length} diferentes
                   </Text>
                 </View>
                 <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0A0F1F' }}>{BADGE[kind]}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: img.onAccent }}>{BADGE[kind]}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
@@ -168,13 +205,13 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                     <View>
                       <CardImage card={e.card} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
                       <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0A0F1F' }}>{e.qty}x</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: img.onAccent }}>{e.qty}x</Text>
                       </View>
                     </View>
-                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 9 : 11, fontWeight: '700', color: '#F4F6FF' }}>
+                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 9 : 11, fontWeight: '700', color: img.text }}>
                       {e.card.name}
                     </Text>
-                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: '#9AA6C7' }}>
+                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: img.muted }}>
                       {[cardCode(e.card), kind === 'want' ? '' : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
                         .filter(Boolean)
                         .join(' · ')}
@@ -188,48 +225,80 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 ))}
               </View>
               {entries.length > MAX_IN_IMAGE ? (
-                <Text style={{ fontSize: 12, color: '#9AA6C7' }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
+                <Text style={{ fontSize: 12, color: img.muted }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
               ) : null}
               {kind === 'sell' && allPriced ? (
-                <Text style={{ fontFamily: HEADING, fontSize: 15, color: '#F4F6FF', textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
+                <Text style={{ fontFamily: HEADING, fontSize: 15, color: img.text, textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
               ) : null}
-              {legend ? <Text style={{ fontSize: 11, color: '#9AA6C7' }}>{legend}</Text> : null}
+              {legend ? <Text style={{ fontSize: 11, color: img.muted }}>{legend}</Text> : null}
             </View>
 
             <Card_>
-              <H2>Título da imagem</H2>
+              <H2>Imagem</H2>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="Imagem escura" active={imageTheme === 'dark'} onPress={() => setSettings({ shareImageTheme: 'dark' })} />
+                <Chip label="Imagem clara" active={imageTheme === 'light'} onPress={() => setSettings({ shareImageTheme: 'light' })} />
+              </View>
               <TextInput
                 value={title}
                 onChangeText={setTitle}
+                accessibilityLabel="Título da imagem"
+                placeholder="Título da imagem"
+                placeholderTextColor={p.muted}
                 style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
               />
-              <H2>Mensagem</H2>
-              <TextInput
-                multiline
-                value={message}
-                onChangeText={(t) => {
-                  edited.current = true;
-                  setMessage(t);
-                }}
-                textAlignVertical="top"
-                style={{ minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14 }}
-              />
-              <Muted>O texto padrão pode ser mudado em Ajustes.</Muted>
+            </Card_>
+
+            <Card_>
+              <H2>Texto</H2>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {TEXT_MODES.map((m) => (
+                  <Chip key={m.id} label={m.label} active={mode === m.id} onPress={() => switchMode(m.id)} />
+                ))}
+              </View>
+              <Muted>{TEXT_MODES.find((m) => m.id === mode)?.hint}</Muted>
+              {mode === 'custom' ? (
+                <TextInput
+                  multiline
+                  value={custom}
+                  onChangeText={setCustom}
+                  placeholder={'Escreva a sua mensagem.\nEx.: Oi! Olha o que eu tenho:\n{simples}'}
+                  placeholderTextColor={p.muted}
+                  textAlignVertical="top"
+                  style={{ minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14 }}
+                />
+              ) : mode !== 'none' ? (
+                <>
+                  <TextInput
+                    multiline
+                    value={message}
+                    onChangeText={(t) => {
+                      edited.current = true;
+                      setMessage(t);
+                    }}
+                    textAlignVertical="top"
+                    style={{ minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14 }}
+                  />
+                  <Muted>A abertura e o fecho do texto podem ser mudados em Ajustes.</Muted>
+                </>
+              ) : null}
             </Card_>
 
             <Button label="Enviar no WhatsApp" icon="share" variant="accent" loading={busy === 'wa'} onPress={() => send(true)} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button label="Outros apps" icon="share" variant="secondary" style={{ flex: 1 }} loading={busy === 'other'} onPress={() => send(false)} />
-              <Button
-                label="Copiar texto"
-                icon="copy"
-                variant="secondary"
-                style={{ flex: 1 }}
-                onPress={async () => {
-                  await Clipboard.setStringAsync(message);
-                  toast('Mensagem copiada');
-                }}
-              />
+              {outgoing ? (
+                <Button
+                  label="Copiar texto"
+                  icon="copy"
+                  variant="secondary"
+                  style={{ flex: 1 }}
+                  onPress={async () => {
+                    await Clipboard.setStringAsync(outgoing);
+                    toast('Mensagem copiada');
+                  }}
+                />
+              ) : null}
             </View>
             <Button label="Gerar PDF de proxy destas cartas" icon="printer" variant="secondary" loading={busy === 'pdf'} onPress={proxy} />
           </>

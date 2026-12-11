@@ -111,7 +111,15 @@ export type Settings = {
   whatsappWantTemplate: string;
   whatsappTradeTemplate: string;
   whatsappSellTemplate?: string;
+  /** Look of the shared image; dark when unset. */
+  shareImageTheme?: 'light' | 'dark';
+  /** Text sent with the shared image; the full list when unset. */
+  shareTextMode?: ShareTextMode;
+  /** Free text of the "custom" mode, one per kind of share (want, trade, sell). */
+  shareCustomText?: Record<string, string>;
 };
+
+export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';
 
 /** Built-in filters + user lists. */
 export type ViewKey = 'all' | 'have' | 'want' | 'trade' | `list:${string}`;

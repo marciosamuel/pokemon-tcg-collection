@@ -89,6 +89,26 @@ await step('06c-sell-share', async () => {
   const msg2 = await page.locator('textarea').last().inputValue();
   if (!/Foil · PT · NM · R\$\s12,50/.test(msg2) || /Total/.test(msg2)) throw new Error('trade message: ' + msg2);
 });
+await step('06d-share-options', async () => {
+  await tap('Simples');
+  const simple = await page.locator('textarea').last().inputValue();
+  if (!/• 1x Honchkrow \(DLR 068\) · R\$\s12,50/.test(simple) || /Estado:|Delta Reign/.test(simple)) throw new Error('simple message: ' + simple);
+  await tap('Sem texto');
+  await page.getByText('Vai só a imagem.').waitFor();
+  if (await page.locator('textarea').count()) throw new Error('text box still shown without text');
+  if (await page.getByText('Copiar texto').count()) throw new Error('copy button shown without text');
+  await tap('Personalizado');
+  await page.locator('textarea').last().fill('Oi! {simples}');
+  await tap('Imagem clara');
+  await page.waitForTimeout(300);
+  // The choice is remembered for the next share.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Vender cartas'); await page.getByText('VENDO').waitFor();
+  await tap('Para troca');
+  const kept = await page.locator('textarea').last().inputValue();
+  if (kept !== 'Oi! {simples}') throw new Error('custom text not kept: ' + kept);
+});
+await step('06e-share-reset', async () => { await tap('Completo'); await tap('Imagem escura'); await page.locator('textarea').last().waitFor(); });
 await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
 await step('08-deck-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

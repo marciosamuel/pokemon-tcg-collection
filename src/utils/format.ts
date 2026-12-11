@@ -74,6 +74,11 @@ export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[]):
     .join('\n');
 }
 
+/** One short line per card: quantity, name, code and, when there is one, the price. */
+export function simpleList(entries: ({ card: Card; qty: number } & OfferInfo)[]): string {
+  return entries.map((e) => `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${e.price ? ` · ${fmtBRL(e.price)}` : ''}`).join('\n');
+}
+
 /** "Estado: NM = praticamente nova, SP = pouco jogada" for the conditions that appear in a list. */
 export function conditionLegend(entries: OfferInfo[]): string {
   const used = Array.from(new Set(entries.map((e) => e.condition).filter((c): c is Condition => !!c)));
