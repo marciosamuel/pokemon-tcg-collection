@@ -117,6 +117,10 @@ export type Settings = {
   shareTextMode?: ShareTextMode;
   /** Free text of the "custom" mode, one per kind of share (want, trade, sell). */
   shareCustomText?: Record<string, string>;
+  /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */
+  proxyLang?: string;
+  proxyGray?: boolean;
+  proxyGap?: number;
 };
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';

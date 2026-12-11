@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AccessoryLine, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
+import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { alert } from '../components/Dialog';
@@ -55,8 +55,8 @@ export function DeckRow({ deck }: { deck: Deck }) {
         padding: 10,
       }}
     >
-      <View style={{ width: 64, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
-        <FeaturedCard card={cover} width={36} tilt={-6} sleeve={deck.sleeve?.color} />
+      <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <DeckArt card={cover} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
         <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>
@@ -70,7 +70,6 @@ export function DeckRow({ deck }: { deck: Deck }) {
             <Text style={{ fontSize: 11, fontWeight: '600', color: miss.fg }}>{total - have ? `Faltam ${total - have}` : 'Tenho todas'}</Text>
           </View>
         </View>
-        <AccessoryLine items={[['shield', deck.sleeve], ['box', deck.deckbox]]} />
       </View>
       <Text style={{ fontFamily: HEADING, fontSize: 15, color: total === 60 ? p.muted : p.danger, paddingRight: 6 }}>{total}</Text>
     </Pressable>

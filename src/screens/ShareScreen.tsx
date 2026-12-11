@@ -14,7 +14,6 @@ import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
 import { cardCode, conditionLegend, fmtBRL, offerDetails, plainList, simpleList } from '../utils/format';
-import { shareProxyPdf } from '../utils/proxy';
 
 const MAX_IN_IMAGE = 40;
 
@@ -149,16 +148,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     }
   };
 
-  const proxy = async () => {
-    setBusy('pdf');
-    try {
-      await shareProxyPdf(entries, title);
-    } catch (e) {
-      alert('Não deu para gerar o PDF', (e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
+  const proxy = () => navigation.navigate('Proxy', { title, items: entries.map((e) => ({ cardId: e.card.id, qty: e.qty })) });
 
   return (
     <Screen>
@@ -301,7 +291,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 />
               ) : null}
             </View>
-            <Button label="Gerar PDF de proxy destas cartas" icon="printer" variant="secondary" loading={busy === 'pdf'} onPress={proxy} />
+            <Button label="Proxy destas cartas" icon="printer" variant="secondary" onPress={proxy} />
           </>
         )}
       </ScrollView>

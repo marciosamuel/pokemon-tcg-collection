@@ -117,6 +117,10 @@ export function imageUrl(image: string | undefined, quality: 'low' | 'high' = 'l
 }
 
 const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
+/** TCGdex folders that hold each print language. */
+const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt-br', 'pt'], ES: ['es'], FR: ['fr'], DE: ['de'], IT: ['it'] };
+/** Languages a proxy can be printed in. */
+export const PRINT_LANGS = ['EN', 'PT', 'ES', 'FR', 'DE', 'IT'] as const;
 const ASSETS = 'https://assets.tcgdex.net';
 
 type ImageRef = Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>;
@@ -125,17 +129,29 @@ type ImageRef = Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'se
  * Image URLs to try for a card, best first. TCGdex has no image for promos, energies and most
  * Chinese cards, so the list goes on with a second source and, for Asian cards, the Japanese print.
  */
-export function imageCandidates(card: Partial<ImageRef>, quality: 'low' | 'high' = 'low', ext: 'webp' | 'png' = 'webp'): string[] {
+export function imageCandidates(
+  card: Partial<ImageRef>,
+  quality: 'low' | 'high' = 'low',
+  ext: 'webp' | 'png' = 'webp',
+  /** Print language wanted for an international card (PT, ES, FR, DE, IT). English always closes the list. */
+  lang?: string,
+): string[] {
   const out: string[] = [];
   const own = imageUrl(card.image, quality, ext);
-  if (own) out.push(own);
   const db = card.db ?? 'en';
+  const code = card.setCode ?? '';
+  const num = card.number ?? '';
+  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^\d+$/.test(num);
+  const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${num.padStart(3, '0')}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
+  const local = lang && lang !== 'EN' ? LOCAL_PRINTS[lang] : undefined;
+  if (db === 'en' && local) {
+    if (onLimitless) out.push(limitless(lang!));
+    // TCGdex keeps one folder per language with the same path.
+    if (own?.includes('/en/')) for (const l of local) out.push(own.replace('/en/', `/${l}/`));
+  }
+  if (own) out.push(own);
   if (db === 'en') {
-    const code = card.setCode ?? '';
-    const num = card.number ?? '';
-    if (/^[A-Z0-9]{2,4}$/.test(code) && /^\d+$/.test(num)) {
-      out.push(`${LIMITLESS}/${code}/${code}_${num.padStart(3, '0')}_R_EN_${quality === 'high' ? 'LG' : 'SM'}.png`);
-    }
+    if (onLimitless) out.push(limitless('EN'));
   } else if (card.serieId && card.setId && card.number && db !== 'ja') {
     out.push(`${ASSETS}/ja/${card.serieId}/${card.setId}/${card.number}/${quality}.${ext}`);
   }

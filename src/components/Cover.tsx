@@ -43,6 +43,72 @@ export function FeaturedCard({ card, width, tilt = 8, sleeve }: { card?: Card; w
   );
 }
 
+const DEFAULT_SLEEVE = '#0E1430';
+const DEFAULT_DECKBOX = '#26304F';
+
+/**
+ * A deck at a glance: its deck box, a sleeved card seen from the back and the featured card in
+ * front, each in the color chosen for the deck. `width` is the width of the featured card.
+ */
+export function DeckArt({ card, width, sleeve, deckbox }: { card?: Card; width: number; sleeve?: string; deckbox?: string }) {
+  const w = width;
+  const box = deckbox ?? DEFAULT_DECKBOX;
+  const back = sleeve ?? DEFAULT_SLEEVE;
+  const onBox = onColor(box) === '#FFFFFF' ? 'rgba(255,255,255,' : 'rgba(10,15,31,';
+  const onBack = onColor(back) === '#FFFFFF' ? 'rgba(255,255,255,' : 'rgba(10,15,31,';
+  const boxW = w * 0.72;
+  const boxH = w * 1.12;
+  const backW = w * 0.9;
+  const shadow = { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 } as const;
+  return (
+    <View style={{ width: w * 2.02, height: w * 1.62 }}>
+      {/* Deck box, standing, with its lid. */}
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          bottom: w * 0.04,
+          width: boxW,
+          height: boxH,
+          borderRadius: w * 0.09,
+          backgroundColor: box,
+          borderWidth: 1,
+          borderColor: `${onBox}0.22)`,
+          overflow: 'hidden',
+          ...shadow,
+        }}
+      >
+        <View style={{ height: '34%', backgroundColor: `${onBox}0.14)`, borderBottomWidth: 1, borderBottomColor: `${onBox}0.3)` }} />
+        <View style={{ alignSelf: 'center', marginTop: -w * 0.05, width: boxW * 0.34, height: w * 0.1, borderRadius: w * 0.05, backgroundColor: `${onBox}0.34)` }} />
+      </View>
+      {/* A sleeved card seen from the back. */}
+      <View
+        style={{
+          position: 'absolute',
+          left: w * 0.5,
+          top: w * 0.16,
+          width: backW,
+          aspectRatio: 63 / 88,
+          borderRadius: Math.max(4, backW / 10),
+          backgroundColor: back,
+          borderWidth: 1,
+          borderColor: `${onBack}0.22)`,
+          padding: backW * 0.09,
+          transform: [{ rotate: '-9deg' }],
+          ...shadow,
+        }}
+      >
+        <View style={{ flex: 1, borderRadius: backW / 14, borderWidth: 1, borderColor: `${onBack}0.26)`, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: backW * 0.3, height: backW * 0.3, borderRadius: backW * 0.15, borderWidth: Math.max(1.5, backW * 0.04), borderColor: `${onBack}0.3)` }} />
+        </View>
+      </View>
+      <View style={{ position: 'absolute', right: w * 0.05, top: 0 }}>
+        <FeaturedCard card={card} width={w} tilt={8} sleeve={sleeve} />
+      </View>
+    </View>
+  );
+}
+
 /** Compact line listing accessories: colored icon + name. */
 export function AccessoryLine({ items, color }: { items: [IconName, Accessory | undefined][]; color?: string }) {
   const p = usePalette();
@@ -127,10 +193,16 @@ export function CoverHeader({
   right,
   children,
   sleeve,
+  art,
+  textWidth = '64%',
 }: {
   color: string;
   card?: Card;
   sleeve?: string;
+  /** Drawing shown on the right in place of the featured card alone. */
+  art?: React.ReactNode;
+  /** Room left for the title beside the drawing. */
+  textWidth?: `${number}%`;
   eyebrow?: string;
   title: string;
   subtitle?: string;
@@ -155,8 +227,8 @@ export function CoverHeader({
       }}
     >
       <EnergyPattern color={fg === '#FFFFFF' ? 'rgba(255,255,255,0.16)' : 'rgba(10,15,31,0.12)'} />
-      <View style={{ position: 'absolute', right: 22, top: insets.top + 18 }}>
-        <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />
+      <View style={{ position: 'absolute', right: art ? 12 : 22, top: insets.top + 18 }}>
+        {art ?? <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {onBack ? (
@@ -170,7 +242,7 @@ export function CoverHeader({
         ) : null}
         {right}
       </View>
-      <View style={{ gap: 4, maxWidth: '64%' }}>
+      <View style={{ gap: 4, maxWidth: textWidth }}>
         {eyebrow ? <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1, color: fg }}>{eyebrow.toUpperCase()}</Text> : null}
         <Text style={{ fontFamily: HEADING, fontSize: 30, letterSpacing: -0.8, lineHeight: 33, color: fg }}>{title}</Text>
         {subtitle ? <Text style={{ fontSize: 13, color: fg }}>{subtitle}</Text> : null}
@@ -213,7 +285,8 @@ export function CoverPicker({
   coverCardId?: string;
   cardIds: string[];
   onChange: (patch: { color?: string; coverCardId?: string | undefined }) => void;
-  accessories?: { key: string; label: string; placeholder: string; value?: Accessory }[];
+  /** `placeholder` asks for a name too; without it the accessory is just a color. */
+  accessories?: { key: string; label: string; placeholder?: string; value?: Accessory }[];
   onAccessory?: (key: string, value: Accessory | undefined) => void;
 }) {
   const p = usePalette();
@@ -287,14 +360,25 @@ export function CoverPicker({
           {accessories?.map((a) => (
             <View key={a.key} style={{ gap: 8 }}>
               <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>{a.label.toUpperCase()}</Muted>
-              <TextInput
-                value={a.value?.name ?? ''}
-                placeholder={a.placeholder}
-                placeholderTextColor={p.muted}
-                onChangeText={(t) => onAccessory?.(a.key, t ? { name: t, color: a.value?.color ?? ACCESSORY_COLORS[0] } : undefined)}
-                style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
-              />
+              {a.placeholder ? (
+                <TextInput
+                  value={a.value?.name ?? ''}
+                  placeholder={a.placeholder}
+                  placeholderTextColor={p.muted}
+                  onChangeText={(t) => onAccessory?.(a.key, t ? { name: t, color: a.value?.color ?? ACCESSORY_COLORS[0] } : undefined)}
+                  style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
+                />
+              ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {!a.placeholder ? (
+                  <Pressable
+                    accessibilityLabel={`${a.label}: cor padrão`}
+                    onPress={() => onAccessory?.(a.key, undefined)}
+                    style={{ width: 36, height: 36, borderRadius: 12, borderWidth: a.value ? 1 : 3, borderStyle: a.value ? 'dashed' : 'solid', borderColor: a.value ? p.muted : p.accent, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Icon name="close" size={14} color={p.muted} />
+                  </Pressable>
+                ) : null}
                 {ACCESSORY_COLORS.map((c) => (
                   <Pressable
                     key={c}

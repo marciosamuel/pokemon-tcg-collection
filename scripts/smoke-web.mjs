@@ -156,6 +156,16 @@ await step('10-master', async () => {
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
 });
 await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor(); });
+await step('10b1-deck-colors', async () => {
+  await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
+  await page.getByText('COR DO SHIELD').waitFor();
+  if (await page.getByPlaceholder('Ex.: Dragon Shield Matte Blue').count()) throw new Error('the deck still asks for a sleeve name');
+  await page.getByLabel('Cor #D4283C').first().click();
+  await page.getByLabel('Cor #F2B705').nth(1).click();
+  await tap('Pronto');
+  await page.getByText('COR DO SHIELD').waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+});
 await step('10b2-deck-menu', async () => {
   await page.getByLabel('Mais opções').click();
   await page.getByText('Excluir deck').waitFor();
@@ -172,6 +182,42 @@ await step('10b2-deck-menu', async () => {
   await page.getByText('Duplicar').waitFor();
 });
 await step('10b4-menu-closed', async () => { await tap('Cancelar'); await page.getByText('Duplicar').waitFor({ state: 'detached' }); });
+await step('10b5-deck-mark', async () => {
+  const vis = (label) => page.getByLabel(label).filter({ visible: true });
+  // One more Absol than owned: the deck now misses a copy.
+  await vis('Aumentar').nth(1).click();
+  await page.getByText('falta 1 · marcar').click();
+  await page.getByText('Falta 1 cópia para o deck. Entra em Tenho como PT.').waitFor();
+  await tap('Já tenho esta carta');
+  await page.getByText('falta 1 · marcar').waitFor({ state: 'detached' });
+  await vis('Aumentar').nth(1).click();
+  await tap('Marcar faltantes como Tenho');
+  await page.getByText('Marcar as faltantes como Tenho?').waitFor();
+  await tap('Marcar');
+  await page.getByText('Marcar faltantes como Tenho').waitFor({ state: 'detached' });
+});
+await step('10b6-proxy', async () => {
+  await tap('Proxy do deck');
+  await page.getByText('13 cartas · 2 folhas A4').waitFor();
+  await tap('PT'); await tap('Preto e branco'); await tap('4 mm');
+  await page.getByLabel('Honchkrow na folha').first().click();
+  await page.getByText('DLR 068 · 4 cópias na folha').waitFor();
+  await tap('Tirar esta cópia');
+  await page.getByText('12 cartas · 2 folhas A4').waitFor();
+  await tap('Adicionar');
+  await page.getByPlaceholder('Nome ou código (ex.: Ultra Ball, MEG 131)').fill('Umbreon');
+  await page.getByLabel('Umbreon DLR 063').click();
+  await page.getByText('13 cartas · 2 folhas A4').waitFor();
+  await page.getByLabel('Fechar busca').click();
+  await page.getByLabel('Umbreon na folha').first().click();
+  await tap('Trocar a arte');
+  await page.getByText('Outras versões de Umbreon. Toque na que quer imprimir.').waitFor();
+  await page.waitForTimeout(700); await page.screenshot({ path: '/tmp/smoke/10b7-art.png' });
+  await page.getByLabel('Umbreon MEG 063').click();
+  await page.getByLabel('Umbreon MEG 063').waitFor({ state: 'detached' });
+  await page.waitForTimeout(700);
+  await page.getByText('Folha 1 de 2').scrollIntoViewIfNeeded();
+});
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
 await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });

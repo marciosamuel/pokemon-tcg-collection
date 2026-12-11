@@ -12,6 +12,7 @@ export type RootStackParamList = {
   Search: { deckId?: string; listId?: string; initial?: string; setId?: string; at?: number };
   Import: { target?: string };
   Share: { kind: ShareKind; title: string; items: ShareItem[] };
+  Proxy: { title: string; items: { cardId: string; qty: number }[] };
   Lists: undefined;
   ListEdit: { listId?: string };
   Binder: { listId: string };

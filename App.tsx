@@ -20,6 +20,7 @@ import { ImportScreen } from './src/screens/ImportScreen';
 import { ListEditScreen, ListsScreen } from './src/screens/ListsScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { usePalette } from './src/theme';
 
@@ -104,6 +105,7 @@ export default function App() {
           <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Import" component={ImportScreen} />
           <Stack.Screen name="Share" component={ShareScreen} />
+          <Stack.Screen name="Proxy" component={ProxyScreen} />
           <Stack.Screen name="Lists" component={ListsScreen} />
           <Stack.Screen name="ListEdit" component={ListEditScreen} />
           <Stack.Screen name="Binder" component={BinderScreen} />

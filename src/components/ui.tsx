@@ -219,19 +219,22 @@ export function Card_({ children, style }: { children: React.ReactNode; style?: 
 export function CardImage({
   card,
   quality = 'low',
+  lang,
   style,
   onLoadEnd,
 }: {
   card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>>;
   quality?: 'low' | 'high';
+  /** Print language to show when there is an image for it. */
+  lang?: string;
   style?: StyleProp<ViewStyle>;
   onLoadEnd?: () => void;
 }) {
   const p = usePalette();
   const { image, db, setId, setCode, number, serieId } = card;
   const candidates = useMemo(
-    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality),
-    [image, db, setId, setCode, number, serieId, quality],
+    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp', lang),
+    [image, db, setId, setCode, number, serieId, quality, lang],
   );
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
