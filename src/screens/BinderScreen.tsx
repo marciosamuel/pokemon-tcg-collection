@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { Body, Button, CardImage, Chip, Empty, Muted, Screen } from '../components/ui';
+import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
 import { binderLabel, useBinderItems, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import { SORT_LABELS } from '../utils/sort';
+
+type Slot = { id: string; item?: BinderItem };
 
 export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const p = usePalette();
@@ -19,17 +21,36 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const [page, setPage] = useState(0);
   const [showCover, setShowCover] = useState(false);
   const [organize, setOrganize] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
+  // Position (in `slots`) of the pocket picked to be moved.
+  const [picked, setPicked] = useState<number | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
 
   const pockets = list?.pockets ?? 9;
   const cols = list?.columns ?? 3;
-  const shown = onlyMissing ? items.filter((i) => !i.owned) : items;
-  const pages = useMemo(() => {
-    const out: BinderItem[][] = [];
-    for (let i = 0; i < shown.length; i += pockets) out.push(shown.slice(i, i + pockets));
+  const manual = list?.sort === 'custom' ? list.order : undefined;
+  // Pockets in page order. A manual order may hold empty pockets ("blank:...") and the same card twice.
+  const slots = useMemo<Slot[]>(() => {
+    if (onlyMissing) return items.filter((i) => !i.owned).map((item) => ({ id: item.card.id, item }));
+    if (!manual?.length) return items.map((item) => ({ id: item.card.id, item }));
+    const by = new Map(items.map((i) => [i.card.id, i]));
+    const used = new Set<string>();
+    const out: Slot[] = [];
+    for (const id of manual) {
+      if (id.startsWith('blank:')) out.push({ id });
+      else if (by.has(id)) {
+        out.push({ id, item: by.get(id) });
+        used.add(id);
+      }
+    }
+    for (const item of items) if (!used.has(item.card.id)) out.push({ id: item.card.id, item });
     return out;
-  }, [shown, pockets]);
+  }, [items, manual, onlyMissing]);
+  const pages = useMemo(() => {
+    const out: { slot: Slot; index: number }[][] = [];
+    const all = slots.map((slot, index) => ({ slot, index }));
+    for (let i = 0; i < all.length; i += pockets) out.push(all.slice(i, i + pockets));
+    return out;
+  }, [slots, pockets]);
 
   if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
 
@@ -46,22 +67,38 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const ok = chip('green', p);
   const miss = chip('blue', p);
 
-  const tap = (it: BinderItem) => {
+  const saveOrder = (ids: string[]) => useStore.getState().updateList(list.id, { sort: 'custom', order: ids });
+
+  const tap = (slot: Slot, index: number) => {
     if (!organize) {
-      navigation.navigate('Card', { cardId: it.card.id });
+      if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id });
       return;
     }
-    if (!picked) {
-      setPicked(it.card.id);
+    if (picked === null) {
+      setPicked(index);
       return;
     }
-    if (picked !== it.card.id) {
-      // Move the picked card to the tapped position and switch to manual order.
-      const ids = items.map((i) => i.card.id).filter((id) => id !== picked);
-      ids.splice(ids.indexOf(it.card.id), 0, picked);
-      useStore.getState().updateList(list.id, { sort: 'custom', order: ids });
-      ToastAndroid.show('Ordem personalizada salva', ToastAndroid.SHORT);
+    if (picked !== index) {
+      // Move the picked pocket to the tapped position and switch to manual order.
+      const ids = slots.map((s) => s.id);
+      const [moved] = ids.splice(picked, 1);
+      ids.splice(index, 0, moved);
+      saveOrder(ids);
+      toast('Ordem personalizada salva');
     }
+    setPicked(null);
+  };
+
+  const addBlank = () => {
+    // The empty pocket goes right after the picked one, or to the end.
+    const ids = slots.map((s) => s.id);
+    ids.splice(picked === null ? ids.length : picked + 1, 0, `blank:${Date.now().toString(36)}`);
+    saveOrder(ids);
+    setPicked(null);
+  };
+
+  const removeBlank = (index: number) => {
+    saveOrder(slots.map((s) => s.id).filter((_, i) => i !== index));
     setPicked(null);
   };
 
@@ -107,7 +144,18 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setPage(0); }} />
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setPicked(null); }} />
         </View>
-        {organize ? <Muted>{picked ? 'Agora toque na posição de destino.' : 'Toque na carta que quer mover.'}</Muted> : null}
+        {organize ? (
+          <View style={{ gap: 8 }}>
+            <Muted>
+              {picked !== null ? 'Agora toque na posição de destino.' : 'Toque na carta ou no bolso que quer mover. Segure um bolso vago para tirar.'}
+            </Muted>
+            {!onlyMissing ? (
+              <View style={{ flexDirection: 'row' }}>
+                <Chip label={picked !== null ? '+ Bolso vago depois deste' : '+ Bolso vago no fim'} onPress={addBlank} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {pages.length ? (
           <View style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
@@ -152,7 +200,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             onPress={() => {
               const { setWant, states } = useStore.getState();
               for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-              ToastAndroid.show(`${missing.length} cartas na lista Quero`, ToastAndroid.SHORT);
+              toast(`${missing.length} cartas na lista Quero`);
             }}
           />
         </View>
@@ -194,10 +242,34 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               renderItem={({ item: pg }) => (
                 <View style={{ width, paddingHorizontal: 20 }}>
                   <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 12, flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                    {pg.map((it) => (
-                      <Pressable key={it.card.id} onPress={() => tap(it)} style={{ width: pocketW }}>
+                    {pg.map(({ slot, index }) => {
+                      const it = slot.item;
+                      if (!it) {
+                        return (
+                          <Pressable
+                            key={index}
+                            accessibilityLabel="Bolso vago"
+                            onPress={() => tap(slot, index)}
+                            onLongPress={() => organize && removeBlank(index)}
+                            style={{
+                              width: pocketW,
+                              aspectRatio: 63 / 88,
+                              borderRadius: 6,
+                              borderWidth: picked === index ? 3 : 1.5,
+                              borderStyle: picked === index ? 'solid' : 'dashed',
+                              borderColor: picked === index ? p.accent : p.border,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text style={{ fontSize: 9, color: p.muted }}>vago</Text>
+                          </Pressable>
+                        );
+                      }
+                      return (
+                      <Pressable key={index} onPress={() => tap(slot, index)} style={{ width: pocketW }}>
                         <View style={{ opacity: it.owned ? 1 : 0.32 }}>
-                          <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === it.card.id ? 3 : 0, borderColor: p.accent }} />
+                          <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
                         </View>
                         {!it.owned ? (
                           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
@@ -213,7 +285,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                           </View>
                         ) : null}
                       </Pressable>
-                    ))}
+                      );
+                    })}
                     {Array.from({ length: (cols - (pg.length % cols)) % cols }).map((_, i) => (
                       <View key={`e${i}`} style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.border }} />
                     ))}

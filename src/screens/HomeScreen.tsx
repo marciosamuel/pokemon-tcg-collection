@@ -3,10 +3,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessoryLine, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
-import { binderLabel, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
+import { binderLabel, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
@@ -72,6 +72,48 @@ export function DeckRow({ deck }: { deck: Deck }) {
         <AccessoryLine items={[['shield', deck.sleeve], ['box', deck.deckbox]]} />
       </View>
       <Text style={{ fontFamily: HEADING, fontSize: 15, color: total === 60 ? p.muted : p.danger, paddingRight: 6 }}>{total}</Text>
+    </Pressable>
+  );
+}
+
+/** Half-width action tile. */
+function Shortcut({ icon, label, hint, onPress }: { icon: IconName; label: string; hint?: string; onPress: () => void }) {
+  const p = usePalette();
+  const width = useGridWidth(2, 20, 10);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={label}
+      style={{ width, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 }}
+    >
+      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={18} color={p.link} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: p.text, fontWeight: '700', fontSize: 13 }}>
+          {label}
+        </Text>
+        {hint ? <Muted style={{ fontSize: 11 }}>{hint}</Muted> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** One step of the first-run guide. */
+function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; title: string; text: string; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={20} color={p.onAccent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: p.text, fontWeight: '700', fontSize: 14 }}>
+          {n}. {title}
+        </Text>
+        <Muted style={{ fontSize: 12 }}>{text}</Muted>
+      </View>
+      <Icon name="chevron" size={18} color={p.muted} />
     </Pressable>
   );
 }
@@ -170,6 +212,18 @@ export function HomeScreen() {
           <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="trade" />
         </View>
 
+        {stats.total === 0 ? (
+          <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 16, gap: 14 }}>
+            <View>
+              <H2>Comece a sua coleção</H2>
+              <Muted>Três jeitos de colocar as cartas aqui.</Muted>
+            </View>
+            <Step n={1} icon="download" title="Importar um arquivo ou lista" text="Fichários, decks e coleção de uma vez só." onPress={() => nav.navigate('Import', {})} />
+            <Step n={2} icon="search" title="Marcar por expansão" text="Abra a expansão, ligue o Marcar rápido e toque nas cartas." onPress={() => nav.navigate('Tabs', { screen: 'Explore' })} />
+            <Step n={3} icon="scan" title="Escanear com a câmera" text="Fotografe a carta e ela entra em Tenho." onPress={() => nav.navigate('Tabs', { screen: 'Scan' })} />
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <H2>Fichários</H2>
           <Pressable onPress={() => nav.navigate('Lists')} hitSlop={10}>
@@ -245,10 +299,13 @@ export function HomeScreen() {
           </>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="Importar lista" onPress={() => nav.navigate('Import', {})} />
-          <Chip
-            label="Pedir cartas no WhatsApp"
+        <H2>Atalhos</H2>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          <Shortcut icon="download" label="Importar lista" onPress={() => nav.navigate('Import', {})} />
+          <Shortcut
+            icon="search"
+            label="Pedir cartas"
+            hint="WhatsApp"
             onPress={() =>
               nav.navigate('Share', {
                 kind: 'want',
@@ -259,8 +316,8 @@ export function HomeScreen() {
               })
             }
           />
-          <Chip label="Oferecer trocas" onPress={() => nav.navigate('Share', { kind: 'trade', title: 'Cartas para troca', items: offerItems(owned) })} />
-          <Chip label="Vender cartas" onPress={() => nav.navigate('Share', { kind: 'sell', title: 'Cartas à venda', items: offerItems(owned) })} />
+          <Shortcut icon="share" label="Trocar cartas" hint="WhatsApp" onPress={() => nav.navigate('Share', { kind: 'trade', title: 'Cartas para troca', items: offerItems(owned) })} />
+          <Shortcut icon="share" label="Vender cartas" hint="WhatsApp" onPress={() => nav.navigate('Share', { kind: 'sell', title: 'Cartas à venda', items: offerItems(owned) })} />
         </View>
       </ScrollView>
     </Screen>

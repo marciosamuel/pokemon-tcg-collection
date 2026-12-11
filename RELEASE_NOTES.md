@@ -1,9 +1,9 @@
-Página da carta, expansões e progresso.
+Fichários importados na ordem das páginas e jeito rápido de marcar cartas.
 
-- Página da carta nova: imagem grande com a cor do tipo, toque para ampliar, resumo de Tenho, Troca e Quero e o texto da carta (ataques, habilidades, fraqueza, recuo)
-- Expansões em cards com logo ou arte, código, ano e barra de progresso do que você tem
-- Dentro de uma expansão: progresso no topo, filtros Todas, Tenho e Não tenho, e as cartas que faltam ficam esmaecidas
-- Início com "Progresso por expansão", que abre a expansão direto
-- Coleção agrupada por expansão mostra "Tenho X de Y" em cada grupo
-
-Da 1.2.0, para quem pulou: lista de troca e venda completa (coleção, raridade, foil, idioma, estado com legenda, preço), imagens de promos e energias por uma segunda fonte, busca de cartas japonesas e chinesas, busca sem TCG Pocket, botões de limpar e voltar, e abas que respeitam o teclado e a barra do sistema.
+- Importar um fichário inteiro por arquivo: as cartas ficam na ordem das páginas, linhas "(vago)" viram bolso vazio e linhas com [x] entram também em Tenho, sem duplicar
+- O arquivo diz para onde vai ("# Fichário: Dark" ou "# Deck: Nome") e o app já escolhe o destino; se o fichário não existe, um toque cria
+- Bolsos vagos no fichário: em Organizar dá para abrir um bolso vazio em qualquer posição, e segurar nele remove
+- Marcar rápido: dentro de uma expansão, ligue e toque nas cartas para somar 1 em Tenho; segure para tirar 1
+- Início com guia de primeiros passos quando a coleção está vazia e atalhos maiores
+- Mais códigos de coleções antigas reconhecidos na importação
+- Ajustes de tela: botões do deck e da importação sem texto cortado, mais espaço para as cartas dentro da expansão

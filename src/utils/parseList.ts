@@ -10,7 +10,16 @@ export type ParsedLine = {
   number?: string;
   total?: string;
   lang?: string;
+  /** Copies already owned, from a "[x]" checkbox or a CSV "have" column. */
+  have?: number;
+  /** An empty binder pocket ("(vago)"), kept so the page layout stays aligned. */
+  blank?: boolean;
 };
+
+/** Destination written in the file itself: "# Deck: Name" or "# Fichário: Name". */
+export type ListMeta = { deck?: string; binder?: string; columns?: number; rows?: number };
+
+const BLANK = /^\(?\s*(?:bolso\s+)?(?:vago|vazio|blank|empty)\s*\)?$/i;
 
 const HEADER =
   /^(pok[eé]mon|trainers?|treinador(?:es)?|energy|energia(?:s)?|energies|total(?: cards| de cartas)?|cartas?)\s*[:(\-–]?\s*\d*\s*\)?\s*$/i;
@@ -32,16 +41,43 @@ function splitCsv(line: string): string[] {
   return out;
 }
 
-export function parseList(text: string): { lines: ParsedLine[]; skipped: string[] } {
+export function parseList(text: string): { lines: ParsedLine[]; skipped: string[]; meta: ListMeta } {
   const lines: ParsedLine[] = [];
   const skipped: string[] = [];
+  const meta: ListMeta = {};
   const rows = text.split(/\r?\n/);
   let csvCols: string[] | null = null;
 
   for (const rowRaw of rows) {
-    const row = rowRaw.replace(/^[\s•\-*·]+/, '').trim();
+    let row = rowRaw.replace(/^[\s•\-*·]+/, '').trim();
     if (!row) continue;
-    if (/^##|^\/\//.test(row)) continue;
+    // Comment lines; two of them name where the list should go.
+    const mm = row.match(/^#+\s*(deck|fich[aá]rio|binder)\s*:\s*(.+)$/i);
+    if (mm) {
+      if (/^deck$/i.test(mm[1])) meta.deck = mm[2].trim();
+      else meta.binder = mm[2].trim();
+      continue;
+    }
+    // "# Bolsos: 4x3" gives the page layout (columns x rows).
+    const lay = row.match(/^#+\s*(?:bolsos|layout|pockets)\s*:\s*(\d)\s*x\s*(\d)/i);
+    if (lay) {
+      meta.columns = Number(lay[1]);
+      meta.rows = Number(lay[2]);
+      continue;
+    }
+    if (/^#|^\/\//.test(row)) continue;
+    if (BLANK.test(row)) {
+      lines.push({ raw: rowRaw, qty: 1, name: '', blank: true });
+      continue;
+    }
+    // Checklist boxes: "[x]" means the card is already owned.
+    let have: number | undefined;
+    const box = row.match(/^\[\s*([xX ]?)\s*\]\s*(.*)$/);
+    if (box) {
+      have = box[1].trim() ? 1 : 0;
+      row = box[2].trim();
+      if (!row) continue;
+    }
 
     // CSV with header
     if (/^qty\s*[,;]\s*name/i.test(row)) {
@@ -61,6 +97,7 @@ export function parseList(text: string): { lines: ParsedLine[]; skipped: string[
           code: get('set') || undefined,
           number: get('number') || undefined,
           lang: get('lang') || get('idioma') || undefined,
+          have: parseInt(get('have') || get('tenho'), 10) || undefined,
         });
         continue;
       }
@@ -84,27 +121,27 @@ export function parseList(text: string): { lines: ParsedLine[]; skipped: string[
     // "Name (DLR 68)", "Name [DLR-068]", "Name (DLR 068/217)"
     let m = rest.match(/^(.+?)\s*[(\[]\s*([A-Z0-9]{2,4}(?:-[A-Z]{2})?)\s*[-\s#]\s*([A-Z]{0,4}\d+[a-z]?)(?:\s*\/\s*\d+)?\s*[)\]]\s*$/i);
     if (m) {
-      lines.push({ raw: rowRaw, qty, name: m[1].trim(), code: m[2].toUpperCase(), number: m[3], lang });
+      lines.push({ raw: rowRaw, qty, name: m[1].trim(), code: m[2].toUpperCase(), number: m[3], lang, have: have ? qty : have });
       continue;
     }
     // "Name DLR 68" (TCG Live), "Name PR-SW SWSH144"
     m = rest.match(/^(.+?)\s+([A-Z0-9]{2,4}(?:-[A-Z]{2})?)\s+#?([A-Z]{0,4}\d+[a-z]?)$/);
     if (m && /[A-Z]/.test(m[2])) {
-      lines.push({ raw: rowRaw, qty, name: m[1].trim(), code: m[2].toUpperCase(), number: m[3], lang });
+      lines.push({ raw: rowRaw, qty, name: m[1].trim(), code: m[2].toUpperCase(), number: m[3], lang, have: have ? qty : have });
       continue;
     }
     // "Name 068/217" or "Name (068/217)"
     m = rest.match(/^(.+?)\s*\(?\s*([A-Z]{0,3}\d{1,3})\s*\/\s*([A-Z]{0,3}\d{2,3})\s*\)?$/i);
     if (m) {
-      lines.push({ raw: rowRaw, qty, name: m[1].trim(), number: m[2], total: m[3], lang });
+      lines.push({ raw: rowRaw, qty, name: m[1].trim(), number: m[2], total: m[3], lang, have: have ? qty : have });
       continue;
     }
     // Only a name
     if (/[a-zA-ZÀ-ú]{2,}/.test(rest)) {
-      lines.push({ raw: rowRaw, qty, name: rest, lang });
+      lines.push({ raw: rowRaw, qty, name: rest, lang, have: have ? qty : have });
       continue;
     }
     skipped.push(rowRaw);
   }
-  return { lines, skipped };
+  return { lines, skipped, meta };
 }

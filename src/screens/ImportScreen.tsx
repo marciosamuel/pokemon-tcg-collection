@@ -1,12 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { File } from 'expo-file-system';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
-import { useStore } from '../store';
+import { ownedIndex, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type Lang } from '../types';
 import { cardCode } from '../utils/format';
@@ -34,8 +34,34 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const [resolved, setResolved] = useState<Resolved[] | null>(null);
   const [progress, setProgress] = useState<[number, number] | null>(null);
 
+  const [keepOrder, setKeepOrder] = useState(true);
+
   const parsed = useMemo(() => parseList(text), [text]);
-  const totalQty = parsed.lines.reduce((a, l) => a + l.qty, 0);
+  const cardLines = parsed.lines.filter((l) => !l.blank);
+  const totalQty = cardLines.reduce((a, l) => a + l.qty, 0);
+  const haveCount = cardLines.filter((l) => l.have).length;
+  const blankCount = parsed.lines.length - cardLines.length;
+
+  // A file can say where it goes: "# Deck: Name" or "# Fichário: Name".
+  const metaDeck = parsed.meta.deck;
+  const metaBinder = parsed.meta.binder;
+  useEffect(() => {
+    if (metaDeck) {
+      setTarget('deck');
+      setDeckName(metaDeck);
+    } else if (metaBinder) {
+      const hit = lists.find((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase());
+      if (hit) setTarget(`list:${hit.id}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metaDeck, metaBinder]);
+  const missingBinder = metaBinder && !lists.some((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase()) ? metaBinder : undefined;
+  const layout = parsed.meta.columns && parsed.meta.rows ? { columns: parsed.meta.columns, pockets: parsed.meta.columns * parsed.meta.rows } : undefined;
+  const createBinder = () => {
+    if (!missingBinder) return;
+    const id = useStore.getState().createList({ name: missingBinder, color: '#3B5BDB', kind: 'custom', pockets: 9, columns: 3, sort: 'custom', ...layout });
+    setTarget(`list:${id}`);
+  };
 
   const paste = async () => setText(await Clipboard.getStringAsync());
   const openFile = async () => {
@@ -67,20 +93,63 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       navigation.replace('Deck', { deckId: id });
       return;
     }
+    if (target.startsWith('list:')) {
+      const listId = target.slice(5);
+      const before = s.lists.find((x) => x.id === listId);
+      // Pockets already in the binder, in their current order.
+      const existing =
+        before?.sort === 'custom' && before.order
+          ? before.order
+          : Object.entries(s.states)
+              .filter(([, st]) => st.lists.includes(listId))
+              .map(([id]) => id);
+      const seq: string[] = [];
+      let marked = 0;
+      resolved.forEach((r, i) => {
+        if (!r.card) {
+          // Empty pockets, and cards that were not found, keep their place in the page.
+          seq.push(`blank:${Date.now().toString(36)}${i}`);
+          return;
+        }
+        const id = r.card.id;
+        useStore.getState().toggleList(id, listId, true);
+        seq.push(id);
+        if (r.line.have) {
+          // "[x]" cards count as owned, without duplicating copies that are already in the collection.
+          const cur = ownedIndex(useStore.getState().owned).get(id)?.qty ?? 0;
+          if (cur < r.line.have) {
+            useStore.getState().addOwned(id, lang, r.line.have - cur);
+            marked++;
+          }
+        }
+      });
+      if (keepOrder) {
+        const incoming = new Set(seq);
+        const rest = existing.filter((id) => !incoming.has(id));
+        // Importing the same file again must not pile up the empty pockets of the first time.
+        const kept = rest.some((id) => !id.startsWith('blank:')) ? rest : [];
+        useStore.getState().updateList(listId, { sort: 'custom', order: [...kept, ...seq], ...(metaBinder ? layout : undefined) });
+      }
+      Alert.alert(
+        'Importação concluída',
+        `${found.length} cartas no fichário${marked ? `, ${marked} marcadas como Tenho` : ''}${notFound.length ? `. ${notFound.length} não encontradas ficaram como bolso vago` : ''}.`,
+        [{ text: 'Abrir fichário', onPress: () => navigation.replace('Binder', { listId }) }],
+      );
+      return;
+    }
     for (const r of found) {
       const id = r.card!.id;
       const l = (r.line.lang && (LANGS as string[]).includes(r.line.lang) ? r.line.lang : lang) as Lang;
       if (target === 'have') s.addOwned(id, l, r.line.qty);
       else if (target === 'trade') s.addTrade(id, l, r.line.qty);
       else if (target === 'want') s.addWant(id, r.line.qty);
-      else if (target.startsWith('list:')) s.toggleList(id, target.slice(5), true);
     }
     Alert.alert('Importação concluída', `${found.length} cartas diferentes adicionadas.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
 
-  const notFound = resolved?.filter((r) => !r.card) ?? [];
+  const notFound = resolved?.filter((r) => !r.card && !r.line.blank) ?? [];
   const approx = resolved?.filter((r) => r.card && r.approximate) ?? [];
-  const foundCount = (resolved?.length ?? 0) - notFound.length;
+  const foundCount = resolved?.filter((r) => r.card).length ?? 0;
 
   return (
     <Screen>
@@ -113,7 +182,21 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
             />
           ) : null}
-          {target === 'have' || target === 'trade' ? (
+          {missingBinder ? (
+            <View style={{ gap: 8 }}>
+              <Muted>O arquivo é do fichário "{missingBinder}", que ainda não existe.</Muted>
+              <Button small variant="secondary" icon="plus" label={`Criar fichário ${missingBinder}`} onPress={createBinder} />
+            </View>
+          ) : null}
+          {target.startsWith('list:') ? (
+            <View style={{ gap: 6 }}>
+              <Chip label={(keepOrder ? '✓ ' : '') + 'Manter a ordem do arquivo'} active={keepOrder} onPress={() => setKeepOrder(!keepOrder)} />
+              <Muted style={{ fontSize: 12 }}>
+                As páginas ficam na ordem da lista. Linhas "(vago)" viram bolso vazio e linhas com [x] entram também em Tenho.
+              </Muted>
+            </View>
+          ) : null}
+          {target === 'have' || target === 'trade' || (target.startsWith('list:') && haveCount > 0) ? (
             <View style={{ gap: 8 }}>
               <Muted>Idioma das cópias</Muted>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -128,7 +211,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         <Card_>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button small variant="secondary" icon="copy" label="Colar" onPress={paste} style={{ flex: 1 }} />
-            <Button small variant="secondary" icon="file" label="Abrir arquivo" onPress={openFile} style={{ flex: 1 }} />
+            <Button small variant="secondary" icon="file" label="Arquivo" onPress={openFile} style={{ flex: 1 }} />
             <Button small variant="ghost" label="Exemplo" onPress={() => setText(EXAMPLE)} />
           </View>
           <TextInput
@@ -146,14 +229,16 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             style={{ minHeight: 160, maxHeight: 320, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14, fontFamily: 'monospace' }}
           />
           <Muted>
-            {parsed.lines.length} linhas reconhecidas · {totalQty} cartas
+            {cardLines.length} linhas reconhecidas · {totalQty} cartas
+            {haveCount ? ` · ${haveCount} que tenho` : ''}
+            {blankCount ? ` · ${blankCount} bolsos vagos` : ''}
             {parsed.skipped.length ? ` · ${parsed.skipped.length} ignoradas` : ''}
           </Muted>
           <Button
             label={progress ? `Procurando ${progress[0]} de ${progress[1]}…` : 'Procurar cartas'}
             icon="search"
             loading={!!progress}
-            disabled={!parsed.lines.length}
+            disabled={!cardLines.length}
             onPress={run}
           />
         </Card_>
@@ -161,7 +246,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         {resolved ? (
           <Card_>
             <H2>
-              {foundCount} de {resolved.length} encontradas
+              {foundCount} de {resolved.filter((r) => !r.line.blank).length} encontradas
             </H2>
             {notFound.length ? (
               <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10, gap: 4 }}>
@@ -192,7 +277,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   </Muted>
                 </View>
               ))}
-            <Button label={target === 'deck' ? 'Criar deck' : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
+            <Button label={target === 'deck' ? 'Criar deck' : target.startsWith('list:') ? 'Adicionar ao fichário' : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

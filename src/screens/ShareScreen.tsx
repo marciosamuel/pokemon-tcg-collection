@@ -1,12 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNShare, { Social } from '../native/share';
 import { captureRef } from 'react-native-view-shot';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { Logo } from '../components/Logo';
-import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
+import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
@@ -103,7 +103,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
       } else {
         await RNShare.open({ url: uri, type: 'image/png', message, failOnCancel: false });
       }
-      ToastAndroid.show('A mensagem também foi copiada, é só colar se precisar.', ToastAndroid.LONG);
+      toast('A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
       Alert.alert('Não deu para compartilhar', (e as Error).message);
     } finally {
@@ -227,7 +227,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 style={{ flex: 1 }}
                 onPress={async () => {
                   await Clipboard.setStringAsync(message);
-                  ToastAndroid.show('Mensagem copiada', ToastAndroid.SHORT);
+                  toast('Mensagem copiada');
                 }}
               />
             </View>

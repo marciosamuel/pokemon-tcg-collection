@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, ToastAndroid, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
@@ -8,6 +8,7 @@ import {
   findByCode,
   findInSet,
   getSet,
+  langForDb,
   listSets,
   searchByEnglishName,
   searchByName,
@@ -15,7 +16,7 @@ import {
   type SetBrief,
 } from '../api/tcgdex';
 import { SetTile } from '../components/SetTile';
-import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
+import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
 import { useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
 import { useStore } from '../store';
@@ -40,6 +41,9 @@ export function ExploreScreen() {
   const [sets, setSets] = useState<SetBrief[]>([]);
   const [openSet, setOpenSet] = useState<SetBrief | null>(null);
   const [own, setOwn] = useState<'all' | 'have' | 'missing'>('all');
+  // Quick marking: a tap adds one copy, so a whole expansion can be checked off without opening each card.
+  const [quick, setQuick] = useState(false);
+  const defaultLang = useStore((s) => s.settings.defaultLang);
   const progress = useSetProgress();
   const setW = useGridWidth(2);
   const [db, setDb] = useState<CardDb>('en');
@@ -155,12 +159,24 @@ export function ExploreScreen() {
     if (deckId && deck) {
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
       useStore.getState().setDeckQty(deckId, c.id, cur + 1);
-      ToastAndroid.show(`${c.name}: ${cur + 1} no deck`, ToastAndroid.SHORT);
+      toast(`${c.name}: ${cur + 1} no deck`);
     } else if (listId) {
       const on = !states[c.id]?.lists.includes(listId);
       useStore.getState().toggleList(c.id, listId, on);
-      ToastAndroid.show(on ? `${c.name} adicionada` : `${c.name} removida`, ToastAndroid.SHORT);
+      toast(on ? `${c.name} adicionada` : `${c.name} removida`);
+    } else if (quick) {
+      const cur = idx.get(c.id)?.qty ?? 0;
+      useStore.getState().addOwned(c.id, langForDb(db) ?? defaultLang, 1);
+      toast(`${c.name}: tenho ${cur + 1}`);
     } else nav.navigate('Card', { cardId: c.id });
+  };
+  const onHold = (c: Card) => {
+    if (!quick || picker) return nav.navigate('Card', { cardId: c.id });
+    // Take one copy back, from whichever language holds it.
+    const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
+    if (!mine) return nav.navigate('Card', { cardId: c.id });
+    useStore.getState().addOwned(c.id, mine.lang, -1);
+    toast(`${c.name}: tenho ${Math.max(0, (idx.get(c.id)?.qty ?? 1) - 1)}`);
   };
 
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
@@ -177,7 +193,7 @@ export function ExploreScreen() {
         ) : null}
         <View style={{ flex: 1 }}>
           <Title>{openSet && !query.trim() ? openSet.name : deckId ? 'Adicionar ao deck' : listId ? 'Adicionar ao fichário' : 'Buscar'}</Title>
-          <Muted>{picker ? 'Toque para adicionar. Segure para ver a carta.' : 'Todas as cartas, tendo ou não.'}</Muted>
+          <Muted>{picker ? 'Toque para adicionar. Segure para ver a carta.' : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : 'Todas as cartas, tendo ou não.'}</Muted>
         </View>
       </View>
       <Input
@@ -189,12 +205,15 @@ export function ExploreScreen() {
         autoCapitalize="none"
         returnKeyType="search"
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
-        {CARD_DBS.map((d) => (
-          <Chip key={d.id} label={d.label} active={db === d.id} onPress={() => changeDb(d.id)} />
-        ))}
-      </ScrollView>
-      {db !== 'en' ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta ou pelo código, como SV9 001.</Muted> : null}
+      {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
+      {!inSet ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+          {CARD_DBS.map((d) => (
+            <Chip key={d.id} label={d.label} active={db === d.id} onPress={() => changeDb(d.id)} />
+          ))}
+        </ScrollView>
+      ) : null}
+      {db !== 'en' && !inSet ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta ou pelo código, como SV9 001.</Muted> : null}
       {!browsing ? (
         <View style={{ gap: 10 }}>
           {inSet && !loading && results.length ? <ProgressBar value={haveCount} total={results.length} /> : null}
@@ -205,6 +224,11 @@ export function ExploreScreen() {
             <View style={{ flex: 1 }} />
             <Muted>{loading ? 'Buscando…' : `${shown.length} cartas`}</Muted>
           </View>
+          {!picker ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} />
+            </View>
+          ) : null}
         </View>
       ) : (
         <H2>Expansões</H2>
@@ -276,7 +300,7 @@ export function ExploreScreen() {
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
                 onPress={() => onTile(item)}
-                onLongPress={() => nav.navigate('Card', { cardId: item.id })}
+                onLongPress={() => onHold(item)}
               />
               {inDeck || inList ? (
                 <View style={{ position: 'absolute', left: 4, top: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}>

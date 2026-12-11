@@ -13,6 +13,23 @@ Feito com Expo (React Native) e TypeScript. Os dados ficam só no aparelho.
 - Scanner por foto (OCR do rodapé da carta), preços de referência, links para Liga Pokémon e MYP Cards
 - Backup em ZIP e atualização pelo próprio app (GitHub Releases)
 
+## Formato dos arquivos de importação
+
+Além das listas do TCG Live, da Liga Pokémon e de CSV (`qty,name,set,number`), um arquivo de texto pode descrever um fichário inteiro:
+
+```
+# Fichário: Dark
+# Bolsos: 4x3
+# Página 1
+[x] 1 Umbreon ex 30C 92
+[ ] 1 Murkrow 30C 93
+(vago)
+```
+
+- `# Fichário: Nome` ou `# Deck: Nome` escolhe o destino. `# Bolsos: colunas x linhas` ajusta a página.
+- `[x]` marca a carta como Tenho, `[ ]` só coloca no fichário, `(vago)` deixa o bolso vazio.
+- Outras linhas com `#` ou `//` são comentários.
+
 ## Como gerar uma versão nova
 
 1. Mude `version` no `package.json` e escreva as novidades em `RELEASE_NOTES.md`.

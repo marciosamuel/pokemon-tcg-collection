@@ -1,10 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, ToastAndroid, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title } from '../components/ui';
+import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title, toast } from '../components/ui';
 import { useOwnedIndex } from '../hooks';
 import { useStore } from '../store';
 import { usePalette } from '../theme';
@@ -56,7 +56,7 @@ export function ScanScreen() {
     else if (what === 'trade') s.addTrade(hit.card.id, lang, 1);
     else s.addWant(hit.card.id, 1);
     setSession((n) => n + 1);
-    ToastAndroid.show(`${hit.card.name} adicionada`, ToastAndroid.SHORT);
+    toast(`${hit.card.name} adicionada`);
   };
 
   return (

@@ -121,6 +121,15 @@ await step('09b-search-focus', async () => {
   await tap('Japonês'); await page.getByText('Set JA').waitFor();
   await tap('Internacional'); await seen('Delta Reign').waitFor();
 });
+await step('09c-quick-mark', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Delta Reign').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Deino').first().waitFor();
+  await tap('Marcar rápido');
+  await page.getByText('Toque soma 1 em Tenho. Segure para tirar 1.').waitFor();
+  await tapSeen('Deino'); await tapSeen('Deino');
+  await page.getByText('Tenho 2', { exact: true }).waitFor();
+  await tap('✓ Marcando rápido');
+});
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Novo fichário'); await tap('Master set'); await tapSeen('Delta Reign'); await tap('Criar fichário');
@@ -130,9 +139,30 @@ await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); 
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
 await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });
+await step('11b-binder-import', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Pikachu\n# Bolsos: 2x2\n# Página 1\n[x] 1 Inkay DLR 60\n(vago)\n[ ] 1 Sableye DLR 62\n1 Naoexiste XYZ 999\n// row\n[x] 1 Umbreon DLR 63');
+  await page.getByText('4 linhas reconhecidas · 4 cartas · 2 que tenho · 1 bolsos vagos').waitFor();
+  await tap('Criar fichário Pikachu');
+  await tap('Procurar cartas');
+  await page.getByText('3 de 4 encontradas').waitFor({ timeout: 10000 });
+  await tap('Adicionar ao fichário');
+  await page.waitForTimeout(300);
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Pikachu');
+  await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
+  const blanks = await page.getByText('vago', { exact: true }).filter({ visible: true }).count();
+  if (blanks !== 2) throw new Error('blank pockets on page 1: ' + blanks);
+});
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });
 await step('14-home-final', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); });
+await step('15-decks-tab', async () => { await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor(); });
+await step('16-lists', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Gerenciar'); await page.waitForTimeout(500); });
+await step('17-list-edit', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Novo fichário'); await page.getByText('Criar fichário').waitFor(); });
+await step('18-filters', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); await page.getByLabel('Ordenar e filtrar').first().click(); await page.waitForTimeout(500); });
+await step('19-home-bottom', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByText('Vender cartas').scrollIntoViewIfNeeded(); });
 
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));

@@ -72,6 +72,27 @@ export const CODE_NAMES: Record<string, string[]> = {
   SUM: ['Sun & Moon'],
   'PR-SM': ['SM Black Star Promos', 'Sun & Moon Promos'],
   'PR-XY': ['XY Black Star Promos', 'XY Promos'],
+  // Older sets that show up in binder checklists
+  STS: ['Steam Siege'],
+  BKP: ['BREAKpoint'],
+  BKT: ['BREAKthrough'],
+  AOR: ['Ancient Origins'],
+  ROS: ['Roaring Skies'],
+  PRC: ['Primal Clash'],
+  FFI: ['Furious Fists'],
+  PLF: ['Plasma Freeze'],
+  NXD: ['Next Destinies'],
+  UL: ['Unleashed'],
+  UD: ['Undaunted'],
+  HS: ['HeartGold SoulSilver', 'HeartGold & SoulSilver'],
+  SV: ['Supreme Victors'],
+  GE: ['Great Encounters'],
+  PK: ['Power Keepers'],
+  HP: ['Holon Phantoms'],
+  UF: ['Unseen Forces'],
+  TRR: ['Team Rocket Returns'],
+  TM: ['Team Magma vs Team Aqua'],
+  N4: ['Neo Destiny'],
 };
 
 /** Aliases people write in lists (Liga, old exports). */

@@ -2,10 +2,12 @@ import { Image } from 'expo-image';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  ToastAndroid,
   View,
   type StyleProp,
   type TextInputProps,
@@ -338,6 +340,11 @@ export function CardTile({
       </Text>
     </Pressable>
   );
+}
+
+/** Short confirmation at the bottom of the screen (Android only; a no-op elsewhere). */
+export function toast(message: string, long = false) {
+  if (Platform.OS === 'android') ToastAndroid.show(message, long ? ToastAndroid.LONG : ToastAndroid.SHORT);
 }
 
 export function Empty({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: React.ReactNode }) {

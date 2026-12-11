@@ -22,6 +22,7 @@ function cleanName(name: string): string {
 }
 
 export async function resolveLine(line: ParsedLine): Promise<Resolved> {
+  if (line.blank) return { line, card: null, approximate: false };
   const name = cleanName(line.name);
   if (line.code && line.number && line.code !== 'ENERGY') {
     const card = await findByCode(line.code, line.number).catch(() => null);

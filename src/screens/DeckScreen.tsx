@@ -1,10 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share as RNShare, Text, TextInput, ToastAndroid, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { AccessoryLine, CoverHeader, CoverPicker, CoverPill, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
-import { Body, Button, CardImage, Empty, Muted, Screen, Stepper } from '../components/ui';
+import { Body, Button, CardImage, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
 import { useOwnedIndex } from '../hooks';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
@@ -56,7 +56,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   const copyExport = async () => {
     await Clipboard.setStringAsync(exportText);
-    ToastAndroid.show('Lista copiada. Cole em Importar no TCG Live.', ToastAndroid.LONG);
+    toast('Lista copiada. Cole em Importar no TCG Live.', true);
   };
 
   const missingToWant = () => {
@@ -65,7 +65,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       const need = r.qty - r.owned;
       if (cur < need) addWant(r.card.id, need - cur);
     }
-    ToastAndroid.show(`${missing.length} cartas na lista Quero`, ToastAndroid.SHORT);
+    toast(`${missing.length} cartas na lista Quero`);
   };
 
   const proxy = async (onlyMissing: boolean) => {
@@ -216,10 +216,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {rows.length ? (
             <View style={{ gap: 10, marginTop: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button label="Copiar p/ TCG Live" icon="copy" style={{ flex: 1 }} onPress={copyExport} />
-                <Button label="Enviar lista" icon="share" variant="secondary" style={{ flex: 1 }} onPress={() => RNShare.share({ message: exportText })} />
-              </View>
+              <Button label="Copiar para o TCG Live" icon="copy" onPress={copyExport} />
+              <Button label="Enviar lista" icon="share" variant="secondary" onPress={() => RNShare.share({ message: exportText })} />
               {missing.length ? (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Button label="Faltantes → Quero" icon="heart" variant="secondary" style={{ flex: 1 }} onPress={missingToWant} />

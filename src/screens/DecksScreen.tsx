@@ -25,7 +25,7 @@ export function DecksScreen() {
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <View>
               <Title>Decks</Title>
-              <Muted>{decks.length} decks · formato Standard</Muted>
+              <Muted>{decks.length} {decks.length === 1 ? 'deck' : 'decks'} · formato Standard</Muted>
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button label="Novo deck" icon="plus" style={{ flex: 1 }} onPress={create} />
