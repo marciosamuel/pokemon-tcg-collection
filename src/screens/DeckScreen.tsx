@@ -5,6 +5,7 @@ import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
+import { cardQuickMenu } from '../components/quickMenu';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
 import { useDeckUsage, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
@@ -276,7 +277,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                     <Pressable
                       key={r.card.id}
                       onPress={() => navigation.navigate('Card', { cardId: r.card.id })}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 }}
+                      onLongPress={() =>
+                        cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id }), [
+                          { text: `Tirar do deck (${r.qty})`, icon: 'trash', style: 'destructive', onPress: () => setDeckQty(deck.id, r.card.id, 0) },
+                        ])
+                      }
+                      delayLongPress={350}
+                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 })}
                     >
                       <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
                       <View style={{ flex: 1, gap: 3 }}>

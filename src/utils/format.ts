@@ -88,8 +88,30 @@ export function conditionLegend(entries: OfferInfo[]): string {
   return `Estado: ${used.map((c) => `${c} = ${CONDITION_LABELS[c].toLowerCase()}`).join(', ')}`;
 }
 
+/**
+ * Liga Pokémon writes the older mechanics with a hyphen and in capitals: "Mew-VMAX", "Pikachu-V",
+ * "Arceus-VSTAR", "Charizard-GX", "Mewtwo-EX". Today's lowercase "ex" stays as it is ("Pikachu ex").
+ */
+export const ligaCardName = (name: string) =>
+  name
+    .replace(/[ -](VMAX|VSTAR|V-UNION|V|GX)$/i, (_, s: string) => `-${s.toUpperCase()}`)
+    .replace(/[ -]EX$/, '-EX');
+
 export const ligaUrl = (name: string) =>
-  `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(name)}`;
+  `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(ligaCardName(name))}`;
+
+/**
+ * "Pikachu (005/048)": the way Liga Pokémon names one exact print, with the number as it is printed
+ * and the size of the set. Undefined when the card has no plain number (promos, galleries).
+ */
+export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number): string | undefined {
+  if (!official || !/^\d+$/.test(card.number)) return undefined;
+  return `${ligaCardName(card.name)} (${card.number}/${String(official).padStart(card.number.length, '0')})`;
+}
+
+/** The page of one exact card at Liga Pokémon, e.g. "?view=cards/card&card=Pikachu ex (057/191)&num=057". */
+export const ligaCardUrl = (label: string, number: string) =>
+  `https://www.ligapokemon.com.br/?view=cards/card&card=${encodeURIComponent(label)}&num=${encodeURIComponent(number)}`;
 
 export const mypUrl = (name: string) =>
   `https://mypcards.com/pokemon?ProdutoSearch%5Bquery%5D=${encodeURIComponent(name)}`;

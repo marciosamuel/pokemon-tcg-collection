@@ -20,12 +20,14 @@ export function SetTile({
   owned,
   width,
   onPress,
+  onLongPress,
 }: {
   set: SetBrief;
   db?: CardDb;
   owned: number;
   width: number;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   const p = usePalette();
   const key = `${db}:${set.id}`;
@@ -63,7 +65,9 @@ export function SetTile({
   return (
     <Pressable
       onPress={onPress}
-      style={{ width, backgroundColor: p.surface, borderWidth: 1, borderColor: owned ? p.link : p.border, borderRadius: 18, overflow: 'hidden' }}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      style={({ pressed }) => ({ width, backgroundColor: p.surface, borderWidth: 1, borderColor: owned ? p.link : p.border, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
     >
       <View style={{ height: 84, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
         {!logo && art ? (

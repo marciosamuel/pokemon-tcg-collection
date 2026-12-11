@@ -99,6 +99,7 @@ export function CollectionScreen() {
           <Muted>
             {count(totalCopies, 'carta', 'cartas')} · {count(items.length, 'única', 'únicas')}
           </Muted>
+          {items.length ? <Muted style={{ fontSize: 12 }}>Toque abre a carta. Segure para os atalhos.</Muted> : null}
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />
         {canShare ? (

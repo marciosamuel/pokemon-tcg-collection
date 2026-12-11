@@ -1,6 +1,6 @@
 {
   "name": "pokedeck",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/space-grotesk": "^0.4.1",

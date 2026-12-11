@@ -498,4 +498,21 @@ export async function setsWithOfficialCount(total: number): Promise<SetBrief[]> 
   return sets.filter((s) => s.cardCount?.official === total).reverse();
 }
 
+/**
+ * Cards found by what is printed in the corner, e.g. "121/103": every set of that size is checked
+ * for that number. Works in any database.
+ */
+export async function findByPrinted(number: string, total: number, db: CardDb = 'en', max = 8): Promise<Card[]> {
+  const sized = (await listSets(db)).filter((s) => s.cardCount?.official === total);
+  const sets = db === 'en' ? [...sized].reverse() : sized;
+  const n = normNumber(number);
+  const out: Card[] = [];
+  for (const s of sets.slice(0, max)) {
+    const set = await getSet(s.id, db).catch(() => null);
+    const hit = set?.cards.find((c) => normNumber(c.localId) === n);
+    if (hit && set) out.push(await cardFromBrief(hit, set.name, db));
+  }
+  return out;
+}
+
 export { normName };

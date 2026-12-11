@@ -28,7 +28,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s.name }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 const browser = await chromium.launch();
@@ -41,9 +41,13 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m
 await page.route('https://api.tcgdex.net/**', (route) => {
   const u = new URL(route.request().url());
   const asian = !u.pathname.startsWith('/v2/en');
+  const lang = u.pathname.split('/')[2];
   const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
-  if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }] : sets;
+  // The Japanese database has the 103-card set; the simplified Chinese one misses it, and its name search finds nothing.
+  if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }, ...(lang === 'ja' ? [{ id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 } }] : [])] : sets;
+  else if (p === '/sets/M6a') body = { id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 }, cards: [{ id: 'M6a-121', localId: '121', name: 'メタモン' }] };
+  else if (p === '/cards' && lang === 'zh-cn') body = [];
   else if (p.startsWith('/series/')) body = { sets: [] };
   else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
   else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
@@ -86,7 +90,7 @@ await step('04b-quick-menu', async () => {
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Preço de referência').filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
-await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); });
+await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); await page.getByText('A Liga abre direto em Honchkrow (068/217).').waitFor(); });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
@@ -180,6 +184,37 @@ await step('09d-classic-collection', async () => {
   await seen('1 carta').waitFor();
   await seen('Dark Tyranitar').waitFor();
   if (await page.getByText('Charizard', { exact: true }).filter({ visible: true }).count()) throw new Error('the code search should find one card');
+});
+await step('09e-chinese-card', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Delta Reign').waitFor();
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const hold = async (loc) => { const b = await loc.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); };
+  const back = () => page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  // The numbering printed on a Chinese card is answered by the Japanese print, marked as Chinese.
+  await tapSeen('Chinês simplificado'); await seen('Set JA').waitFor();
+  await input.fill('121/103');
+  await seen('Esta carta não está na base chinesa', false).waitFor(); await seen('メタモン').waitFor();
+  await shot('09e-japanese-print');
+  await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await page.getByLabel(/^Tenho: \d+/).click(); await seen('Tenho 1').waitFor();
+  await back(); await seen('Chinês simplificado').waitFor();
+  // A name the Chinese database does not know: the international print is offered, kept as Chinese.
+  await input.fill('Absol');
+  await seen('Não está nesta base').waitFor(); await shot('09e-not-in-database');
+  await tapSeen('Buscar a versão internacional');
+  await seen('Marcando como ZH  ✕').waitFor(); await seen('Absol').waitFor(); await page.waitForTimeout(400);
+  await hold(seen('Absol'));
+  await seen('(ZH)', false).waitFor(); await shot('09e-mark-as-chinese'); await seen('(ZH)', false).click();
+  await seen('Absol: tenho', false).waitFor();
+  await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
+  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('ZH').waitFor();
+  await back(); await tapSeen('Marcando como ZH  ✕');
+  await page.getByText('Marcando como ZH  ✕').waitFor({ state: 'detached' });
+  // The same numbering search works in the international database, with the name before it.
+  await input.fill('Honchkrow (068/217)');
+  await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();
 });
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
@@ -371,7 +406,31 @@ await step('11g-deck-reimport', async () => {
   await seen('6 de 60').waitFor(); await seen('Falta 1').waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click();
-  await seen('2 decks · formato Standard').waitFor();
+  await seen('2 decks · formato Standard', false).waitFor();
+});
+await step('11h-hold-everywhere', async () => {
+  const hold = async (loc) => { const b = await loc.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); };
+  const closed = async () => { await tapSeen('Cancelar'); await page.getByText('Cancelar', { exact: true }).waitFor({ state: 'detached' }); await page.waitForTimeout(400); };
+  // A deck in the list.
+  await hold(page.getByLabel('Deck importado', { exact: true }).filter({ visible: true }).last());
+  await seen('Copiar para o TCG Live').waitFor(); await seen('Excluir deck').waitFor(); await shot('11h-deck-menu'); await closed();
+  // A binder on the home screen, then one of its pockets.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await hold(seen('Favoritos'));
+  await seen('Importar lista para ele').waitFor(); await tapSeen('Abrir'); await seen('Página 1 de 1').waitFor({ timeout: 8000 });
+  await hold(seen('Honchkrow'));
+  await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await closed();
+  // The counters of the card page: a tap adds one, a long press takes it back.
+  await seen('Honchkrow').click(); await page.getByText('Preço de referência').waitFor();
+  const want = page.getByLabel(/^Quero: \d+/);
+  await want.click(); await seen('Quero 1').waitFor();
+  await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
+  // An expansion in the search.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Mega Evolution').waitFor(); await page.waitForTimeout(400);
+  await hold(seen('Mega Evolution'));
+  await seen('Criar fichário master set').waitFor(); await tapSeen('Marcar rápido as que tenho');
+  await seen('✓ Marcando rápido').waitFor();
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });

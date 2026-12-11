@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { menu } from '../components/Dialog';
+import { cardQuickMenu, haptic } from '../components/quickMenu';
 import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
@@ -214,6 +215,38 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     toast('Lista do fichário copiada', true);
   };
 
+  /** Long press on a pocket: the card shortcuts plus what can be done with that pocket. */
+  const hold = (slot: Slot, index: number) => {
+    if (organize) {
+      // While organizing, a long press only clears an empty pocket.
+      if (!slot.item) removeBlank(index);
+      return;
+    }
+    // The filtered view shows other positions, so pocket actions stay out of it.
+    const pocket = !onlyMissing;
+    const arrange = { text: 'Organizar a partir deste bolso', icon: 'move' as const, onPress: () => { setOrganize(true); setPicked(index); } };
+    if (!slot.item) {
+      haptic();
+      return menu(`Bolso vago · bolso ${index + 1}`, [
+        ...(!master ? [{ text: 'Pôr uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
+        { text: 'Tirar o bolso vago', icon: 'trash', onPress: () => removeBlank(index) },
+        arrange,
+      ]);
+    }
+    const card = slot.item.card;
+    cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id }), pocket
+      ? [
+          ...(!master
+            ? [
+                { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
+                { text: 'Tirar do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
+              ]
+            : []),
+          arrange,
+        ]
+      : []);
+  };
+
   const jump = () =>
     menu(
       'Ir para a página',
@@ -313,6 +346,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
         </View>
+        {!organize && pages.length ? <Muted style={{ fontSize: 12 }}>Toque abre a carta. Segure um bolso para os atalhos.</Muted> : null}
         {organize ? (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -445,7 +479,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                             key={index}
                             accessibilityLabel="Bolso vago"
                             onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)}
-                            onLongPress={() => organize && removeBlank(index)}
+                            onLongPress={() => hold(slot, index)}
+                            delayLongPress={350}
                             style={{
                               width: pocketW,
                               aspectRatio: 63 / 88,
@@ -463,7 +498,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         );
                       }
                       return (
-                      <Pressable key={index} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} style={{ width: pocketW }}>
+                      <Pressable key={index} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
                         <View style={{ opacity: it.owned ? 1 : 0.32 }}>
                           <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
                         </View>

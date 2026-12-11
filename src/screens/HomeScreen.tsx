@@ -6,6 +6,7 @@ import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { alert } from '../components/Dialog';
+import { binderMenu, deckMenu } from '../components/quickMenu';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { binderLabel, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
 import { offerItems, useStore } from '../store';
@@ -27,7 +28,7 @@ function BinderTile({ list }: { list: UserList }) {
       meta={`${list.kind === 'master' && total ? `${owned} de ${total}` : kind} · ${list.binder?.name || binderLabel(list)}`}
       progress={total ? owned / total : 0}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
-      onLongPress={() => nav.navigate('ListEdit', { listId: list.id })}
+      onLongPress={() => binderMenu(list, nav)}
     />
   );
 }
@@ -46,6 +47,8 @@ export function DeckRow({ deck }: { deck: Deck }) {
   return (
     <Pressable
       onPress={() => nav.navigate('Deck', { deckId: deck.id })}
+      onLongPress={() => deckMenu(deck, nav)}
+      delayLongPress={350}
       accessibilityLabel={deck.name}
       style={({ pressed }) => ({
         flexDirection: 'row',

@@ -5,6 +5,7 @@ import { listSets, type SetBrief } from '../api/tcgdex';
 import { AccessoryLine, CoverPicker, CoverTile, DEFAULT_COVER, FeaturedCard } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert } from '../components/Dialog';
+import { binderMenu } from '../components/quickMenu';
 import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title } from '../components/ui';
 import { binderLabel, useListProgress } from '../hooks';
 import type { StackProps } from '../navigation';
@@ -13,14 +14,16 @@ import { HEADING, TYPE_COLORS, usePalette } from '../theme';
 import type { ListKind, SortKey, UserList } from '../types';
 import { SORT_LABELS } from '../utils/sort';
 
-function ListRow({ list, onPress, onEdit }: { list: UserList; onPress: () => void; onEdit: () => void }) {
+function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: () => void; onEdit: () => void; onHold: () => void }) {
   const p = usePalette();
   const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   const [owned, total] = useListProgress(list);
   return (
     <Pressable
       onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 10 }}
+      onLongPress={onHold}
+      delayLongPress={350}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 10 })}
     >
       <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: list.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
         <FeaturedCard card={cover} width={34} tilt={-6} sleeve={list.sleeve?.color} />
@@ -56,7 +59,7 @@ export function ListsScreen({ navigation }: StackProps<'Lists'>) {
               <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
               <View style={{ flex: 1 }}>
                 <Title>Fichários</Title>
-                <Muted>Suas coleções, cada uma com capa, tamanho e ordem.</Muted>
+                <Muted>Toque para abrir. Segure para mais opções.</Muted>
               </View>
             </View>
             <Button label="Novo fichário" icon="plus" onPress={() => navigation.navigate('ListEdit', {})} />
@@ -67,6 +70,7 @@ export function ListsScreen({ navigation }: StackProps<'Lists'>) {
             list={item}
             onPress={() => navigation.navigate('Binder', { listId: item.id })}
             onEdit={() => navigation.navigate('ListEdit', { listId: item.id })}
+            onHold={() => binderMenu(item, navigation)}
           />
         )}
       />

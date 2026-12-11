@@ -7,7 +7,7 @@ export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: 
 
 export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList; params?: TabParamList[keyof TabParamList] } | undefined;
-  Card: { cardId: string };
+  Card: { cardId: string; lang?: Lang };
   Deck: { deckId: string };
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
   Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number };

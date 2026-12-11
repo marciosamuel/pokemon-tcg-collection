@@ -1,12 +1,11 @@
-Fichário com páginas que viram, edição completa dos bolsos e ida e volta por arquivo.
+Segurar para atalhos em todo o app, link direto da Liga e cartas chinesas e japonesas.
 
-- Fichário: arraste para o lado e a página vira como folha de fichário; setas para a página anterior e a próxima, e toque em "Página X de Y" para pular direto
-- Fichário: toque num bolso vago (ou num bolso livre depois da última carta) para escolher a carta que vai ali
-- Organizar: toque num bolso e escolha embaixo: trocar a carta, tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, ver a carta
-- Organizar: ao tocar no destino você escolhe entre "Mover" (as outras andam) e "Trocar de lugar" (só os dois bolsos trocam)
-- "Copiar lista do fichário" gera o texto no formato de Importar lista, com [x], (vago) e páginas, para editar fora e trazer de volta
-- Importar um arquivo de um fichário que já existe atualiza o fichário ("Substituir pelo arquivo") sem duplicar o Tenho; também dá para acrescentar no fim ou só adicionar
-- Importar com "# Deck: Nome" de um deck que já existe troca a lista desse deck em vez de criar outro; linhas com [x] entram em Tenho sem duplicar
-- Deck: menu de três pontos ganhou "Copiar lista com o nome do deck"
+- Segurar abre atalhos em todo lugar: carta no fichário (trocar a carta do bolso, tirar, organizar a partir dali) e no deck, fichário e deck nas listas e no início, expansão na busca (marcar rápido, criar master set)
+- Página da carta: toque nos quadros Tenho, Troca e Quero para somar 1 e segure para tirar 1
+- Botões de mais e menos repetem enquanto você segura; uma vibração curta avisa que o segurar foi reconhecido
+- Liga Pokémon: o botão abre a carta exata, com nome e numeração ("Honchkrow (068/217)"), e cartas V, VMAX, VSTAR e GX vão com hífen ("Mew-VMAX"); se a Liga não achar, o link ao lado busca só pelo nome
+- Busca pela numeração impressa na carta: "068/217" ou "Honchkrow (068/217)"
+- Carta chinesa: a numeração ("121/103") é procurada também na base japonesa, que usa os mesmos números, e a carta entra na coleção como ZH
+- Carta chinesa ou japonesa que não está na base: "Buscar a versão internacional" mostra as cartas internacionais e o que você marcar entra como ZH ou JP
 
-Da 1.9.1, para quem pulou: deck e fichário completos mostram só "✓ Completo".
+Da 1.10.0, para quem pulou: fichário com páginas que viram, edição completa dos bolsos e ida e volta por arquivo.

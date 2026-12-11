@@ -35,6 +35,7 @@ export function DecksScreen() {
             <View>
               <Title>Decks</Title>
               <Muted>{decks.length} {decks.length === 1 ? 'deck' : 'decks'} · formato Standard</Muted>
+              {decks.length ? <Muted style={{ fontSize: 12 }}>Toque para abrir. Segure um deck para mais opções.</Muted> : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button label="Novo deck" icon="plus" style={{ flex: 1 }} onPress={create} />

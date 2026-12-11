@@ -2,17 +2,18 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchCard, langForDb, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
+import { fetchCard, langForDb, listSets, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { alert, menu, toast } from '../components/Dialog';
+import { haptic } from '../components/quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
-import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl, rarityLabel } from '../utils/format';
+import { cardCode, categoryLabel, fmtMoney, ligaCardName, ligaCardUrl, ligaName, ligaUrl, mypUrl, rarityLabel } from '../utils/format';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -81,7 +82,8 @@ function PriceInput({ value, onChange }: { value?: number; onChange: (v?: number
 
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
-  const { cardId } = route.params;
+  // `lang`: the search asked for this card in one language (a Chinese or Japanese print of it).
+  const { cardId, lang: askedLang } = route.params;
   const card = useStore((s) => s.cards[cardId]);
   const owned = useStore((s) => s.owned);
   const st = useStore((s) => s.states[cardId]);
@@ -112,14 +114,29 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     };
   }, [cardId, upsertCards]);
 
+  // The size of the set, as printed after the slash ("057/191"), to name the exact print in the stores.
+  const [setSize, setSetSize] = useState<number | undefined>();
+  const setId = card?.setId;
+  const cardDb = card?.db as CardDb | undefined;
+  useEffect(() => {
+    if (!setId || (cardDb && cardDb !== 'en')) return;
+    let alive = true;
+    listSets()
+      .then((sets) => alive && setSetSize(sets.find((x) => x.id === setId)?.cardCount?.official))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [setId, cardDb]);
+
   const mine = useMemo(() => Object.values(owned).filter((o) => o.cardId === cardId), [owned, cardId]);
   const langsShown = useMemo(() => {
     const set = new Set<Lang>(mine.map((m) => m.lang));
     // A card from an Asian database starts in that language.
-    if (!set.size) set.add(langForDb(card?.db) ?? defaultLang);
+    if (!set.size) set.add(askedLang ?? langForDb(card?.db) ?? defaultLang);
     return LANGS.filter((l) => set.has(l));
-  }, [mine, defaultLang, card?.db]);
-  const [extraLangs, setExtraLangs] = useState<Lang[]>([]);
+  }, [mine, defaultLang, card?.db, askedLang]);
+  const [extraLangs, setExtraLangs] = useState<Lang[]>(askedLang ? [askedLang] : []);
   const shownLangs = LANGS.filter((l) => langsShown.includes(l) || extraLangs.includes(l));
 
   if (!card) {
@@ -168,6 +185,27 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   // Every copy has one place: a built deck, the trade pile or the free ones.
   const totalTrade = mine.reduce((a, o) => a + o.trade, 0);
   const short = Math.max(0, deckNeed + totalTrade - totalOwned);
+  // The three counters at the top are also the fastest way to change them.
+  const mainLang = askedLang ?? langForDb(card.db) ?? defaultLang;
+  const bumpOwned = (d: number) => {
+    const from = d > 0 ? undefined : mine.find((o) => o.lang === mainLang && o.qty > 0) ?? mine.find((o) => o.qty > 0);
+    if (d < 0 && !from) return;
+    addOwned(cardId, from?.lang ?? mainLang, d);
+    toast(`Tenho ${totalOwned + d}`);
+  };
+  const bumpTrade = (d: number) => {
+    const from = d > 0 ? mine.find((o) => o.qty > o.trade) : mine.find((o) => o.trade > 0);
+    if (!from) return d > 0 ? toast(totalOwned ? 'Todas as cópias já estão para troca ou venda' : 'Marque primeiro em Tenho') : undefined;
+    addTrade(cardId, from.lang, d);
+    toast(`${totalTrade + d} para troca ou venda`);
+  };
+  const bumpWant = (d: number) => {
+    const next = Math.max(0, (st?.want ?? 0) + d);
+    if (next === (st?.want ?? 0)) return;
+    setWant(cardId, next);
+    toast(`Quero ${next}`);
+  };
+  const liga = ligaName(card, setSize);
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
@@ -221,31 +259,41 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           ) : null}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {(
-            [
-              ['Tenho', totalOwned, p.dark ? '#F4F6FF' : '#0E1430'],
-              ['Troca', totalTrade, '#FF9F43'],
-              ['Quero', st?.want ?? 0, '#4C8DFF'],
-            ] as const
-          ).map(([label, value, color]) => (
-            <View
-              key={label}
-              style={{
-                flex: 1,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: value ? color : p.border,
-                backgroundColor: p.surface,
-                paddingVertical: 10,
-                alignItems: 'center',
-                opacity: value ? 1 : 0.6,
-              }}
-            >
-              <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? color : p.muted }}>{value}</Text>
-              <Muted style={{ fontSize: 12 }}>{label}</Muted>
-            </View>
-          ))}
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {(
+              [
+                ['Tenho', totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
+                ['Troca', totalTrade, '#FF9F43', bumpTrade],
+                ['Quero', st?.want ?? 0, '#4C8DFF', bumpWant],
+              ] as const
+            ).map(([label, value, color, bump]) => (
+              <Pressable
+                key={label}
+                accessibilityLabel={`${label}: ${value}. Toque soma 1, segure tira 1.`}
+                onPress={() => bump(1)}
+                onLongPress={() => {
+                  haptic();
+                  bump(-1);
+                }}
+                delayLongPress={350}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: value ? color : p.border,
+                  backgroundColor: pressed ? p.surface2 : p.surface,
+                  paddingVertical: 10,
+                  alignItems: 'center',
+                  opacity: value ? 1 : 0.6,
+                })}
+              >
+                <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? color : p.muted }}>{value}</Text>
+                <Muted style={{ fontSize: 12 }}>{label}</Muted>
+              </Pressable>
+            ))}
+          </View>
+          <Muted style={{ fontSize: 11, textAlign: 'center' }}>Toque num quadro para somar 1{askedLang ? ` em ${askedLang}` : ''}. Segure para tirar 1.</Muted>
         </View>
 
       <Card_>
@@ -401,9 +449,17 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         ))}
         <Muted style={{ fontSize: 12 }}>Preços em R$ nas lojas brasileiras:</Muted>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button small variant="secondary" icon="link" label="Liga Pokémon" style={{ flex: 1 }} onPress={() => Linking.openURL(ligaUrl(card.name))} />
+          <Button small variant="secondary" icon="link" label="Liga Pokémon" style={{ flex: 1 }} onPress={() => Linking.openURL(liga ? ligaCardUrl(liga, card.number) : ligaUrl(card.name))} />
           <Button small variant="secondary" icon="link" label="MYP Cards" style={{ flex: 1 }} onPress={() => Linking.openURL(mypUrl(card.name))} />
         </View>
+        {liga ? (
+          <View style={{ gap: 4 }}>
+            <Muted style={{ fontSize: 12 }}>A Liga abre direto em {liga}.</Muted>
+            <Pressable accessibilityLabel="Buscar na Liga só pelo nome" hitSlop={8} onPress={() => Linking.openURL(ligaUrl(card.name))}>
+              <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Não achou? Buscar só por "{ligaCardName(card.name)}"</Body>
+            </Pressable>
+          </View>
+        ) : null}
       </Card_>
 
       {inDecks.length ? (

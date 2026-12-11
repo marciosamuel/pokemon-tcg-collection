@@ -1,15 +1,30 @@
+import * as Clipboard from 'expo-clipboard';
+import { Platform, Vibration } from 'react-native';
+import { langForDb, type SetBrief } from '../api/tcgdex';
+import type { RootStackParamList } from '../navigation';
 import { useStore } from '../store';
-import type { Card } from '../types';
-import { cardCode } from '../utils/format';
-import { menu, toast, type DialogAction } from './Dialog';
+import type { Card, Deck, Lang, UserList } from '../types';
+import { cardCode, exportTcgLive } from '../utils/format';
+import { alert, menu, toast, type DialogAction } from './Dialog';
+
+// Only what the menus use, so the navigation object of any screen fits.
+type Route = { [K in keyof RootStackParamList]: [K, RootStackParamList[K]] }[keyof RootStackParamList];
+type Nav = { navigate: (...args: Route) => void };
+
+/** A short buzz that tells a long press was taken. */
+export function haptic() {
+  if (Platform.OS === 'android') Vibration.vibrate(12);
+}
 
 /**
  * The shortcuts behind a long press on a card: mark it as owned, wanted or for trade and put it in
  * a deck without opening the card page.
  */
-export function cardQuickMenu(card: Card, openCard: () => void) {
+export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAction[] = [], asLang?: Lang) {
+  haptic();
   const s = useStore.getState();
-  const lang = s.settings.defaultLang;
+  // A copy is marked in the language asked for, or the one of the card's database, or the usual one.
+  const lang = asLang ?? langForDb(card.db) ?? s.settings.defaultLang;
   const mine = Object.values(s.owned).filter((o) => o.cardId === card.id && o.qty > 0);
   const have = mine.reduce((a, o) => a + o.qty, 0);
   const want = s.states[card.id]?.want ?? 0;
@@ -73,6 +88,96 @@ export function cardQuickMenu(card: Card, openCard: () => void) {
           })),
         ),
     });
+  // What only makes sense where the card was pressed (a pocket of a binder, a line of a deck).
+  actions.push(...extra);
   actions.push({ text: 'Abrir a carta', icon: 'chevron', onPress: openCard });
   menu(card.name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}`);
+}
+
+/** Long press on a binder, wherever it is listed. */
+export function binderMenu(list: UserList, nav: Nav) {
+  haptic();
+  const custom = (list.kind ?? 'custom') === 'custom';
+  menu(list.name, [
+    { text: 'Abrir', icon: 'book', onPress: () => nav.navigate('Binder', { listId: list.id }) },
+    ...(custom
+      ? [
+          { text: 'Adicionar cartas', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
+          { text: 'Importar lista para ele', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: `list:${list.id}` }) },
+        ]
+      : []),
+    { text: 'Editar nome, bolsos e ordem', icon: 'edit', onPress: () => nav.navigate('ListEdit', { listId: list.id }) },
+    {
+      text: 'Excluir fichário',
+      icon: 'trash',
+      style: 'destructive',
+      onPress: () =>
+        alert('Excluir este fichário?', 'As cartas continuam na sua coleção.', [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Excluir', style: 'destructive', onPress: () => useStore.getState().deleteList(list.id) },
+        ]),
+    },
+  ]);
+}
+
+/** Long press on a deck, wherever it is listed. */
+export function deckMenu(deck: Deck, nav: Nav) {
+  haptic();
+  const total = deck.cards.reduce((a, c) => a + c.qty, 0);
+  menu(
+    deck.name,
+    [
+      { text: 'Abrir', icon: 'decks', onPress: () => nav.navigate('Deck', { deckId: deck.id }) },
+      { text: 'Adicionar cartas', icon: 'plus', onPress: () => nav.navigate('Search', { deckId: deck.id }) },
+      {
+        text: 'Copiar para o TCG Live',
+        icon: 'copy',
+        onPress: async () => {
+          const cards = useStore.getState().cards;
+          const entries = deck.cards.flatMap((c) => (cards[c.cardId] ? [{ card: cards[c.cardId], qty: c.qty }] : []));
+          await Clipboard.setStringAsync(exportTcgLive(entries));
+          toast('Lista copiada. Cole em Importar no TCG Live.', true);
+        },
+      },
+      {
+        text: 'Duplicar',
+        icon: 'decks',
+        onPress: () => {
+          const id = useStore.getState().createDeck(`${deck.name} (cópia)`, deck.cards, deck.color);
+          nav.navigate('Deck', { deckId: id });
+        },
+      },
+      {
+        text: 'Excluir deck',
+        icon: 'trash',
+        style: 'destructive',
+        onPress: () =>
+          alert('Excluir este deck?', 'As cartas da coleção não são alteradas.', [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: 'Excluir', style: 'destructive', onPress: () => useStore.getState().deleteDeck(deck.id) },
+          ]),
+      },
+    ],
+    `${total} de 60 cartas`,
+  );
+}
+
+/** Long press on an expansion. */
+export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; quick: () => void }) {
+  haptic();
+  const existing = useStore.getState().lists.find((l) => l.kind === 'master' && l.setId === set.id);
+  menu(set.name, [
+    { text: 'Ver as cartas', icon: 'search', onPress: actions.open },
+    { text: 'Marcar rápido as que tenho', icon: 'check', onPress: actions.quick },
+    existing
+      ? { text: 'Abrir o fichário desta expansão', icon: 'book', onPress: () => nav.navigate('Binder', { listId: existing.id }) }
+      : {
+          text: 'Criar fichário master set',
+          icon: 'book',
+          onPress: () => {
+            const id = useStore.getState().createList({ name: set.name, color: '#3B5BDB', kind: 'master', setId: set.id, setName: set.name, pockets: 9, columns: 3, sort: 'number' });
+            nav.navigate('Binder', { listId: id });
+          },
+        },
+  ]);
 }

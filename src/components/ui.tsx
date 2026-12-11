@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -162,6 +162,25 @@ export function Chip({
 
 export function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
   const p = usePalette();
+  // Holding a button keeps counting, so going from 0 to 4 is one gesture.
+  const live = useRef({ value, onChange, min });
+  live.current = { value, onChange, min };
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stop = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const step = (d: number) => {
+    const { value: v, onChange: change, min: lo } = live.current;
+    const next = Math.max(lo, v + d);
+    if (next !== v) change(next);
+  };
+  const repeat = (d: number) => {
+    stop();
+    step(d);
+    timer.current = setInterval(() => step(d), 160);
+  };
   const btn = {
     width: 36,
     height: 36,
@@ -174,11 +193,27 @@ export function Stepper({ value, onChange, min = 0 }: { value: number; onChange:
   };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Pressable accessibilityLabel="Diminuir" hitSlop={5} style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]} onPress={() => onChange(Math.max(min, value - 1))}>
+      <Pressable
+        accessibilityLabel="Diminuir"
+        hitSlop={5}
+        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]}
+        onPress={() => step(-1)}
+        onLongPress={() => repeat(-1)}
+        onPressOut={stop}
+        delayLongPress={350}
+      >
         <Icon name="minus" size={16} color={p.text} />
       </Pressable>
       <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
-      <Pressable accessibilityLabel="Aumentar" hitSlop={5} style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]} onPress={() => onChange(value + 1)}>
+      <Pressable
+        accessibilityLabel="Aumentar"
+        hitSlop={5}
+        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]}
+        onPress={() => step(1)}
+        onLongPress={() => repeat(1)}
+        onPressOut={stop}
+        delayLongPress={350}
+      >
         <Icon name="plus" size={16} color={p.text} />
       </Pressable>
     </View>
