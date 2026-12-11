@@ -98,6 +98,8 @@ export type Deck = {
   coverCardId?: string;
   sleeve?: Accessory; // shields
   deckbox?: Accessory;
+  /** A built deck holds its cards: other decks see those copies as taken. Built when unset. */
+  built?: boolean;
   cards: DeckCard[];
   createdAt: number;
   updatedAt: number;

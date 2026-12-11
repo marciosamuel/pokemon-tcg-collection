@@ -9,6 +9,7 @@ import { Logo } from '../components/Logo';
 import { alert } from '../components/Dialog';
 import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
+import { useDeckUsage } from '../hooks';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
@@ -106,6 +107,25 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries]);
 
+  // Offered cards that a built deck would miss.
+  const usage = useDeckUsage();
+  const decks = useStore((s) => s.decks);
+  const fromDecks = useMemo(() => {
+    const ids = new Set(entries.map((e) => e.card.id));
+    const names = new Set<string>();
+    const cardsHit = new Set<string>();
+    for (const d of decks) {
+      for (const [cardId, use] of usage.get(d.id) ?? []) {
+        const qty = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
+        if (ids.has(cardId) && use.trade > 0 && use.avail < qty) {
+          names.add(d.name);
+          cardsHit.add(cardId);
+        }
+      }
+    }
+    return { decks: Array.from(names), cards: cardsHit.size };
+  }, [entries, usage, decks]);
+
   const legend = kind === 'want' ? '' : conditionLegend(entries);
   const switchKind = (k: ShareKind) => {
     edited.current = false;
@@ -170,6 +190,13 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
             </View>
+            {kind !== 'want' && fromDecks.cards ? (
+              <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
+                <Text style={{ color: p.warnText, fontSize: 13 }}>
+                  {`${fromDecks.cards} ${fromDecks.cards === 1 ? 'carta desta lista faz' : 'cartas desta lista fazem'} falta em ${fromDecks.decks.length === 1 ? 'um deck' : 'decks'} (${fromDecks.decks.join(', ')}). Se sair, o deck fica incompleto.`}
+                </Text>
+              </View>
+            ) : null}
             {kind === 'sell' && !allPriced ? (
               <Muted>Algumas cartas estão sem preço. Abra a carta e preencha em "Para troca ou venda".</Muted>
             ) : null}

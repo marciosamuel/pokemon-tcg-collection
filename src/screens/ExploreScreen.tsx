@@ -222,7 +222,7 @@ export function ExploreScreen() {
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
             <Chip label="Não tenho" color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
             <View style={{ flex: 1 }} />
-            <Muted>{loading ? 'Buscando…' : `${shown.length} cartas`}</Muted>
+            <Muted>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
           </View>
           {!picker ? (
             <View style={{ flexDirection: 'row' }}>

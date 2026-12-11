@@ -160,7 +160,14 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const onTint = onColor(tint);
   const heroW = Math.min(Math.round(width * 0.52), 300);
   const totalOwned = mine.reduce((a, o) => a + o.qty, 0);
+  // Decks that use this card; built ones add up, since each needs its own copies.
+  const inDecks = decks
+    .map((d) => ({ id: d.id, name: d.name, built: d.built !== false, qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
+    .filter((d) => d.qty > 0);
+  const deckNeed = inDecks.filter((d) => d.built).reduce((a, d) => a + d.qty, 0);
+  // Every copy has one place: a built deck, the trade pile or the free ones.
   const totalTrade = mine.reduce((a, o) => a + o.trade, 0);
+  const short = Math.max(0, deckNeed + totalTrade - totalOwned);
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
@@ -258,6 +265,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <Card_>
         <H2>Para troca ou venda</H2>
+        {totalTrade > 0 && short > 0 ? (
+          <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
+            <Text style={{ color: p.warnText, fontSize: 13 }}>
+              {`${deckNeed} ${deckNeed === 1 ? 'cópia está' : 'cópias estão'} em decks montados (${inDecks.filter((d) => d.built).map((d) => d.name).join(', ')}). Com ${totalTrade} para troca ou venda, ${short === 1 ? 'falta 1 cópia' : `faltam ${short} cópias`} nos decks.`}
+            </Text>
+          </View>
+        ) : null}
         {shownLangs.map((lang) => {
           const offer = owned[ownedKey(cardId, lang)];
           return (
@@ -381,6 +395,27 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <Button small variant="secondary" icon="link" label="MYP Cards" style={{ flex: 1 }} onPress={() => Linking.openURL(mypUrl(card.name))} />
         </View>
       </Card_>
+
+      {inDecks.length ? (
+        <Card_>
+          <H2>Nos decks</H2>
+          {inDecks.map((d) => (
+            <Pressable key={d.id} onPress={() => navigation.navigate('Deck', { deckId: d.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Body style={{ flex: 1 }} numberOfLines={1}>
+                {d.name}
+              </Body>
+              <Muted>
+                {d.qty}x{d.built ? '' : ' · não montado'}
+              </Muted>
+              <Icon name="chevron" size={16} color={p.muted} />
+            </Pressable>
+          ))}
+          <Muted style={{ color: short ? p.warnText : p.muted }}>
+            {`Decks montados pedem ${deckNeed}${totalTrade ? `, ${totalTrade} para troca ou venda` : ''} e você tem ${totalOwned}: `}
+            {short ? (short === 1 ? 'falta 1 cópia.' : `faltam ${short} cópias.`) : totalOwned - deckNeed - totalTrade === 1 ? 'sobra 1 livre.' : `sobram ${totalOwned - deckNeed - totalTrade} livres.`}
+          </Muted>
+        </Card_>
+      ) : null}
 
       <Button icon="decks" variant="secondary" label="Adicionar a um deck" onPress={addToDeck} />
       <Pressable onPress={() => navigation.navigate('Search', { initial: card.name })} style={{ alignItems: 'center', padding: 8 }}>

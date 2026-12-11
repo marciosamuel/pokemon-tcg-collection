@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
 import { cardFromBrief, getSet, listSets, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
-import type { Card, UserList, ViewKey } from './types';
+import type { Card, Deck, UserList, ViewKey } from './types';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
 
@@ -14,6 +14,62 @@ export function useGridWidth(columns = 3, padding = 20, gap = 12) {
 export function useOwnedIndex() {
   const owned = useStore((s) => s.owned);
   return useMemo(() => ownedIndex(owned), [owned]);
+}
+
+/**
+ * What one deck can count on for one card: `avail` copies out of the `owned` ones, after the
+ * `trade` copies offered for trade or sale and the `taken` ones held by the `others` built decks.
+ */
+export type DeckUse = { avail: number; owned: number; trade: number; taken: number; others: { name: string; qty: number }[] };
+
+/**
+ * Shares the owned copies among the decks. Copies offered for trade or sale are on their way out,
+ * so no deck counts on them. Built decks take what is left in the order they were created, so two
+ * decks that need 2 copies each only come out complete with 4. A deck that is not built neither
+ * reserves cards nor loses them to the others.
+ */
+export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade: number }>): Map<string, Map<string, DeckUse>> {
+  const out = new Map<string, Map<string, DeckUse>>();
+  const built = decks.filter((d) => d.built !== false).sort((a, b) => a.createdAt - b.createdAt);
+  const left = new Map<string, number>();
+  for (const d of built) {
+    const use = new Map<string, DeckUse>();
+    for (const c of d.cards) {
+      const o = owned.get(c.cardId);
+      const have = o?.qty ?? 0;
+      const trade = o?.trade ?? 0;
+      const pool = Math.max(0, have - trade);
+      const free = left.get(c.cardId) ?? pool;
+      const avail = Math.min(c.qty, free);
+      left.set(c.cardId, free - avail);
+      const others = built
+        .filter((x) => x.id !== d.id)
+        .map((x) => ({ name: x.name, qty: x.cards.find((y) => y.cardId === c.cardId)?.qty ?? 0 }))
+        .filter((x) => x.qty > 0);
+      use.set(c.cardId, { avail, owned: have, trade, taken: pool - free, others });
+    }
+    out.set(d.id, use);
+  }
+  for (const d of decks.filter((x) => x.built === false)) {
+    out.set(
+      d.id,
+      new Map(
+        d.cards.map((c) => {
+          const o = owned.get(c.cardId);
+          const have = o?.qty ?? 0;
+          const trade = o?.trade ?? 0;
+          return [c.cardId, { avail: Math.max(0, have - trade), owned: have, trade, taken: 0, others: [] }];
+        }),
+      ),
+    );
+  }
+  return out;
+}
+
+export function useDeckUsage() {
+  const decks = useStore((s) => s.decks);
+  const idx = useOwnedIndex();
+  return useMemo(() => deckUsage(decks, idx), [decks, idx]);
 }
 
 export type Filters = {

@@ -18,9 +18,12 @@ const server = http.createServer((req, res) => {
 const sets = [
   { id: 'me01', name: 'Mega Evolution', cardCount: { total: 188, official: 132 } },
   { id: 'me05', name: 'Delta Reign', cardCount: { total: 250, official: 217 } },
+  { id: 'me03c', name: '30th Celebration: Classic Collection', cardCount: { total: 4, official: 4 } },
 ];
+// Classic Collection cards keep the numbers of their original prints in the database.
+const classic = [['4', 'Charizard'], ['19', 'Dark Tyranitar'], ['99', 'Darkrai & Cresselia LEGEND'], ['100', 'Darkrai & Cresselia LEGEND']].map(([n, name]) => ({ id: `me03c-${n}`, localId: n, name }));
 const names = ['Inkay', 'Mega Malamar ex', 'Sableye', 'Umbreon', 'Ultra Ball', 'Boss\'s Orders', 'Darkness Energy', 'Murkrow', 'Honchkrow', 'Absol', 'Zorua', 'Zoroark', 'Deino', 'Hydreigon'];
-const setCards = (id) => names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
+const setCards = (id) => id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
 const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
@@ -57,7 +60,7 @@ const seen = (text, exact = true) => page.getByText(text, { exact }).filter({ vi
 const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
 const tapSeen = async (text) => { await seen(text).click(); };
 const steps = [];
-const step = async (name, fn) => { try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n')[0]); await shot(name + '-fail').catch(() => {}); } };
+const step = async (name, fn) => { try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
 
 await page.goto('http://localhost:8099/');
 await step('01-home', async () => { await page.getByText('Fichários').first().waitFor({ timeout: 8000 }); });
@@ -150,6 +153,16 @@ await step('09c-quick-mark', async () => {
   await page.getByText('Tenho 2', { exact: true }).waitFor();
   await tap('✓ Marcando rápido');
 });
+await step('09d-classic-collection', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('30th Celebration: Classic Collection').waitFor(); await tapSeen('30th Celebration: Classic Collection');
+  // Shown with the 30C numbers the cards are sold under, not the ones of the original prints.
+  for (const code of ['30C CC2', '30C CC9', '30C CC16', '30C CC17']) await seen(code, false).waitFor();
+  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('30C CC9');
+  await seen('1 carta').waitFor();
+  await seen('Dark Tyranitar').waitFor();
+  if (await page.getByText('Charizard', { exact: true }).filter({ visible: true }).count()) throw new Error('the code search should find one card');
+});
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Novo fichário'); await tap('Master set'); await tapSeen('Delta Reign'); await tap('Criar fichário');
@@ -185,11 +198,15 @@ await step('10b4-menu-closed', async () => { await tap('Cancelar'); await page.g
 await step('10b5-deck-mark', async () => {
   const vis = (label) => page.getByLabel(label).filter({ visible: true });
   // One more Absol than owned: the deck now misses a copy.
+  // The Honchkrow offered for trade earlier is not counted for the deck.
+  await page.getByText('1 cópia que este deck usa está marcada para troca ou venda', { exact: false }).waitFor();
+  await page.getByText('1 para troca ou venda', { exact: true }).waitFor();
   await vis('Aumentar').nth(1).click();
-  await page.getByText('falta 1 · marcar').click();
+  await page.getByText('falta 1 · marcar').last().click();
   await page.getByText('Falta 1 cópia para o deck. Entra em Tenho como PT.').waitFor();
   await tap('Já tenho esta carta');
-  await page.getByText('falta 1 · marcar').waitFor({ state: 'detached' });
+  await page.waitForTimeout(300);
+  if ((await page.getByText('falta 1 · marcar').count()) !== 1) throw new Error('Absol should be owned now, Honchkrow still short');
   await vis('Aumentar').nth(1).click();
   await tap('Marcar faltantes como Tenho');
   await page.getByText('Marcar as faltantes como Tenho?').waitFor();
@@ -217,6 +234,21 @@ await step('10b6-proxy', async () => {
   await page.getByLabel('Umbreon MEG 063').waitFor({ state: 'detached' });
   await page.waitForTimeout(700);
   await page.getByText('Folha 1 de 2').scrollIntoViewIfNeeded();
+});
+await step('10b8-shared-cards', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor();
+  await page.getByLabel('Mais opções').filter({ visible: true }).click();
+  await tap('Duplicar');
+  // The copy needs its own cards: what the first deck holds counts as missing here.
+  await seen('Deck importado (cópia)').waitFor();
+  await page.getByText('em uso em outro deck montado (Deck importado)', { exact: false }).waitFor();
+  await seen('4 em uso em Deck importado · 1 para troca ou venda').waitFor();
+  await page.getByText('Faltam 13', { exact: true }).filter({ visible: true }).first().waitFor();
+  await page.screenshot({ path: '/tmp/smoke/10b9-shared.png' });
+  await tap('✓ Deck montado');
+  await page.getByText('em uso em outro deck montado', { exact: false }).waitFor({ state: 'detached' });
+  await page.getByText('Tenho todas').filter({ visible: true }).first().waitFor();
 });
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });

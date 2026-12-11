@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { alert } from '../components/Dialog';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
-import { binderLabel, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
+import { binderLabel, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
@@ -35,10 +35,11 @@ function BinderTile({ list }: { list: UserList }) {
 export function DeckRow({ deck }: { deck: Deck }) {
   const p = usePalette();
   const nav = useNavigation();
-  const idx = useOwnedIndex();
+  const use = useDeckUsage().get(deck.id);
   const cover = useStore((s) => s.cards[deck.coverCardId ?? deck.cards[0]?.cardId ?? '']);
   const total = deck.cards.reduce((a, c) => a + c.qty, 0);
-  const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, idx.get(c.cardId)?.qty ?? 0), 0);
+  // Copies held by other built decks do not count here.
+  const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
   const ok = chip('green', p);
   const miss = chip('blue', p);
   return (

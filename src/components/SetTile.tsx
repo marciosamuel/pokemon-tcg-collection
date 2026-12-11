@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { getSet, imageCandidates, type CardDb, type SetBrief } from '../api/tcgdex';
+import { cardFromBrief, getSet, imageCandidates, type CardDb, type SetBrief } from '../api/tcgdex';
 import { HEADING, usePalette } from '../theme';
 import { ProgressBar } from './ui';
 
-type Extra = { code?: string; year?: string; art?: string };
+type Extra = { code?: string; year?: string; art: string[] };
 
 const extraCache = new Map<string, Extra>();
 
@@ -28,7 +28,9 @@ export function SetTile({
 }) {
   const p = usePalette();
   const key = `${db}:${set.id}`;
-  const [extra, setExtra] = useState<Extra>(extraCache.get(key) ?? {});
+  const [extra, setExtra] = useState<Extra>(extraCache.get(key) ?? { art: [] });
+  // Pictures that failed to load; the next one in the list takes over.
+  const [failed, setFailed] = useState<Record<string, true>>({});
   const total = set.cardCount?.total ?? 0;
 
   // Code, year and a fallback picture come from the set detail, loaded only for tiles on screen.
@@ -36,12 +38,13 @@ export function SetTile({
     if (extraCache.has(key)) return;
     let alive = true;
     getSet(set.id, db)
-      .then((d) => {
-        const sample = d.cards.find((c) => c.image) ?? d.cards[0];
-        const code = d.abbreviation?.official ?? d.tcgOnline ?? (db === 'en' ? undefined : d.id);
-        const art = sample
-          ? imageCandidates({ image: sample.image, db: db === 'en' ? undefined : db, setId: d.id, setCode: code, number: sample.localId, serieId: d.serie?.id }, 'high')[0]
-          : undefined;
+      .then(async (d) => {
+        // The sample goes through the same path as any card, so it gets the same code and the same
+        // second image source. A few cards are tried, since the first one may have no picture.
+        const picks = [d.cards.find((c) => c.image), d.cards[0], d.cards[Math.floor(d.cards.length / 2)]].filter((c): c is NonNullable<typeof c> => !!c);
+        const samples = await Promise.all(Array.from(new Set(picks)).map((c) => cardFromBrief(c, d.name, db)));
+        const code = samples[0]?.setCode ?? d.abbreviation?.official ?? d.tcgOnline ?? (db === 'en' ? undefined : d.id);
+        const art = Array.from(new Set(samples.flatMap((c) => imageCandidates(c, 'high'))));
         const e: Extra = { code, year: d.releaseDate?.slice(0, 4), art };
         extraCache.set(key, e);
         if (alive) setExtra(e);
@@ -52,22 +55,25 @@ export function SetTile({
     };
   }, [key, set.id, db]);
 
-  const logo = set.logo ? `${set.logo}.webp` : undefined;
+  const logoUrl = set.logo ? `${set.logo}.webp` : undefined;
+  const logo = logoUrl && !failed[logoUrl] ? logoUrl : undefined;
+  const art = extra.art.find((u) => !failed[u]);
+  const fail = (u: string) => setFailed((f) => ({ ...f, [u]: true }));
   return (
     <Pressable
       onPress={onPress}
       style={{ width, backgroundColor: p.surface, borderWidth: 1, borderColor: owned ? p.link : p.border, borderRadius: 18, overflow: 'hidden' }}
     >
       <View style={{ height: 84, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
-        {!logo && extra.art ? (
+        {!logo && art ? (
           <>
             {/* No logo: a slice of card art with the code on top keeps the list visual. */}
-            <Image source={extra.art} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '22%', left: '50%' }} cachePolicy="disk" transition={150} />
+            <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '22%', left: '50%' }} cachePolicy="disk" transition={150} onError={() => fail(art)} recyclingKey={art} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,15,31,0.45)' }]} />
             <Text style={{ fontFamily: HEADING, fontSize: 24, color: '#FFFFFF' }}>{extra.code ?? set.id.toUpperCase()}</Text>
           </>
         ) : logo ? (
-          <Image source={logo} style={{ width: width - 28, height: 60 }} contentFit="contain" cachePolicy="disk" transition={150} />
+          <Image source={logo} style={{ width: width - 28, height: 60 }} contentFit="contain" cachePolicy="disk" transition={150} onError={() => fail(logo)} />
         ) : (
           <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.muted }}>{extra.code ?? set.id.toUpperCase()}</Text>
         )}

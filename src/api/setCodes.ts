@@ -95,6 +95,43 @@ export const CODE_NAMES: Record<string, string[]> = {
   N4: ['Neo Destiny'],
 };
 
+/**
+ * 30th Celebration Classic Collection. The card database keeps it as a set of its own, numbered
+ * like the original prints, while the cards are sold and pictured as 30C CC1 to CC30. Keys are
+ * card names without spaces or symbols; a name printed on two cards lists both numbers in order.
+ */
+export const CLASSIC_30C: Record<string, string[]> = {
+  pikachu: ['CC1'],
+  charizard: ['CC2'],
+  misty: ['CC3'],
+  erikasjigglypuff: ['CC4'],
+  sneasel: ['CC5'],
+  shiningcelebi: ['CC6'],
+  lugia: ['CC7'],
+  delcatty: ['CC8'],
+  darktyranitar: ['CC9'],
+  scizorex: ['CC10'],
+  metagross: ['CC11'],
+  palkialvx: ['CC12'],
+  uxie: ['CC13'],
+  crobatg: ['CC14'],
+  gengar: ['CC15'],
+  darkraicresselialegend: ['CC16', 'CC17'],
+  n: ['CC18'],
+  rayquazaex: ['CC19'],
+  genesectex: ['CC20'],
+  mgardevoirex: ['CC21'],
+  greninjabreak: ['CC22'],
+  solgaleogx: ['CC23'],
+  buzzwolegx: ['CC24'],
+  pikachuzekromgx: ['CC25'],
+  zacianv: ['CC26'],
+  raikou: ['CC27'],
+  mewvmax: ['CC28'],
+  arceusvstar: ['CC29'],
+  magikarp: ['CC30'],
+};
+
 /** Aliases people write in lists (Liga, old exports). */
 export const CODE_ALIASES: Record<string, string> = {
   SV1: 'SVI',

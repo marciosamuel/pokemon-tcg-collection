@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Card, Category, Lang } from '../types';
-import { CODE_NAMES, normalizeCode } from './setCodes';
+import { CLASSIC_30C, CODE_NAMES, normalizeCode } from './setCodes';
 
 const API = 'https://api.tcgdex.net/v2';
 const DAY = 24 * 60 * 60 * 1000;
@@ -141,8 +141,9 @@ export function imageCandidates(
   const db = card.db ?? 'en';
   const code = card.setCode ?? '';
   const num = card.number ?? '';
-  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^\d+$/.test(num);
-  const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${num.padStart(3, '0')}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
+  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+)$/.test(num);
+  // Plain numbers are padded to three digits; Classic Collection ones (CC9) go as they are.
+  const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
   const local = lang && lang !== 'EN' ? LOCAL_PRINTS[lang] : undefined;
   if (db === 'en' && local) {
     if (onLimitless) out.push(limitless(lang!));
@@ -320,6 +321,48 @@ function toCategory(c?: string): Category | undefined {
   return undefined;
 }
 
+let classicSets: Promise<Set<string>> | null = null;
+
+/** Ids of the 30th Celebration Classic Collection set (see CLASSIC_30C). */
+function classic30Sets(): Promise<Set<string>> {
+  classicSets ??= listSets()
+    // The 25th anniversary set ("Celebrations") has a Classic Collection too, with numbers of its own.
+    .then((sets) => new Set(sets.filter((s) => /classiccollection/.test(normName(s.name)) && !/^celebrations/.test(normName(s.name))).map((s) => s.id)))
+    .catch(() => {
+      classicSets = null;
+      return new Set<string>();
+    });
+  return classicSets;
+}
+
+/** "CC9" for a Classic Collection card, found by its name; undefined for every other card. */
+async function classicNumber(setId: string, cardId: string, name: string): Promise<string | undefined> {
+  if (!(await classic30Sets()).has(setId)) return undefined;
+  const slots = CLASSIC_30C[normName(name)];
+  if (!slots) return undefined;
+  if (slots.length === 1) return slots[0];
+  // Two cards with one name (the halves of a LEGEND) keep the order they have in the set.
+  const same = await getSet(setId)
+    .then((s) => s.cards.filter((c) => normName(c.name) === normName(name)).map((c) => c.id))
+    .catch(() => [cardId]);
+  return slots[Math.max(0, same.indexOf(cardId))] ?? slots[0];
+}
+
+/** Classic Collection cards go by their 30C number, which is also where their picture is. */
+async function withClassic(card: Card): Promise<Card> {
+  if (card.db) return card;
+  const cc = await classicNumber(card.setId, card.id, card.name);
+  return cc ? { ...card, setCode: '30C', number: cc } : card;
+}
+
+/** Cards saved before the Classic Collection had its own numbers, brought up to date. */
+export async function refreshClassicCards(cards: Card[]): Promise<Card[]> {
+  const ids = await classic30Sets();
+  const stale = cards.filter((c) => !c.db && ids.has(c.setId) && !/^CC\d+$/.test(c.number));
+  const fixed = await Promise.all(stale.map(withClassic));
+  return fixed.filter((c, i) => c.number !== stale[i].number);
+}
+
 export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'): Card {
   return {
     ...(db !== 'en' ? { db } : null),
@@ -351,7 +394,7 @@ export async function cardFromBrief(b: CardBrief, setName?: string, db: CardDb =
       .then((s) => s.serie?.id)
       .catch(() => undefined);
   }
-  return {
+  return withClassic({
     ...(db !== 'en' ? { db } : null),
     ...(serieId ? { serieId } : null),
     id: b.id,
@@ -362,14 +405,14 @@ export async function cardFromBrief(b: CardBrief, setName?: string, db: CardDb =
     setCode: db === 'en' ? await codeForSet(setId) : setId.toUpperCase(),
     number: b.localId,
     image: b.image,
-  };
+  });
 }
 
 /** Fetch full detail and return an enriched Card. */
 export async function fetchCard(id: string, db: CardDb = 'en'): Promise<{ card: Card; detail: CardDetail }> {
   const detail = await getCardDetail(id, db);
   const code = db === 'en' ? await codeForSet(detail.set.id) : detail.set.id.toUpperCase();
-  return { card: cardFromDetail(detail, code, db), detail };
+  return { card: await withClassic(cardFromDetail(detail, code, db)), detail };
 }
 
 /** Find a card by set id + number in an Asian database, e.g. ("SV9", "001"). */
@@ -386,6 +429,18 @@ export async function findInSet(setId: string, number: string, db: CardDb): Prom
 export async function findByCode(code: string, number: string): Promise<Card | null> {
   const ids = await resolveSetIds(code);
   const n = normNumber(number);
+  // "30C CC9": the Classic Collection is looked up by the name behind that number.
+  if (normalizeCode(code) === '30C' && /^CC\d+$/.test(n)) {
+    const name = Object.keys(CLASSIC_30C).find((k) => CLASSIC_30C[k].includes(n));
+    for (const id of name ? await classic30Sets() : []) {
+      const set = await getSet(id).catch(() => null);
+      for (const b of set?.cards.filter((c) => normName(c.name) === name) ?? []) {
+        const card = await cardFromBrief(b, set!.name);
+        if (card.number === n) return card;
+      }
+    }
+    return null;
+  }
   for (const id of ids) {
     try {
       const set = await getSet(id);

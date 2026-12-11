@@ -3,11 +3,12 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './src/components/Icon';
 import type { RootStackParamList, TabParamList } from './src/navigation';
+import { refreshClassicCards } from './src/api/tcgdex';
 import { DialogHost } from './src/components/Dialog';
 import { BinderScreen } from './src/screens/BinderScreen';
 import { CardScreen } from './src/screens/CardScreen';
@@ -22,6 +23,7 @@ import { ScanScreen } from './src/screens/ScanScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
+import { useStore } from './src/store';
 import { usePalette } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -90,6 +92,16 @@ function Tabs() {
 export default function App() {
   const p = usePalette();
   const [fontsLoaded] = useFonts({ SpaceGrotesk_700Bold });
+  useEffect(() => {
+    // One-off repair of cards saved by older versions; it needs the set list, so it waits for the network.
+    const run = () =>
+      refreshClassicCards(Object.values(useStore.getState().cards))
+        .then((fixed) => fixed.length && useStore.getState().upsertCards(fixed))
+        .catch(() => undefined);
+    // The saved collection loads a moment after the app opens.
+    if (useStore.persist.hasHydrated()) run();
+    else return useStore.persist.onFinishHydration(() => void run());
+  }, []);
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   const base = p.dark ? DarkTheme : DefaultTheme;
   return (

@@ -5,8 +5,8 @@ import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
-import { Body, Button, CardImage, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
-import { useOwnedIndex } from '../hooks';
+import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
+import { useDeckUsage, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
@@ -14,14 +14,15 @@ import type { Card, Category } from '../types';
 import { ensureDetails } from '../utils/details';
 import { cardCode, categoryLabel, exportTcgLive } from '../utils/format';
 
-type Row = { card: Card; qty: number; owned: number };
+/** `owned` is what this deck can count on; `total` is every copy in the collection. */
+type Row = { card: Card; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
 
 export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const p = usePalette();
   const { deckId } = route.params;
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const cards = useStore((s) => s.cards);
-  const idx = useOwnedIndex();
+  const usage = useDeckUsage().get(deckId);
   const { setDeckQty, updateDeck, deleteDeck, addWant, addOwned, createDeck } = useStore.getState();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(deck?.name ?? '');
@@ -30,9 +31,12 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const rows = useMemo<Row[]>(
     () =>
       (deck?.cards ?? [])
-        .map((dc) => ({ card: cards[dc.cardId], qty: dc.qty, owned: idx.get(dc.cardId)?.qty ?? 0 }))
+        .map((dc) => {
+          const use = usage?.get(dc.cardId);
+          return { card: cards[dc.cardId], qty: dc.qty, owned: use?.avail ?? 0, total: use?.owned ?? 0, trade: use?.trade ?? 0, taken: use?.taken ?? 0, others: use?.others ?? [] };
+        })
         .filter((r): r is Row => !!r.card),
-    [deck, cards, idx],
+    [deck, cards, usage],
   );
 
   useEffect(() => {
@@ -46,6 +50,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const total = rows.reduce((a, r) => a + r.qty, 0);
   const have = rows.reduce((a, r) => a + Math.min(r.qty, r.owned), 0);
   const missing = rows.filter((r) => r.owned < r.qty);
+  const built = deck.built !== false;
+  // Copies the collection has but another built deck holds.
+  const shared = missing.filter((r) => r.taken > 0 && r.others.length);
+  const sharedCopies = shared.reduce((a, r) => a + Math.min(r.qty - r.owned, r.taken), 0);
+  const sharedDecks = Array.from(new Set(shared.flatMap((r) => r.others.map((o) => o.name))));
+  // Copies this deck would use but that are offered for trade or sale.
+  const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
   const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
@@ -77,8 +88,16 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const lang = useStore.getState().settings.defaultLang;
   const markOwned = (r: Row, copies: number) => {
     addOwned(r.card.id, lang, copies);
-    toast(`${r.card.name}: tenho ${r.owned + copies}`);
+    toast(`${r.card.name}: tenho ${r.total + copies}`);
   };
+  // "2 em uso em Mega Malamar": why a card the collection has still counts as missing here.
+  const inUse = (r: Row) =>
+    [
+      r.taken > 0 && r.others.length ? `${r.taken} em uso em ${r.others.map((o) => o.name).join(', ')}` : '',
+      r.trade > 0 ? `${r.trade} para troca ou venda` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const onMissing = (r: Row) => {
     const need = r.qty - r.owned;
     menu(
@@ -96,7 +115,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           },
         },
       ],
-      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck. Entra em Tenho como ${lang}.`,
+      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck${inUse(r) ? `: você tem ${r.total}, mas ${inUse(r)}` : ''}. Entra em Tenho como ${lang}.`,
     );
   };
   const markAllOwned = () => {
@@ -210,6 +229,33 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             />
           ) : null}
 
+          {shared.length ? (
+            <Banner
+              text={`${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em outro deck montado (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`}
+            />
+          ) : null}
+
+          {offered ? (
+            <Banner
+              text={`${offered} ${offered === 1 ? 'cópia que este deck usa está marcada' : 'cópias que este deck usa estão marcadas'} para troca ou venda, e por isso ${offered === 1 ? 'aparece' : 'aparecem'} como faltando.`}
+            />
+          ) : null}
+
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row' }}>
+              <Chip
+                label={built ? '✓ Deck montado' : 'Deck não montado'}
+                active={built}
+                onPress={() => updateDeck(deck.id, { built: !built })}
+              />
+            </View>
+            <Muted style={{ fontSize: 12 }}>
+              {built
+                ? 'Montado reserva as cartas: o que está aqui conta como em uso para os decks criados depois.'
+                : 'Não montado: usa a coleção inteira e não tira cartas de nenhum deck. Bom para variações do mesmo deck.'}
+            </Muted>
+          </View>
+
           <Button label="Adicionar cartas" icon="plus" onPress={() => navigation.navigate('Search', { deckId: deck.id })} />
 
           {!rows.length ? <Empty icon="decks" title="Deck vazio" text="Adicione cartas pela busca ou importe uma lista." /> : null}
@@ -243,6 +289,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                               <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
                             </Pressable>
                           )}
+                          {r.owned < r.qty && inUse(r) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(r)} /> : null}
                           {mark && ROTATING_NEXT.includes(mark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${mark}`} /> : null}
                         </View>
                       </View>
