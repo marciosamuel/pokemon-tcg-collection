@@ -10,6 +10,7 @@ import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../c
 import { binderLabel, useBinderItems, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
 import { count, tcgLiveLine } from '../utils/format';
+import { localName } from '../local';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import { SORT_LABELS } from '../utils/sort';
@@ -142,7 +143,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const ids = () => slots.map((sl) => sl.id);
   const saveOrder = (order: string[]) => useStore.getState().arrangeList(list.id, order);
   const blankId = () => `blank:${Date.now().toString(36)}`;
-  const nameOf = (slot: Slot) => slot.item?.card.name ?? 'Bolso vago';
+  const nameOf = (slot: Slot) => (slot.item ? localName(slot.item.card) : 'Bolso vago');
 
   const tap = (slot: Slot, index: number) => {
     if (!organize) {
@@ -251,7 +252,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     menu(
       'Ir para a página',
       pages.map((pg, i) => {
-        const first = pg.find((x) => x.slot.item)?.slot.item?.card.name;
+        const firstCard = pg.find((x) => x.slot.item)?.slot.item?.card;
+        const first = firstCard ? localName(firstCard) : undefined;
         return { text: `Página ${i + 1}${first ? ` · ${first}` : ''}`, icon: i === page ? ('check' as const) : ('book' as const), onPress: () => goTo(i, false) };
       }),
     );

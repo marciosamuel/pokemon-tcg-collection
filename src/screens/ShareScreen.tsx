@@ -10,13 +10,16 @@ import { alert } from '../components/Dialog';
 import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { useDeckUsage } from '../hooks';
+import { useLocalNames } from '../local';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
-import { cardCode, conditionLegend, fmtBRL, offerDetails, plainList, simpleList } from '../utils/format';
+import { cardCode, conditionLegend, count, fmtBRL, offerDetails, plainList, simpleList } from '../utils/format';
 
 const MAX_IN_IMAGE = 40;
+/** Cards per image offered when a list is split; 0 keeps everything in one image. */
+const PER_IMAGE = [6, 9, 12, 20, 0];
 
 type Entry = Omit<ShareItem, 'cardId'> & { card: Card };
 
@@ -47,16 +50,18 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const [kind, setKind] = useState(route.params.kind);
   const [title, setTitle] = useState(route.params.title);
   const [busy, setBusy] = useState<string | null>(null);
-  const shot = useRef<React.ComponentRef<typeof View>>(null);
+  const shots = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
 
-  const entries = useMemo(
-    () =>
-      route.params.items
-        .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
-        .filter((e): e is Entry => !!e.card)
-        .sort((a, b) => a.card.name.localeCompare(b.card.name) || (a.lang ?? '').localeCompare(b.lang ?? '')),
-    [route.params.items, cards],
-  );
+  const local = useLocalNames();
+  const { names: localNames, lang: cardLang } = local;
+  const entries = useMemo(() => {
+    // Sorted by the name that is shown, which may be the one in the language of the screen.
+    const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.id] : undefined) ?? c.name;
+    return route.params.items
+      .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
+      .filter((e): e is Entry => !!e.card)
+      .sort((a, b) => shown(a.card).localeCompare(shown(b.card)) || (a.lang ?? '').localeCompare(b.lang ?? ''));
+  }, [route.params.items, cards, localNames, cardLang]);
 
   // The sale total only makes sense when every card has a price.
   const total = entries.reduce((a, e) => a + (e.price ?? 0) * e.qty, 0);
@@ -68,7 +73,9 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const setSettings = useStore((s) => s.setSettings);
   const listText = (k: ShareKind, simple: boolean) => {
     // Prices show on trade and sale lists; a "looking for" list has none.
-    const rows = k === 'want' ? entries.map((e) => ({ card: e.card, qty: e.qty })) : entries.map((e) => ({ ...e, lang: e.lang ?? undefined }));
+    // Names go in the language of the screen, the way the people reading the list know the cards.
+    const named = entries.map((e) => ({ ...e, card: { ...e.card, name: local.name(e.card), setName: local.setName(e.card.setId, e.card.setName) } }));
+    const rows = k === 'want' ? named.map((e) => ({ card: e.card, qty: e.qty })) : named.map((e) => ({ ...e, lang: e.lang ?? undefined }));
     let list = simple ? simpleList(rows) : plainList(rows);
     if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
     const legend = k === 'want' || simple ? '' : conditionLegend(entries);
@@ -135,32 +142,47 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     if (Object.values(defaults).includes(title)) setTitle(defaults[k]);
   };
 
-  const inImage = entries.slice(0, MAX_IN_IMAGE);
-  const cols = inImage.length <= 4 ? 2 : inImage.length <= 12 ? 3 : 4;
+  // A long list goes out as several images, each one easy to read, instead of one very tall image.
+  const perImage = settings.sharePerImage ?? 9;
+  const split = perImage > 0 && entries.length > 12;
+  const pages: Entry[][] = [];
+  if (split) for (let i = 0; i < entries.length; i += perImage) pages.push(entries.slice(i, i + perImage));
+  else pages.push(entries.slice(0, MAX_IN_IMAGE));
+  const most = Math.max(...pages.map((pg) => pg.length));
+  const cols = most <= 4 ? 2 : most <= 12 ? 3 : 4;
   const imgW = width - 40;
   const gap = 10;
   const tileW = Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
   const img = IMAGE_THEMES[imageTheme];
   const accent = (imageTheme === 'light' ? ACCENT_LIGHT : ACCENT)[kind];
 
-  const capture = () => captureRef(shot, { format: 'png', quality: 1, result: 'tmpfile' });
+  const capture = async () => {
+    const uris: string[] = [];
+    for (let i = 0; i < pages.length; i++) {
+      const view = shots.current[i];
+      if (view) uris.push(await captureRef(view, { format: 'png', quality: 1, result: 'tmpfile' }));
+    }
+    return uris;
+  };
 
   const send = async (whatsapp: boolean) => {
     setBusy(whatsapp ? 'wa' : 'other');
     try {
-      const uri = await capture();
+      const uris = await capture();
       const message = outgoing;
       if (message) await Clipboard.setStringAsync(message);
+      // One image goes as `url`; several go together as `urls`, which Android delivers as an album.
+      const files = uris.length > 1 ? { urls: uris } : { url: uris[0] };
       if (whatsapp) {
         try {
-          await RNShare.shareSingle({ social: Social.Whatsapp, url: uri, type: 'image/png', message, filename: 'pokedeck.png' });
+          await RNShare.shareSingle({ social: Social.Whatsapp, ...files, type: 'image/png', message, filename: 'pokedeck.png' });
         } catch {
-          await RNShare.open({ url: uri, type: 'image/png', message, failOnCancel: false });
+          await RNShare.open({ ...files, type: 'image/png', message, failOnCancel: false });
         }
       } else {
-        await RNShare.open({ url: uri, type: 'image/png', message, failOnCancel: false });
+        await RNShare.open({ ...files, type: 'image/png', message, failOnCancel: false });
       }
-      if (message) toast('A mensagem também foi copiada, é só colar se precisar.', true);
+      if (message) toast(uris.length > 1 ? 'A mensagem foi copiada: cole na conversa depois das imagens.' : 'A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
       alert('Não deu para compartilhar', (e as Error).message);
     } finally {
@@ -201,55 +223,67 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Muted>Algumas cartas estão sem preço. Abra a carta e preencha em "Para troca ou venda".</Muted>
             ) : null}
 
-            <View ref={shot} collapsable={false} style={{ width: imgW, backgroundColor: img.bg, borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}>
-              <EnergyPattern color={img.pattern} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Logo size={34} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: HEADING, fontSize: 18, color: img.text }} numberOfLines={2}>
-                    {title}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: img.muted }}>
-                    {entries.reduce((a, e) => a + e.qty, 0)} cartas · {entries.length} diferentes
-                  </Text>
-                </View>
-                <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: img.onAccent }}>{BADGE[kind]}</Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-                {inImage.map((e) => (
-                  <View key={`${e.card.id}|${e.lang ?? ''}`} style={{ width: tileW, gap: 3 }}>
-                    <View>
-                      <CardImage card={e.card} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
-                      <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: img.onAccent }}>{e.qty}x</Text>
-                      </View>
-                    </View>
-                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 9 : 11, fontWeight: '700', color: img.text }}>
-                      {e.card.name}
+            {pages.map((pg, pi) => (
+              <View
+                key={pi}
+                ref={(v) => {
+                  shots.current[pi] = v;
+                }}
+                collapsable={false}
+                style={{ width: imgW, backgroundColor: img.bg, borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}
+              >
+                <EnergyPattern color={img.pattern} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Logo size={34} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: HEADING, fontSize: 18, color: img.text }} numberOfLines={2}>
+                      {title}
                     </Text>
-                    <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: img.muted }}>
-                      {[cardCode(e.card), kind === 'want' ? '' : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    <Text style={{ fontSize: 12, color: img.muted }}>
+                      {pages.length > 1
+                        ? `Imagem ${pi + 1} de ${pages.length} · ${count(entries.length, 'carta', 'cartas')}`
+                        : `${entries.reduce((a, e) => a + e.qty, 0)} cartas · ${entries.length} diferentes`}
                     </Text>
-                    {kind !== 'want' && e.price ? (
-                      <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
-                        {fmtBRL(e.price)}
-                      </Text>
-                    ) : null}
                   </View>
-                ))}
+                  <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: img.onAccent }}>{BADGE[kind]}</Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+                  {pg.map((e) => (
+                    <View key={`${e.card.id}|${e.lang ?? ''}`} style={{ width: tileW, gap: 3 }}>
+                      <View>
+                        <CardImage card={e.card} label={local.name(e.card)} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
+                        <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: img.onAccent }}>{e.qty}x</Text>
+                        </View>
+                      </View>
+                      <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 9 : 11, fontWeight: '700', color: img.text }}>
+                        {local.name(e.card)}
+                      </Text>
+                      <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: img.muted }}>
+                        {[cardCode(e.card), kind === 'want' ? '' : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                      {kind !== 'want' && e.price ? (
+                        <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
+                          {fmtBRL(e.price)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+                {!split && entries.length > MAX_IN_IMAGE ? (
+                  <Text style={{ fontSize: 12, color: img.muted }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
+                ) : null}
+                {/* The total and the legend close the list, so they go on the last image only. */}
+                {pi === pages.length - 1 && kind === 'sell' && allPriced ? (
+                  <Text style={{ fontFamily: HEADING, fontSize: 15, color: img.text, textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
+                ) : null}
+                {pi === pages.length - 1 && legend ? <Text style={{ fontSize: 11, color: img.muted }}>{legend}</Text> : null}
               </View>
-              {entries.length > MAX_IN_IMAGE ? (
-                <Text style={{ fontSize: 12, color: img.muted }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
-              ) : null}
-              {kind === 'sell' && allPriced ? (
-                <Text style={{ fontFamily: HEADING, fontSize: 15, color: img.text, textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
-              ) : null}
-              {legend ? <Text style={{ fontSize: 11, color: img.muted }}>{legend}</Text> : null}
-            </View>
+            ))}
 
             <Card_>
               <H2>Imagem</H2>
@@ -257,6 +291,16 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 <Chip label="Imagem escura" active={imageTheme === 'dark'} onPress={() => setSettings({ shareImageTheme: 'dark' })} />
                 <Chip label="Imagem clara" active={imageTheme === 'light'} onPress={() => setSettings({ shareImageTheme: 'light' })} />
               </View>
+              {entries.length > 12 ? (
+                <>
+                  <Muted>{split ? `A lista vai em ${pages.length} imagens, enviadas juntas.` : 'A lista vai numa imagem só.'} Cartas por imagem:</Muted>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {PER_IMAGE.map((n) => (
+                      <Chip key={n} label={n ? String(n) : 'Uma imagem só'} active={perImage === n} onPress={() => setSettings({ sharePerImage: n })} />
+                    ))}
+                  </View>
+                </>
+              ) : null}
               <TextInput
                 value={title}
                 onChangeText={setTitle}

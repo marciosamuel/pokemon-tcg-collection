@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Platform, Vibration } from 'react-native';
 import { langForDb, type SetBrief } from '../api/tcgdex';
 import type { RootStackParamList } from '../navigation';
+import { localName, localSetName } from '../local';
 import { useStore } from '../store';
 import type { Card, Deck, Lang, UserList } from '../types';
 import { cardCode, exportTcgLive } from '../utils/format';
@@ -23,6 +24,7 @@ export function haptic() {
 export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAction[] = [], asLang?: Lang) {
   haptic();
   const s = useStore.getState();
+  const name = localName(card);
   // A copy is marked in the language asked for, or the one of the card's database, or the usual one.
   const lang = asLang ?? langForDb(card.db) ?? s.settings.defaultLang;
   const mine = Object.values(s.owned).filter((o) => o.cardId === card.id && o.qty > 0);
@@ -38,7 +40,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
       onPress: () => {
         useStore.getState().upsertCards([card]);
         useStore.getState().addOwned(card.id, lang, 1);
-        toast(`${card.name}: tenho ${have + 1}`);
+        toast(`${name}: tenho ${have + 1}`);
       },
     },
   ];
@@ -48,7 +50,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
       icon: 'minus',
       onPress: () => {
         useStore.getState().addOwned(card.id, from.lang, -1);
-        toast(`${card.name}: tenho ${have - 1}`);
+        toast(`${name}: tenho ${have - 1}`);
       },
     });
   actions.push({
@@ -57,7 +59,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
     onPress: () => {
       useStore.getState().upsertCards([card]);
       useStore.getState().setWant(card.id, want ? 0 : 1);
-      toast(want ? `${card.name} saiu de Quero` : `${card.name} em Quero`);
+      toast(want ? `${name} saiu de Quero` : `${name} em Quero`);
     },
   });
   if (free)
@@ -66,7 +68,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
       icon: 'share',
       onPress: () => {
         useStore.getState().addTrade(card.id, free.lang, 1);
-        toast(`${card.name}: 1 para troca ou venda`);
+        toast(`${name}: 1 para troca ou venda`);
       },
     });
   if (s.decks.length)
@@ -75,7 +77,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
       icon: 'decks',
       onPress: () =>
         menu(
-          `${card.name} em qual deck?`,
+          `${name} em qual deck?`,
           useStore.getState().decks.map((d) => ({
             text: d.name,
             icon: 'decks' as const,
@@ -83,7 +85,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
               const cur = d.cards.find((c) => c.cardId === card.id)?.qty ?? 0;
               useStore.getState().upsertCards([card]);
               useStore.getState().setDeckQty(d.id, card.id, cur + 1);
-              toast(`${card.name}: ${cur + 1} em ${d.name}`);
+              toast(`${name}: ${cur + 1} em ${d.name}`);
             },
           })),
         ),
@@ -91,7 +93,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
   // What only makes sense where the card was pressed (a pocket of a binder, a line of a deck).
   actions.push(...extra);
   actions.push({ text: 'Abrir a carta', icon: 'chevron', onPress: openCard });
-  menu(card.name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}`);
+  menu(name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}`);
 }
 
 /** Long press on a binder, wherever it is listed. */
@@ -166,7 +168,8 @@ export function deckMenu(deck: Deck, nav: Nav) {
 export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; quick: () => void }) {
   haptic();
   const existing = useStore.getState().lists.find((l) => l.kind === 'master' && l.setId === set.id);
-  menu(set.name, [
+  const name = localSetName(set.id, set.name) ?? set.name;
+  menu(name, [
     { text: 'Ver as cartas', icon: 'search', onPress: actions.open },
     { text: 'Marcar rápido as que tenho', icon: 'check', onPress: actions.quick },
     existing
@@ -175,7 +178,7 @@ export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; qu
           text: 'Criar fichário master set',
           icon: 'book',
           onPress: () => {
-            const id = useStore.getState().createList({ name: set.name, color: '#3B5BDB', kind: 'master', setId: set.id, setName: set.name, pockets: 9, columns: 3, sort: 'number' });
+            const id = useStore.getState().createList({ name, color: '#3B5BDB', kind: 'master', setId: set.id, setName: name, pockets: 9, columns: 3, sort: 'number' });
             nav.navigate('Binder', { listId: id });
           },
         },

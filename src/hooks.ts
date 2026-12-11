@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
+import { cardLangOf, useLocal } from './local';
 import { cardFromBrief, getSet, listSets, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, Deck, UserList, ViewKey } from './types';
 import { ensureDetails } from './utils/details';
@@ -109,8 +110,12 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
   const cards = useStore((s) => s.cards);
   const states = useStore((s) => s.states);
   const idx = useOwnedIndex();
+  // Names in the language of the screen, so a search in Portuguese finds the card too.
+  const lang = useStore((s) => cardLangOf(s.settings));
+  const local = useLocal((s) => s.names[lang]);
   return useMemo(() => {
     const q = query.trim().toLowerCase();
+    const named = (card: Card) => card.name.toLowerCase().includes(q) || !!local?.[card.id]?.toLowerCase().includes(q);
     const codeQ = q.match(/^([a-z0-9-]{2,6})\s+0*(\w+)$/i);
     const items: ViewItem[] = [];
     const ids = new Set<string>([...Object.keys(states), ...idx.keys()]);
@@ -139,14 +144,14 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
         if (codeQ) {
           const [, c, n] = codeQ;
           const matchCode = card.setCode.toLowerCase() === c.toLowerCase() && card.number.replace(/^0+/, '').toLowerCase() === n.toLowerCase();
-          if (!matchCode && !card.name.toLowerCase().includes(q)) continue;
-        } else if (!card.name.toLowerCase().includes(q) && !card.setCode.toLowerCase().includes(q)) continue;
+          if (!matchCode && !named(card)) continue;
+        } else if (!named(card) && !card.setCode.toLowerCase().includes(q)) continue;
       }
       items.push(item);
     }
     items.sort((a, b) => a.card.name.localeCompare(b.card.name) || a.card.setCode.localeCompare(b.card.setCode));
     return items;
-  }, [cards, states, idx, view, query, filters]);
+  }, [cards, states, idx, view, query, filters, local]);
 }
 
 let cachedOrder: Map<string, number> | null = null;

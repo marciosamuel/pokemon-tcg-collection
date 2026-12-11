@@ -4,12 +4,16 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alert } from '../components/Dialog';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
+import { cardLangOf } from '../local';
 import type { StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
 import { usePalette } from '../theme';
-import { LANGS, type ThemePref } from '../types';
+import { LANG_NAMES, LANGS, type Lang, type ThemePref } from '../types';
 import { exportBackupZip, importBackupZip } from '../utils/backup';
 import { checkForUpdate, currentVersion, downloadAndInstall, REPO } from '../utils/updater';
+
+/** Languages the international cards exist in. */
+const SCREEN_LANGS: Lang[] = ['PT', 'EN', 'ES', 'FR', 'DE', 'IT'];
 
 export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
   const p = usePalette();
@@ -113,7 +117,18 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
         </Card_>
 
         <Card_>
-          <H2>Idioma padrão das cartas</H2>
+          <H2>Cartas mostradas em</H2>
+          <Muted>Nome, imagem, texto e nome da expansão aparecem nesse idioma quando a carta existe nele; o resto continua em inglês. A lista para o TCG Live sai sempre em inglês.</Muted>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SCREEN_LANGS.map((l) => (
+              <Chip key={l} label={LANG_NAMES[l].replace(/ \(.*/, '')} active={cardLangOf(settings) === l} onPress={() => setSettings({ cardLang: l })} />
+            ))}
+          </View>
+        </Card_>
+
+        <Card_>
+          <H2>Idioma das suas cópias</H2>
+          <Muted>O idioma em que uma carta entra em Tenho quando você não escolhe outro.</Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {LANGS.map((l) => (
               <Chip key={l} label={l} active={settings.defaultLang === l} onPress={() => setSettings({ defaultLang: l })} />

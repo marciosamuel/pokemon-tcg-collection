@@ -122,11 +122,15 @@ export type ThemePref = 'system' | 'light' | 'dark';
 export type Settings = {
   theme: ThemePref;
   defaultLang: Lang;
+  /** Language the cards are shown in (EN, PT, ES, FR, DE, IT); follows `defaultLang` when unset. */
+  cardLang?: string;
   whatsappWantTemplate: string;
   whatsappTradeTemplate: string;
   whatsappSellTemplate?: string;
   /** Look of the shared image; dark when unset. */
   shareImageTheme?: 'light' | 'dark';
+  /** Cards in each shared image when a long list is split; 0 keeps one image. 9 when unset. */
+  sharePerImage?: number;
   /** Text sent with the shared image; the full list when unset. */
   shareTextMode?: ShareTextMode;
   /** Free text of the "custom" mode, one per kind of share (want, trade, sell). */

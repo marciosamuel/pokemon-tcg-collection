@@ -2,7 +2,7 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchCard, langForDb, listSets, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
+import { fetchCard, langForDb, listSets, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { EnergyPattern } from '../components/EnergyPattern';
@@ -10,6 +10,7 @@ import { alert, menu, toast } from '../components/Dialog';
 import { haptic } from '../components/quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
+import { useLocalNames } from '../local';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
@@ -114,6 +115,22 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     };
   }, [cardId, upsertCards]);
 
+  // Name and text in the language of the screen, when the card was printed in it.
+  const local = useLocalNames();
+  const [localText, setLocalText] = useState<CardDetail | null>(null);
+  const international = !useStore((s) => s.cards[cardId]?.db);
+  useEffect(() => {
+    setLocalText(null);
+    if (local.lang === 'EN' || !international) return;
+    let alive = true;
+    localCard(cardId, local.lang)
+      .then((d) => alive && setLocalText(d))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [cardId, local.lang, international]);
+
   // The size of the set, as printed after the slash ("057/191"), to name the exact print in the stores.
   const [setSize, setSetSize] = useState<number | undefined>();
   const setId = card?.setId;
@@ -209,11 +226,21 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
-    extra.detail?.stage,
+    localText?.stage ?? extra.detail?.stage,
     extra.detail?.hp ? `${extra.detail.hp} HP` : undefined,
     rarityLabel(card.rarity),
   ].filter(Boolean);
-  const text = extra.detail;
+  // The local text only replaces words: costs, damage and types stay the English ones the app draws from.
+  const text: CardDetail | undefined =
+    extra.detail && localText
+      ? {
+          ...extra.detail,
+          evolveFrom: localText.evolveFrom ?? extra.detail.evolveFrom,
+          effect: localText.effect ?? extra.detail.effect,
+          abilities: extra.detail.abilities?.map((a, i) => ({ ...a, ...(localText.abilities?.[i] ? { type: localText.abilities[i].type ?? a.type, name: localText.abilities[i].name ?? a.name, effect: localText.abilities[i].effect ?? a.effect } : null) })),
+          attacks: extra.detail.attacks?.map((a, i) => ({ ...a, name: localText.attacks?.[i]?.name ?? a.name, effect: localText.attacks?.[i]?.effect ?? a.effect })),
+        }
+      : extra.detail;
   const hasText = !!(text?.abilities?.length || text?.attacks?.length || text?.effect || text?.weaknesses?.length || text?.retreat !== undefined);
 
   return (
@@ -233,9 +260,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <View style={{ padding: 20, gap: 16 }}>
         <View style={{ gap: 6 }}>
-          <Title style={{ fontSize: 26 }}>{card.name}</Title>
+          <Title style={{ fontSize: 26 }}>{localText?.name ?? local.name(card)}</Title>
           <Muted>
-            {card.setName ?? card.setId} · {cardCode(card)}
+            {local.setName(card.setId, card.setName) ?? card.setId} · {cardCode(card)}
           </Muted>
           {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
           {text?.evolveFrom ? <Muted style={{ fontSize: 12 }}>Evolui de {text.evolveFrom}</Muted> : null}
@@ -487,7 +514,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       <Pressable onPress={() => navigation.navigate('Search', { initial: card.name })} style={{ alignItems: 'center', padding: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           <Icon name="search" size={16} color={p.link} />
-          <Body style={{ color: p.link, fontWeight: '600' }}>Ver outras versões de {card.name}</Body>
+          <Body style={{ color: p.link, fontWeight: '600' }}>Ver outras versões de {local.name(card)}</Body>
         </View>
       </Pressable>
       </View>

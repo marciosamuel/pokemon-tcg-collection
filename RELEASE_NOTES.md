@@ -1,11 +1,10 @@
-Segurar para atalhos em todo o app, link direto da Liga e cartas chinesas e japonesas.
+Cartas em português e listas grandes em várias imagens.
 
-- Segurar abre atalhos em todo lugar: carta no fichário (trocar a carta do bolso, tirar, organizar a partir dali) e no deck, fichário e deck nas listas e no início, expansão na busca (marcar rápido, criar master set)
-- Página da carta: toque nos quadros Tenho, Troca e Quero para somar 1 e segure para tirar 1
-- Botões de mais e menos repetem enquanto você segura; uma vibração curta avisa que o segurar foi reconhecido
-- Liga Pokémon: o botão abre a carta exata, com nome e numeração ("Honchkrow (068/217)"), e cartas V, VMAX, VSTAR e GX vão com hífen ("Mew-VMAX"); se a Liga não achar, o link ao lado busca só pelo nome
-- Busca pela numeração impressa na carta: "068/217" ou "Honchkrow (068/217)"
-- Carta chinesa: a numeração ("121/103") é procurada também na base japonesa, que usa os mesmos números, e a carta entra na coleção como ZH
-- Carta chinesa ou japonesa que não está na base: "Buscar a versão internacional" mostra as cartas internacionais e o que você marcar entra como ZH ou JP
+- Cartas em português: nome, imagem, texto (ataques e habilidades) e nome da expansão aparecem em português quando a carta existe nesse idioma; o que não existe continua em inglês
+- Busca pelo nome em português, como "Ordens do Chefe", na busca e na coleção
+- Ajustes: "Cartas mostradas em" troca entre português, inglês e outros idiomas; "Idioma das suas cópias" continua sendo o idioma em que a carta entra em Tenho
+- As listas para o TCG Live e os arquivos de importar continuam em inglês, que é o que o jogo aceita
+- Compartilhar: lista com mais de 12 cartas sai em várias imagens enviadas juntas, em vez de uma imagem muito comprida; você escolhe 6, 9, 12 ou 20 cartas por imagem, ou uma imagem só
+- Com várias imagens, a mensagem fica copiada para colar na conversa depois delas
 
-Da 1.10.0, para quem pulou: fichário com páginas que viram, edição completa dos bolsos e ida e volta por arquivo.
+Da 1.11.0, para quem pulou: segurar abre atalhos em todo o app, a Liga Pokémon abre a carta com nome e numeração, e carta chinesa ou japonesa pode ser achada pela numeração impressa.

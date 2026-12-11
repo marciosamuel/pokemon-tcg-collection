@@ -9,6 +9,7 @@ import { cardQuickMenu } from '../components/quickMenu';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
 import { useDeckUsage, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
+import { localName, useLocalNames } from '../local';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import type { Card, Category } from '../types';
@@ -20,6 +21,7 @@ type Row = { card: Card; qty: number; owned: number; total: number; trade: numbe
 
 export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const p = usePalette();
+  const local = useLocalNames();
   const { deckId } = route.params;
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const cards = useStore((s) => s.cards);
@@ -89,7 +91,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const lang = useStore.getState().settings.defaultLang;
   const markOwned = (r: Row, copies: number) => {
     addOwned(r.card.id, lang, copies);
-    toast(`${r.card.name}: tenho ${r.total + copies}`);
+    toast(`${localName(r.card)}: tenho ${r.total + copies}`);
   };
   // "2 em uso em Mega Malamar": why a card the collection has still counts as missing here.
   const inUse = (r: Row) =>
@@ -102,7 +104,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const onMissing = (r: Row) => {
     const need = r.qty - r.owned;
     menu(
-      r.card.name,
+      localName(r.card),
       [
         ...(need > 1 ? [{ text: 'Tenho mais 1', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
         { text: need > 1 ? `Tenho as ${need} que faltam` : 'Já tenho esta carta', icon: 'check' as const, onPress: () => markOwned(r, need) },
@@ -112,7 +114,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           onPress: () => {
             const cur = useStore.getState().states[r.card.id]?.want ?? 0;
             if (cur < need) addWant(r.card.id, need - cur);
-            toast(`${r.card.name} na lista Quero`);
+            toast(`${localName(r.card)} na lista Quero`);
           },
         },
       ],
@@ -232,7 +234,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           <Warnings
             items={[
               total !== 60 && total > 0 ? `O deck tem ${count(total, 'carta', 'cartas')}. No Standard precisa ter exatamente 60.` : '',
-              illegal.length ? `Fora do Standard: ${illegal.map((r) => r.card.name).join(', ')}.` : '',
+              illegal.length ? `Fora do Standard: ${illegal.map((r) => local.name(r.card)).join(', ')}.` : '',
               rotating.length
                 ? `${count(rotating.reduce((a, r) => a + r.qty, 0), 'carta', 'cartas')} de marca ${ROTATING_NEXT.join('/')} ${rotating.reduce((a, r) => a + r.qty, 0) === 1 ? 'sai' : 'saem'} na próxima rotação: ${Array.from(new Set(rotating.map((r) => r.card.name))).join(', ')}.`
                 : '',
@@ -288,7 +290,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                       <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
                       <View style={{ flex: 1, gap: 3 }}>
                         <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: p.text }}>
-                          {r.card.name}
+                          {local.name(r.card)}
                         </Text>
                         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                           <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>

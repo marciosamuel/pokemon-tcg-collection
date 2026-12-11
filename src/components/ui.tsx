@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { imageCandidates } from '../api/tcgdex';
+import { useCardLang, useLocalName } from '../local';
 import { chip, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
@@ -261,13 +262,22 @@ export function Card_({ children, style }: { children: React.ReactNode; style?: 
   );
 }
 
+/**
+ * Sets with (1) or without (negative, one per miss) pictures in a print language, so a set that
+ * was never printed in it is not asked for card after card.
+ */
+const localArt = new Map<string, number>();
+
 export function CardImage({
   card,
   quality = 'low',
   lang,
+  label,
   style,
   onLoadEnd,
 }: {
+  /** Name written in place of a picture that is missing; the card's own name when unset. */
+  label?: string;
   card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>>;
   quality?: 'low' | 'high';
   /** Print language to show when there is an image for it. */
@@ -277,10 +287,28 @@ export function CardImage({
 }) {
   const p = usePalette();
   const { image, db, setId, setCode, number, serieId } = card;
+  // Without a language asked for, the picture follows the language of the screen.
+  const screenLang = useCardLang();
+  const want = lang ?? screenLang;
+  const artKey = `${want}:${setId ?? ''}`;
+  const local = want !== 'EN' && !db && (localArt.get(artKey) ?? 0) > -3 ? want : undefined;
   const candidates = useMemo(
-    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp', lang),
-    [image, db, setId, setCode, number, serieId, quality, lang],
+    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp', local),
+    [image, db, setId, setCode, number, serieId, quality, local],
   );
+  const english = useMemo(
+    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp')),
+    [image, db, setId, setCode, number, serieId, quality],
+  );
+  const loaded = (url: string) => {
+    if (local) {
+      const seen = localArt.get(artKey) ?? 0;
+      // One picture in the language is enough to keep asking; three misses in a row give up on the set.
+      if (!english.has(url)) localArt.set(artKey, 1);
+      else if (seen <= 0) localArt.set(artKey, seen - 1);
+    }
+    onLoadEnd?.();
+  };
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
   const src = candidates.find((u) => !failed[u]);
@@ -293,13 +321,13 @@ export function CardImage({
           contentFit="cover"
           transition={150}
           cachePolicy="disk"
-          onLoad={onLoadEnd}
+          onLoad={() => loaded(src)}
           onError={() => setFailed((f) => ({ ...f, [src]: true }))}
           recyclingKey={src}
         />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd}>
-          <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{card.name}</Text>
+          <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{label ?? card.name}</Text>
         </View>
       )}
     </View>
@@ -367,10 +395,11 @@ export function CardTile({
   width: number;
 }) {
   const p = usePalette();
+  const name = useLocalName(card);
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
-        <CardImage card={card} style={dim ? { opacity: 0.38 } : undefined} />
+        <CardImage card={card} label={name} style={dim ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {owned ? <Marker label="Tenho" value={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
@@ -378,7 +407,7 @@ export function CardTile({
         </View>
       </View>
       <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
-        {card.name}
+        {name}
       </Text>
       <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
         {cardCode(card)}

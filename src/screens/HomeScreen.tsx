@@ -9,6 +9,7 @@ import { alert } from '../components/Dialog';
 import { binderMenu, deckMenu } from '../components/quickMenu';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { binderLabel, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
+import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
@@ -132,6 +133,7 @@ function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; ti
 
 export function HomeScreen() {
   const p = usePalette();
+  const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
@@ -303,7 +305,7 @@ export function HomeScreen() {
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                     <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, flex: 1 }}>
-                      {set.name}
+                      {setName(set.id, set.name)}
                     </Text>
                     <Muted style={{ fontSize: 12 }}>{total - have ? (total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`) : 'Completa'}</Muted>
                   </View>

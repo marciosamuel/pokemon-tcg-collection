@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { alert } from '../components/Dialog';
 import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title, toast } from '../components/ui';
 import { useOwnedIndex } from '../hooks';
+import { localName, useLocalNames } from '../local';
 import { useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type Lang } from '../types';
@@ -15,6 +16,7 @@ import { nameGuesses, scanCard, type ScanHit } from '../utils/scan';
 
 export function ScanScreen() {
   const p = usePalette();
+  const local = useLocalNames();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const defaultLang = useStore((s) => s.settings.defaultLang);
@@ -57,7 +59,7 @@ export function ScanScreen() {
     else if (what === 'trade') s.addTrade(hit.card.id, lang, 1);
     else s.addWant(hit.card.id, 1);
     setSession((n) => n + 1);
-    toast(`${hit.card.name} adicionada`);
+    toast(`${localName(hit.card)} adicionada`);
   };
 
   return (
@@ -113,9 +115,9 @@ export function ScanScreen() {
               <CardImage card={h.card} quality="high" style={{ width: 96 }} />
               <View style={{ flex: 1, gap: 4 }}>
                 {i === 0 ? <Text style={{ fontSize: 11, fontWeight: '800', color: p.success, letterSpacing: 0.5 }}>MELHOR RESULTADO</Text> : null}
-                <H2>{h.card.name}</H2>
+                <H2>{local.name(h.card)}</H2>
                 <Muted>
-                  {cardCode(h.card)} · {h.card.setName ?? ''}
+                  {cardCode(h.card)} · {local.setName(h.card.setId, h.card.setName) ?? ''}
                 </Muted>
                 <Muted>Você tem {idx.get(h.card.id)?.qty ?? 0}</Muted>
               </View>

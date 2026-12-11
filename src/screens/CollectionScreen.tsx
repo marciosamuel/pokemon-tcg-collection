@@ -8,6 +8,7 @@ import { cardQuickMenu } from '../components/quickMenu';
 import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { emptyFilters, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
 import type { TabParamList } from '../navigation';
+import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
@@ -19,6 +20,7 @@ const COLS = 3;
 
 export function CollectionScreen() {
   const p = usePalette();
+  const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
@@ -74,9 +76,9 @@ export function CollectionScreen() {
       const its = by.get(k)!;
       const rows: ViewItem[][] = [];
       for (let i = 0; i < its.length; i += COLS) rows.push(its.slice(i, i + COLS));
-      return { title: `${k} · ${its[0].card.setName ?? ''}`, count: its.length, setId: its[0].card.setId, data: rows };
+      return { title: `${k} · ${setName(its[0].card.setId, its[0].card.setName ?? '')}`, count: its.length, setId: its[0].card.setId, data: rows };
     });
-  }, [groupBySet, items, order]);
+  }, [groupBySet, items, order, setName]);
 
   const tile = (it: ViewItem) => (
     <CardTile

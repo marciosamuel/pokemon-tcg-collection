@@ -76,7 +76,7 @@ export type CardDetail = {
 
 const mem = new Map<string, { at: number; data: unknown }>();
 
-async function cachedJson<T>(path: string, ttl: number, db: CardDb = 'en'): Promise<T> {
+async function cachedJson<T>(path: string, ttl: number, db: string = 'en'): Promise<T> {
   const key = db === 'en' ? `tcgdex:${path}` : `tcgdex:${db}:${path}`;
   const hit = mem.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.data as T;
@@ -106,7 +106,7 @@ async function cachedJson<T>(path: string, ttl: number, db: CardDb = 'en'): Prom
   }
 }
 
-async function fetchJson<T>(path: string, db: CardDb = 'en'): Promise<T> {
+async function fetchJson<T>(path: string, db: string = 'en'): Promise<T> {
   const res = await fetch(`${API}/${db}${path}`);
   if (!res.ok) throw new Error(`TCGdex ${res.status} em ${path}`);
   return (await res.json()) as T;
@@ -118,7 +118,7 @@ export function imageUrl(image: string | undefined, quality: 'low' | 'high' = 'l
 
 const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
 /** TCGdex folders that hold each print language. */
-const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt-br', 'pt'], ES: ['es'], FR: ['fr'], DE: ['de'], IT: ['it'] };
+export const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt-br', 'pt'], ES: ['es'], FR: ['fr'], DE: ['de'], IT: ['it'] };
 /** Languages a proxy can be printed in. */
 export const PRINT_LANGS = ['EN', 'PT', 'ES', 'FR', 'DE', 'IT'] as const;
 const ASSETS = 'https://assets.tcgdex.net';
@@ -511,6 +511,65 @@ export async function findByPrinted(number: string, total: number, db: CardDb = 
     const set = await getSet(s.id, db).catch(() => null);
     const hit = set?.cards.find((c) => normNumber(c.localId) === n);
     if (hit && set) out.push(await cardFromBrief(hit, set.name, db));
+  }
+  return out;
+}
+
+// ---- International cards in another language (Portuguese, Spanish...) ----
+// The ids are the same in every language of the international database, so a card keeps its
+// English data and only borrows the name, the text and the picture of the other language.
+
+const noLocal = new Map<string, number>();
+
+/** Runs `load` in each folder of the language until one has the data. A 404 is remembered for a few days. */
+async function inLocal<T>(lang: string, path: string, ttl: number): Promise<T | null> {
+  for (const folder of LOCAL_PRINTS[lang] ?? []) {
+    const miss = `tcgdex:${folder}:none:${path}`;
+    let at = noLocal.get(miss);
+    if (at === undefined) {
+      at = Number(await AsyncStorage.getItem(miss).catch(() => null)) || 0;
+      noLocal.set(miss, at);
+    }
+    if (Date.now() - at < 3 * DAY) continue;
+    try {
+      return await cachedJson<T>(path, ttl, folder);
+    } catch (e) {
+      if (/TCGdex 404/.test((e as Error).message)) {
+        noLocal.set(miss, Date.now());
+        AsyncStorage.setItem(miss, String(Date.now())).catch(() => undefined);
+      }
+    }
+  }
+  return null;
+}
+
+/** One set in a print language: its name and the names of its cards. Null when the set was not released in it. */
+export const localSet = (setId: string, lang: string) => inLocal<SetDetail>(lang, `/sets/${encodeURIComponent(setId)}`, 7 * DAY);
+
+/** Names of every set in a print language. */
+export const localSets = (lang: string) => inLocal<SetBrief[]>(lang, '/sets', 7 * DAY);
+
+/** Full detail (name, attacks, abilities) of one card in a print language. */
+export const localCard = (cardId: string, lang: string) => inLocal<CardDetail>(lang, `/cards/${encodeURIComponent(cardId)}`, 7 * DAY);
+
+/** Cards whose name in a print language has the text, as English cards. */
+export async function searchByLocalName(query: string, lang: string, limit = 60): Promise<Card[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  let found: CardBrief[] = [];
+  for (const folder of LOCAL_PRINTS[lang] ?? []) {
+    found = await fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=${limit}`, folder).catch(() => []);
+    if (found.length) break;
+  }
+  const order = await setOrder().catch(() => new Map<string, number>());
+  const known = found.filter((c) => order.has(setIdFromCardId(c.id)));
+  known.sort((a, b) => (order.get(setIdFromCardId(b.id)) ?? 0) - (order.get(setIdFromCardId(a.id)) ?? 0) || a.localId.localeCompare(b.localId, undefined, { numeric: true }));
+  const out: Card[] = [];
+  for (const b of known) {
+    // The English card of the same id is the one the collection keeps.
+    const set = await getSet(setIdFromCardId(b.id)).catch(() => null);
+    const en = set?.cards.find((c) => c.id === b.id);
+    if (en && set) out.push(await cardFromBrief(en, set.name));
   }
   return out;
 }

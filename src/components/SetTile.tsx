@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cardFromBrief, getSet, imageCandidates, type CardDb, type SetBrief } from '../api/tcgdex';
 import { HEADING, usePalette } from '../theme';
+import { useLocalSetNames } from '../local';
 import { count } from '../utils/format';
 import { ProgressBar } from './ui';
 
@@ -30,6 +31,7 @@ export function SetTile({
   onLongPress?: () => void;
 }) {
   const p = usePalette();
+  const setName = useLocalSetNames();
   const key = `${db}:${set.id}`;
   const [extra, setExtra] = useState<Extra>(extraCache.get(key) ?? { art: [] });
   // Pictures that failed to load; the next one in the list takes over.
@@ -85,7 +87,7 @@ export function SetTile({
       </View>
       <View style={{ padding: 12, gap: 6 }}>
         <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, minHeight: 36 }}>
-          {set.name}
+          {db === 'en' ? setName(set.id, set.name) : set.name}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
           {[extra.code, extra.year, count(total, 'carta', 'cartas')].filter(Boolean).join(' · ')}

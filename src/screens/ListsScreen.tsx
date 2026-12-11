@@ -9,6 +9,7 @@ import { binderMenu } from '../components/quickMenu';
 import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title } from '../components/ui';
 import { binderLabel, useListProgress } from '../hooks';
 import type { StackProps } from '../navigation';
+import { useLocalSetNames } from '../local';
 import { useStore } from '../store';
 import { HEADING, TYPE_COLORS, usePalette } from '../theme';
 import type { ListKind, SortKey, UserList } from '../types';
@@ -88,6 +89,7 @@ const PRESETS: { label: string; columns: number; rows: number }[] = [
 
 export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
   const p = usePalette();
+  const localSet = useLocalSetNames();
   const insets = useSafeAreaInsets();
   const existing = useStore((s) => s.lists.find((l) => l.id === route.params?.listId));
   const states = useStore((s) => s.states);
@@ -113,8 +115,8 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
 
   const filteredSets = useMemo(() => {
     const q = setQuery.trim().toLowerCase();
-    return sets.filter((s) => !q || s.name.toLowerCase().includes(q)).slice(0, 30);
-  }, [sets, setQuery]);
+    return sets.filter((s) => !q || s.name.toLowerCase().includes(q) || localSet(s.id, s.name).toLowerCase().includes(q)).slice(0, 30);
+  }, [sets, setQuery, localSet]);
 
   const cardIds = useMemo(
     () => (existing ? Object.keys(states).filter((id) => states[id].lists.includes(existing.id)) : []),
@@ -211,13 +213,13 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
                       key={s.id}
                       onPress={() => {
                         setSetId(s.id);
-                        setPickedSetName(s.name);
-                        if (!name.trim()) setName(s.name);
+                        setPickedSetName(localSet(s.id, s.name));
+                        if (!name.trim()) setName(localSet(s.id, s.name));
                         if (sort === 'custom' || sort === 'pokedex') setSort('number');
                       }}
                       style={{ paddingVertical: 10, flexDirection: 'row', justifyContent: 'space-between' }}
                     >
-                      <Body>{s.name}</Body>
+                      <Body>{localSet(s.id, s.name)}</Body>
                       <Muted>{s.cardCount?.total ?? ''}</Muted>
                     </Pressable>
                   ))}

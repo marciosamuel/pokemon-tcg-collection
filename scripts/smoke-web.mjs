@@ -23,6 +23,7 @@ const sets = [
 // Classic Collection cards keep the numbers of their original prints in the database.
 const classic = [['4', 'Charizard'], ['19', 'Dark Tyranitar'], ['99', 'Darkrai & Cresselia LEGEND'], ['100', 'Darkrai & Cresselia LEGEND']].map(([n, name]) => ({ id: `me03c-${n}`, localId: n, name }));
 const names = ['Inkay', 'Mega Malamar ex', 'Sableye', 'Umbreon', 'Ultra Ball', 'Boss\'s Orders', 'Darkness Energy', 'Murkrow', 'Honchkrow', 'Absol', 'Zorua', 'Zoroark', 'Deino', 'Hydreigon'];
+const pt = { 'Mega Evolution': 'Megaevolução', "Boss's Orders": 'Ordens do Chefe', 'Darkness Energy': 'Energia de Escuridão' };
 const setCards = (id) => id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
 const detail = (id) => {
   const [sid, num] = id.split('-');
@@ -40,8 +41,20 @@ page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
 await page.route('https://api.tcgdex.net/**', (route) => {
   const u = new URL(route.request().url());
-  const asian = !u.pathname.startsWith('/v2/en');
   const lang = u.pathname.split('/')[2];
+  // Portuguese: nothing under pt-br (404, so the app moves on to pt), names of a few cards and of one set under pt.
+  if (lang === 'pt-br') return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+  if (lang === 'pt') {
+    const p = u.pathname.replace('/v2/pt', '');
+    const ptCards = (id) => setCards(id).map((c) => ({ ...c, name: pt[c.name] ?? c.name }));
+    let body;
+    if (p === '/sets') body = sets.map((x) => ({ ...x, name: pt[x.name] ?? x.name }));
+    else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const x = sets.find((y) => y.id === id); body = x ? { ...x, name: pt[x.name] ?? x.name, cards: ptCards(id) } : null; }
+    else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((x) => ptCards(x.id)).filter((c) => c.name.toLowerCase().includes(q)); }
+    else if (p.startsWith('/cards/')) { const d = detail(p.split('/')[2]); body = { ...d, name: pt[d.name] ?? d.name, stage: 'Básico', attacks: [{ cost: ['Escuridão', 'Incolor'], name: 'Corte Noturno', damage: 60, effect: 'Troque este Pokémon por 1 dos seus Pokémon no Banco.' }] }; }
+    return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
+  }
+  const asian = !u.pathname.startsWith('/v2/en');
   const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
   // The Japanese database has the 103-card set; the simplified Chinese one misses it, and its name search finds nothing.
@@ -215,6 +228,28 @@ await step('09e-chinese-card', async () => {
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();
+});
+await step('09f-portuguese', async () => {
+  // Cards and sets show in the language of the screen (Portuguese by default), over the English data.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Megaevolução').waitFor();
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  // A name typed in Portuguese finds the card; the tile shows the Portuguese name.
+  await input.fill('ordens do');
+  await seen('Ordens do Chefe').first().waitFor(); await shot('09f-search-portuguese');
+  await seen('Ordens do Chefe').first().click();
+  await seen('Corte Noturno').waitFor(); await seen('Troque este Pokémon por 1 dos seus Pokémon no Banco.').waitFor();
+  await seen('Básico', false).waitFor(); await shot('09f-card-portuguese');
+  // English is one tap away in the settings, and the English name comes back.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByLabel('Ajustes').click(); await seen('Cartas mostradas em').waitFor();
+  await tapSeen('Inglês');
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await tap('Buscar'); await seen('Mega Evolution').waitFor();
+  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('boss');
+  await seen("Boss's Orders").first().waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByLabel('Ajustes').click(); await tapSeen('Português');
 });
 await step('10-master', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
@@ -427,10 +462,26 @@ await step('11h-hold-everywhere', async () => {
   await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
   // An expansion in the search.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Buscar'); await seen('Mega Evolution').waitFor(); await page.waitForTimeout(400);
-  await hold(seen('Mega Evolution'));
+  await tap('Buscar'); await seen('Megaevolução').waitFor(); await page.waitForTimeout(400);
+  await hold(seen('Megaevolução'));
   await seen('Criar fichário master set').waitFor(); await tapSeen('Marcar rápido as que tenho');
   await seen('✓ Marcando rápido').waitFor();
+});
+await step('11i-share-in-pages', async () => {
+  // A long list is split into several images instead of one very tall image.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Megaevolução').waitFor(); await page.waitForTimeout(400);
+  const b = await seen('Megaevolução').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await tapSeen('Criar fichário master set'); await seen('Página 1 de 2').waitFor({ timeout: 8000 });
+  await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor();
+  await seen('A lista vai em 2 imagens, enviadas juntas.', false).waitFor();
+  await seen('Imagem 1 de 2 · 13 cartas').waitFor(); await seen('Imagem 2 de 2', false).waitFor();
+  await shot('11i-two-images');
+  await tapSeen('6'); await seen('A lista vai em 3 imagens, enviadas juntas.', false).waitFor();
+  await tapSeen('Uma imagem só'); await seen('A lista vai numa imagem só.', false).waitFor();
+  if (await page.getByText('Imagem 1 de', { exact: false }).filter({ visible: true }).count()) throw new Error('one image should not be numbered');
+  await tapSeen('9'); await seen('Imagem 2 de 2', false).waitFor();
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });

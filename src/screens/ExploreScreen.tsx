@@ -13,6 +13,7 @@ import {
   listSets,
   normName,
   searchByEnglishName,
+  searchByLocalName,
   searchByName,
   type CardDb,
   type SetBrief,
@@ -22,6 +23,7 @@ import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
 import { useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
+import { localName, useCardLang, useLocalSetNames } from '../local';
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
@@ -53,6 +55,8 @@ export function ExploreScreen() {
   const progress = useSetProgress();
   const setW = useGridWidth(2);
   const [db, setDb] = useState<CardDb>('en');
+  const cardLang = useCardLang();
+  const setName = useLocalSetNames();
   // The Asian databases miss many cards. When one is not there, the international print is marked
   // in that language instead: `asLang` keeps the language while the international cards are shown.
   const [asLang, setAsLang] = useState<Lang | undefined>();
@@ -174,6 +178,8 @@ export function ExploreScreen() {
             // Asian databases only know local names, so a name typed in English goes through the Pokédex number.
             if (!briefs.length && db !== 'en' && /^[\x20-\x7e]+$/.test(name)) briefs = await searchByEnglishName(name, db);
             cards = await Promise.all(briefs.map((b) => cardFromBrief(b, undefined, db)));
+            // A name typed in the language of the screen ("Ordens do Chefe") is looked up in that language.
+            if (!cards.length && db === 'en' && cardLang !== 'EN') cards = await searchByLocalName(name, cardLang);
           }
         }
         if (my !== seq.current) return;
@@ -189,13 +195,13 @@ export function ExploreScreen() {
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [query, openSet, db]);
+  }, [query, openSet, db, cardLang]);
 
   const onTile = (c: Card) => {
     if (deckId && deck) {
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
       useStore.getState().setDeckQty(deckId, c.id, cur + 1);
-      toast(`${c.name}: ${cur + 1} no deck`);
+      toast(`${localName(c)}: ${cur + 1} no deck`);
     } else if (listId && slot !== undefined) {
       // Chosen for one pocket of the binder: it takes that place and the search closes.
       const order = [...(useStore.getState().lists.find((l) => l.id === listId)?.order ?? [])];
@@ -203,16 +209,16 @@ export function ExploreScreen() {
       else order.push(c.id);
       useStore.getState().upsertCards([c]);
       useStore.getState().arrangeList(listId, order);
-      toast(`${c.name} no bolso`);
+      toast(`${localName(c)} no bolso`);
       nav.goBack();
     } else if (listId) {
       const on = !states[c.id]?.lists.includes(listId);
       useStore.getState().toggleList(c.id, listId, on);
-      toast(on ? `${c.name} adicionada` : `${c.name} removida`);
+      toast(on ? `${localName(c)} adicionada` : `${localName(c)} removida`);
     } else if (quick) {
       const cur = idx.get(c.id)?.qty ?? 0;
       useStore.getState().addOwned(c.id, markLang ?? defaultLang, 1);
-      toast(`${c.name}: tenho ${cur + 1}${markLang ? ` (${markLang})` : ''}`);
+      toast(`${localName(c)}: tenho ${cur + 1}${markLang ? ` (${markLang})` : ''}`);
     } else nav.navigate('Card', { cardId: c.id, lang: markLang });
   };
   const onHold = (c: Card) => {
@@ -222,7 +228,7 @@ export function ExploreScreen() {
     const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
     if (!mine) return nav.navigate('Card', { cardId: c.id });
     useStore.getState().addOwned(c.id, mine.lang, -1);
-    toast(`${c.name}: tenho ${Math.max(0, (idx.get(c.id)?.qty ?? 1) - 1)}`);
+    toast(`${localName(c)}: tenho ${Math.max(0, (idx.get(c.id)?.qty ?? 1) - 1)}`);
   };
 
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
@@ -239,7 +245,7 @@ export function ExploreScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? openSet.name : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
           <Muted>{picker ? (slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
