@@ -191,9 +191,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           }
         >
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <CoverPill text={`${total} de 60`} color={color} solid />
-            <CoverPill text={`Tenho ${have}`} color={color} />
-            <CoverPill text={total - have ? (total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`) : 'Tenho todas'} color={color} />
+            {/* One label when there is nothing left to do; otherwise only what is still open. */}
+            {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} solid /> : null}
+            {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} solid /> : null}
+            {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} solid={total === 60} /> : null}
+            {total !== 60 && total > 0 && have === total ? <CoverPill text="Tenho todas" color={color} /> : null}
           </View>
         </CoverHeader>
 

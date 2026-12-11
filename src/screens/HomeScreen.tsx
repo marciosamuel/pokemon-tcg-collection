@@ -41,7 +41,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
   // Copies held by other built decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
   const missing = total - have;
-  const size = chip(total === 60 ? 'gray' : 'orange', p);
+  const size = chip('orange', p);
   const status = chip(missing ? 'blue' : 'green', p);
   return (
     <Pressable
@@ -66,12 +66,16 @@ export function DeckRow({ deck }: { deck: Deck }) {
           {deck.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: size.bg }}>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: size.fg }}>{total === 60 ? '60 cartas' : `${total} de 60 cartas`}</Text>
-          </View>
+          {total !== 60 ? (
+            <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: size.bg }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: size.fg }}>{`${total} de 60 cartas`}</Text>
+            </View>
+          ) : null}
           {total ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : 'Tenho todas'}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>
+                {missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}
+              </Text>
             </View>
           ) : null}
         </View>

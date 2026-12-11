@@ -171,14 +171,16 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
 
   const footer = (
     <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: ok.bg }}>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: ok.fg }}>{owned} no fichário</Text>
+      {/* The header already counts the cards: here only what is left, or that it is done. */}
+      {missing.length || owned ? (
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: missing.length ? miss.bg : ok.bg }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: missing.length ? miss.fg : ok.fg }}>
+              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) : '✓ Completo'}
+            </Text>
+          </View>
         </View>
-        <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: miss.bg }}>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: miss.fg }}>{missing.length} faltando</Text>
-        </View>
-      </View>
+      ) : null}
       {missing.length ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
