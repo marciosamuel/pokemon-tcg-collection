@@ -157,7 +157,10 @@ export function CoverTile({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[{ width: 150, height: 206, borderRadius: 22, backgroundColor: color, padding: 14, justifyContent: 'space-between', overflow: 'hidden' }, style]}
+      style={({ pressed }) => [
+        { width: 150, height: 206, borderRadius: 22, backgroundColor: color, padding: 14, justifyContent: 'space-between', overflow: 'hidden', opacity: pressed ? 0.85 : 1 },
+        style,
+      ]}
     >
       <EnergyPattern color={fg === '#FFFFFF' ? 'rgba(255,255,255,0.16)' : 'rgba(10,15,31,0.12)'} />
       <View style={{ alignItems: 'flex-end', paddingTop: 6, paddingRight: 6 }}>

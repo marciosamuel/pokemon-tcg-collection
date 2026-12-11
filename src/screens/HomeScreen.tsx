@@ -40,21 +40,23 @@ export function DeckRow({ deck }: { deck: Deck }) {
   const total = deck.cards.reduce((a, c) => a + c.qty, 0);
   // Copies held by other built decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
-  const ok = chip('green', p);
-  const miss = chip('blue', p);
+  const missing = total - have;
+  const size = chip(total === 60 ? 'gray' : 'orange', p);
+  const status = chip(missing ? 'blue' : 'green', p);
   return (
     <Pressable
       onPress={() => nav.navigate('Deck', { deckId: deck.id })}
-      style={{
+      accessibilityLabel={deck.name}
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        backgroundColor: p.surface,
+        backgroundColor: pressed ? p.surface2 : p.surface,
         borderWidth: 1,
         borderColor: p.border,
         borderRadius: 20,
         padding: 10,
-      }}
+      })}
     >
       <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
         <DeckArt card={cover} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
@@ -64,15 +66,17 @@ export function DeckRow({ deck }: { deck: Deck }) {
           {deck.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ok.bg }}>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: ok.fg }}>Tenho {have}</Text>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: size.bg }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: size.fg }}>{total === 60 ? '60 cartas' : `${total} de 60 cartas`}</Text>
           </View>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: miss.bg }}>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: miss.fg }}>{total - have ? `Faltam ${total - have}` : 'Tenho todas'}</Text>
-          </View>
+          {total ? (
+            <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : 'Tenho todas'}</Text>
+            </View>
+          ) : null}
         </View>
       </View>
-      <Text style={{ fontFamily: HEADING, fontSize: 15, color: total === 60 ? p.muted : p.danger, paddingRight: 6 }}>{total}</Text>
+      <Icon name="chevron" size={18} color={p.muted} />
     </Pressable>
   );
 }
@@ -85,7 +89,7 @@ function Shortcut({ icon, label, hint, onPress }: { icon: IconName; label: strin
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
-      style={{ width, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 }}
+      style={({ pressed }) => ({ width, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 })}
     >
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={18} color={p.link} />
@@ -104,7 +108,7 @@ function Shortcut({ icon, label, hint, onPress }: { icon: IconName; label: strin
 function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; title: string; text: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressable onPress={onPress} accessibilityLabel={title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={20} color={p.onAccent} />
       </View>
@@ -162,9 +166,12 @@ export function HomeScreen() {
     <Pressable
       onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view, at: Date.now() } })}
       accessibilityLabel={`${value} ${label}`}
-      style={{ flex: 1, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 }}
+      style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 })}
     >
-      <Text style={{ fontFamily: HEADING, fontSize: 24, color }}>{value}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontFamily: HEADING, fontSize: 24, color }}>{value}</Text>
+        <Icon name="chevron" size={14} color={p.muted} />
+      </View>
       <Muted style={{ fontSize: 12 }}>{label}</Muted>
     </Pressable>
   );
@@ -208,7 +215,7 @@ export function HomeScreen() {
         ) : null}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Stat value={stats.total} label="cartas" color={p.dark ? '#FFD23F' : '#B07A00'} view="have" />
+          <Stat value={stats.total} label={stats.total === 1 ? 'carta' : 'cartas'} color={p.dark ? '#FFD23F' : '#B07A00'} view="have" />
           <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="want" />
           <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="trade" />
         </View>
@@ -291,7 +298,7 @@ export function HomeScreen() {
                     <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, flex: 1 }}>
                       {set.name}
                     </Text>
-                    <Muted style={{ fontSize: 12 }}>Faltam {total - have}</Muted>
+                    <Muted style={{ fontSize: 12 }}>{total - have ? (total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`) : 'Completa'}</Muted>
                   </View>
                   <ProgressBar value={have} total={total} />
                 </Pressable>

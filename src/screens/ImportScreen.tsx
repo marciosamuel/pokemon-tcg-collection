@@ -10,7 +10,7 @@ import type { StackProps } from '../navigation';
 import { ownedIndex, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type Lang } from '../types';
-import { cardCode } from '../utils/format';
+import { cardCode, count } from '../utils/format';
 import { parseList } from '../utils/parseList';
 import { resolveAll, type Resolved } from '../utils/resolve';
 
@@ -133,7 +133,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       }
       alert(
         'Importação concluída',
-        `${found.length} cartas no fichário${marked ? `, ${marked} marcadas como Tenho` : ''}${notFound.length ? `. ${notFound.length} não encontradas ficaram como bolso vago` : ''}.`,
+        `${count(found.length, 'carta', 'cartas')} no fichário${marked ? `, ${marked === 1 ? '1 marcada' : `${marked} marcadas`} como Tenho` : ''}${notFound.length ? `. ${notFound.length === 1 ? '1 não encontrada ficou' : `${notFound.length} não encontradas ficaram`} como bolso vago` : ''}.`,
         [{ text: 'Abrir fichário', onPress: () => navigation.replace('Binder', { listId }) }],
       );
       return;
@@ -145,7 +145,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       else if (target === 'trade') s.addTrade(id, l, r.line.qty);
       else if (target === 'want') s.addWant(id, r.line.qty);
     }
-    alert('Importação concluída', `${found.length} cartas diferentes adicionadas.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
+    alert('Importação concluída', `${found.length === 1 ? '1 carta adicionada' : `${found.length} cartas diferentes adicionadas`}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
 
   const notFound = resolved?.filter((r) => !r.card && !r.line.blank) ?? [];
@@ -230,10 +230,10 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             style={{ minHeight: 160, maxHeight: 320, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14, fontFamily: 'monospace' }}
           />
           <Muted>
-            {cardLines.length} linhas reconhecidas · {totalQty} cartas
+            {cardLines.length === 1 ? '1 linha reconhecida' : `${cardLines.length} linhas reconhecidas`} · {count(totalQty, 'carta', 'cartas')}
             {haveCount ? ` · ${haveCount} que tenho` : ''}
-            {blankCount ? ` · ${blankCount} bolsos vagos` : ''}
-            {parsed.skipped.length ? ` · ${parsed.skipped.length} ignoradas` : ''}
+            {blankCount ? ` · ${count(blankCount, 'bolso vago', 'bolsos vagos')}` : ''}
+            {parsed.skipped.length ? ` · ${count(parsed.skipped.length, 'ignorada', 'ignoradas')}` : ''}
           </Muted>
           <Button
             label={progress ? `Procurando ${progress[0]} de ${progress[1]}…` : 'Procurar cartas'}

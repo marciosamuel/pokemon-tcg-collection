@@ -1,5 +1,17 @@
 export type Lang = 'PT' | 'EN' | 'JP' | 'ZH' | 'KO' | 'ES' | 'FR' | 'DE' | 'IT' | 'OUTRO';
 export const LANGS: Lang[] = ['PT', 'EN', 'JP', 'ZH', 'KO', 'ES', 'FR', 'DE', 'IT', 'OUTRO'];
+export const LANG_NAMES: Record<Lang, string> = {
+  PT: 'Português (PT)',
+  EN: 'Inglês (EN)',
+  JP: 'Japonês (JP)',
+  ZH: 'Chinês (ZH)',
+  KO: 'Coreano (KO)',
+  ES: 'Espanhol (ES)',
+  FR: 'Francês (FR)',
+  DE: 'Alemão (DE)',
+  IT: 'Italiano (IT)',
+  OUTRO: 'Outro idioma',
+};
 
 export type Category = 'Pokemon' | 'Trainer' | 'Energy';
 

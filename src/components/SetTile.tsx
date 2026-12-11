@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cardFromBrief, getSet, imageCandidates, type CardDb, type SetBrief } from '../api/tcgdex';
 import { HEADING, usePalette } from '../theme';
+import { count } from '../utils/format';
 import { ProgressBar } from './ui';
 
 type Extra = { code?: string; year?: string; art: string[] };
@@ -83,7 +84,7 @@ export function SetTile({
           {set.name}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
-          {[extra.code, extra.year, `${total} cartas`].filter(Boolean).join(' · ')}
+          {[extra.code, extra.year, count(total, 'carta', 'cartas')].filter(Boolean).join(' · ')}
         </Text>
         <ProgressBar value={owned} total={total} />
       </View>

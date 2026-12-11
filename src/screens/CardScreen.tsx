@@ -11,7 +11,7 @@ import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, T
 import type { StackProps } from '../navigation';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
-import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANGS, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtMoney, ligaUrl, mypUrl, rarityLabel } from '../utils/format';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
@@ -256,11 +256,20 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Stepper value={qtyOf(lang)} onChange={(v) => addOwned(cardId, lang, v - qtyOf(lang))} />
           </View>
         ))}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {LANGS.filter((l) => !shownLangs.includes(l)).map((l) => (
-            <Chip key={l} label={`+ ${l}`} onPress={() => setExtraLangs([...extraLangs, l])} />
-          ))}
-        </View>
+        {LANGS.some((l) => !shownLangs.includes(l)) ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Chip
+              label="+ Outro idioma"
+              onPress={() =>
+                menu(
+                  'Tenho em outro idioma',
+                  LANGS.filter((l) => !shownLangs.includes(l)).map((l) => ({ text: LANG_NAMES[l], icon: 'globe' as const, onPress: () => setExtraLangs([...extraLangs, l]) })),
+                  'O idioma entra na lista e você marca quantas cópias tem.',
+                )
+              }
+            />
+          </View>
+        ) : null}
       </Card_>
 
       <Card_>
@@ -313,12 +322,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             </View>
           );
         })}
-        <Muted style={{ fontSize: 12 }}>
-          Estados: {CONDITIONS.map((c) => `${c} ${CONDITION_LABELS[c].toLowerCase()}`).join(' · ')}.
-        </Muted>
-        <Muted style={{ fontSize: 12 }}>
-          Nome, código, coleção, raridade, acabamento, idioma, estado, preço e quantidade entram na lista que você compartilha no WhatsApp.
-        </Muted>
+        {totalTrade > 0 ? (
+          <Muted style={{ fontSize: 12 }}>
+            Estados: {CONDITIONS.map((c) => `${c} ${CONDITION_LABELS[c].toLowerCase()}`).join(' · ')}. Tudo isso vai na lista que você compartilha no WhatsApp.
+          </Muted>
+        ) : (
+          <Muted style={{ fontSize: 12 }}>{totalOwned ? 'Marque quantas cópias você oferece e escolha estado, acabamento e preço.' : 'Marque primeiro em Tenho as cópias que você tem.'}</Muted>
+        )}
       </Card_>
 
       <Card_>

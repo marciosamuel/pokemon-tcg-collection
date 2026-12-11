@@ -98,3 +98,6 @@ export const fmtMoney = (v: number | undefined, unit: string) =>
   v === undefined || v === null || Number.isNaN(v)
     ? '—'
     : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: unit || 'USD' }).format(v);
+
+/** "1 carta" / "3 cartas": a count with the right singular or plural word. */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

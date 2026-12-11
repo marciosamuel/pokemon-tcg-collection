@@ -141,7 +141,17 @@ export function Chip({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={{ paddingHorizontal: 14, height: 36, borderRadius: 999, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+      hitSlop={4}
+      style={({ pressed }) => ({
+        paddingHorizontal: 14,
+        height: 36,
+        borderRadius: 999,
+        backgroundColor: bg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        opacity: pressed && (onPress || onLongPress) ? 0.65 : 1,
+      })}
     >
       {dot ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} /> : null}
       <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }}>{label}</Text>
@@ -164,11 +174,11 @@ export function Stepper({ value, onChange, min = 0 }: { value: number; onChange:
   };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Pressable accessibilityLabel="Diminuir" style={btn} onPress={() => onChange(Math.max(min, value - 1))}>
+      <Pressable accessibilityLabel="Diminuir" hitSlop={5} style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]} onPress={() => onChange(Math.max(min, value - 1))}>
         <Icon name="minus" size={16} color={p.text} />
       </Pressable>
       <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
-      <Pressable accessibilityLabel="Aumentar" style={btn} onPress={() => onChange(value + 1)}>
+      <Pressable accessibilityLabel="Aumentar" hitSlop={5} style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]} onPress={() => onChange(value + 1)}>
         <Icon name="plus" size={16} color={p.text} />
       </Pressable>
     </View>
@@ -323,7 +333,7 @@ export function CardTile({
 }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} style={{ width, gap: 4 }}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
         <CardImage card={card} style={dim ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>

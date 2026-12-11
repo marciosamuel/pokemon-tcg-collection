@@ -15,6 +15,7 @@ import {
   type CardDb,
   type SetBrief,
 } from '../api/tcgdex';
+import { cardQuickMenu } from '../components/quickMenu';
 import { SetTile } from '../components/SetTile';
 import { Body, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
 import { useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
@@ -171,7 +172,8 @@ export function ExploreScreen() {
     } else nav.navigate('Card', { cardId: c.id });
   };
   const onHold = (c: Card) => {
-    if (!quick || picker) return nav.navigate('Card', { cardId: c.id });
+    if (picker) return nav.navigate('Card', { cardId: c.id });
+    if (!quick) return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id }));
     // Take one copy back, from whichever language holds it.
     const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
     if (!mine) return nav.navigate('Card', { cardId: c.id });

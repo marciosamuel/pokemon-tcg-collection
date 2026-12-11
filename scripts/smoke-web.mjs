@@ -72,6 +72,20 @@ await step('02-import', async () => {
 });
 await step('03-import-done', async () => { await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK'); await page.getByText('Fichários').first().waitFor(); });
 await step('04-collection', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); });
+await step('04b-quick-menu', async () => {
+  // A long press on a card opens the shortcuts without leaving the grid.
+  const box = await seen('Ultra Ball').boundingBox();
+  const hold = async () => {
+    await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
+    await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  };
+  await hold(); await seen('Tirar 1 de Tenho').waitFor(); await tapSeen('Pôr em Quero');
+  await seen('Ultra Ball em Quero').waitFor();
+  await hold(); await tapSeen('Tirar de Quero'); await seen('Ultra Ball saiu de Quero').waitFor();
+  await hold(); await seen('Abrir a carta').waitFor(); await shot('04b-quick-menu-open'); await tapSeen('Cancelar');
+  await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
+  if (await page.getByText('Preço de referência').filter({ visible: true }).count()) throw new Error('the long press should not open the card');
+});
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
@@ -81,6 +95,10 @@ await step('06b-offer', async () => {
   await page.getByPlaceholder('0,00').fill('12,50');
   await page.getByText('Estado: NM, praticamente nova').waitFor();
   await page.getByText('Foil', { exact: true }).click();
+});
+await step('06b2-language-menu', async () => {
+  await tap('+ Outro idioma'); await seen('Tenho em outro idioma').waitFor(); await tapSeen('Inglês (EN)');
+  await seen('EN').waitFor();
 });
 await step('06c-sell-share', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
@@ -250,6 +268,17 @@ await step('10b8-shared-cards', async () => {
   await page.getByText('em uso em outro deck montado', { exact: false }).waitFor({ state: 'detached' });
   await page.getByText('Tenho todas').filter({ visible: true }).first().waitFor();
 });
+await step('10b10-shopping-list', async () => {
+  // With both decks built again, the Decks tab adds up what is left to buy for all of them.
+  await tap('Deck não montado'); await page.getByText('Faltam 13', { exact: true }).filter({ visible: true }).first().waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click();
+  await seen('Lista de compras dos decks').waitFor();
+  await seen('Faltam 13 cópias de 3 cartas para ter todos completos.').waitFor();
+  await shot('10b10-decks-tab');
+  await tapSeen('Lista de compras dos decks');
+  await page.getByText('Faltam para os meus decks').first().waitFor();
+});
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
 await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });
@@ -257,7 +286,7 @@ await step('11b-binder-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Importar lista', { exact: true }).last().click();
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Pikachu\n# Bolsos: 2x2\n# Página 1\n[x] 1 Inkay DLR 60\n(vago)\n[ ] 1 Sableye DLR 62\n1 Naoexiste XYZ 999\n// row\n[x] 1 Umbreon DLR 63');
-  await page.getByText('4 linhas reconhecidas · 4 cartas · 2 que tenho · 1 bolsos vagos').waitFor();
+  await page.getByText('4 linhas reconhecidas · 4 cartas · 2 que tenho · 1 bolso vago').waitFor();
   await tap('Criar fichário Pikachu');
   await tap('Procurar cartas');
   await page.getByText('3 de 4 encontradas').waitFor({ timeout: 10000 });

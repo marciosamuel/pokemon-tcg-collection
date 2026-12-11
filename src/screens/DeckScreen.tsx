@@ -12,7 +12,7 @@ import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import type { Card, Category } from '../types';
 import { ensureDetails } from '../utils/details';
-import { cardCode, categoryLabel, exportTcgLive } from '../utils/format';
+import { cardCode, categoryLabel, count, exportTcgLive } from '../utils/format';
 
 /** `owned` is what this deck can count on; `total` is every copy in the collection. */
 type Row = { card: Card; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
@@ -75,7 +75,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       const need = r.qty - r.owned;
       if (cur < need) addWant(r.card.id, need - cur);
     }
-    toast(`${missing.length} cartas na lista Quero`);
+    toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
   };
 
   const proxy = (onlyMissing: boolean) =>
@@ -193,7 +193,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             <CoverPill text={`${total} de 60`} color={color} solid />
             <CoverPill text={`Tenho ${have}`} color={color} />
-            <CoverPill text={total - have ? `Faltam ${total - have}` : 'Tenho todas'} color={color} />
+            <CoverPill text={total - have ? (total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`) : 'Tenho todas'} color={color} />
           </View>
         </CoverHeader>
 
@@ -217,29 +217,21 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             </View>
           ) : null}
 
-          {total !== 60 && total > 0 ? (
-            <Banner text={`O deck tem ${total} cartas. No Standard precisa ter exatamente 60.`} />
-          ) : null}
-          {illegal.length ? (
-            <Banner text={`Fora do Standard: ${illegal.map((r) => r.card.name).join(', ')}.`} />
-          ) : null}
-          {rotating.length ? (
-            <Banner
-              text={`${rotating.reduce((a, r) => a + r.qty, 0)} cartas de marca ${ROTATING_NEXT.join('/')} saem na próxima rotação: ${Array.from(new Set(rotating.map((r) => r.card.name))).join(', ')}.`}
-            />
-          ) : null}
-
-          {shared.length ? (
-            <Banner
-              text={`${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em outro deck montado (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`}
-            />
-          ) : null}
-
-          {offered ? (
-            <Banner
-              text={`${offered} ${offered === 1 ? 'cópia que este deck usa está marcada' : 'cópias que este deck usa estão marcadas'} para troca ou venda, e por isso ${offered === 1 ? 'aparece' : 'aparecem'} como faltando.`}
-            />
-          ) : null}
+          <Warnings
+            items={[
+              total !== 60 && total > 0 ? `O deck tem ${count(total, 'carta', 'cartas')}. No Standard precisa ter exatamente 60.` : '',
+              illegal.length ? `Fora do Standard: ${illegal.map((r) => r.card.name).join(', ')}.` : '',
+              rotating.length
+                ? `${count(rotating.reduce((a, r) => a + r.qty, 0), 'carta', 'cartas')} de marca ${ROTATING_NEXT.join('/')} ${rotating.reduce((a, r) => a + r.qty, 0) === 1 ? 'sai' : 'saem'} na próxima rotação: ${Array.from(new Set(rotating.map((r) => r.card.name))).join(', ')}.`
+                : '',
+              shared.length
+                ? `${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em outro deck montado (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`
+                : '',
+              offered
+                ? `${offered} ${offered === 1 ? 'cópia que este deck usa está marcada' : 'cópias que este deck usa estão marcadas'} para troca ou venda, e por isso ${offered === 1 ? 'aparece' : 'aparecem'} como faltando.`
+                : '',
+            ].filter(Boolean)}
+          />
 
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row' }}>
@@ -359,12 +351,22 @@ function Tag({ bg, fg, text }: { bg: string; fg: string; text: string }) {
   );
 }
 
-function Banner({ text }: { text: string }) {
+/** Every warning about the deck in one box, so the card list stays close to the top. */
+function Warnings({ items }: { items: string[] }) {
   const p = usePalette();
+  if (!items.length) return null;
   return (
-    <View style={{ backgroundColor: p.warnBg, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-      <Icon name="alert" size={18} color={p.warnText} />
-      <Body style={{ flex: 1, fontSize: 13, color: p.warnText }}>{text}</Body>
+    <View style={{ backgroundColor: p.warnBg, borderRadius: 16, padding: 12, gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Icon name="alert" size={16} color={p.warnText} />
+        <Body style={{ fontSize: 13, fontWeight: '700', color: p.warnText }}>{items.length === 1 ? 'Atenção' : `${items.length} avisos`}</Body>
+      </View>
+      {items.map((text, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+          <Body style={{ fontSize: 13, color: p.warnText }}>•</Body>
+          <Body style={{ flex: 1, fontSize: 13, color: p.warnText }}>{text}</Body>
+        </View>
+      ))}
     </View>
   );
 }

@@ -4,6 +4,7 @@ import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FilterSheet } from '../components/FilterSheet';
 import { Icon } from '../components/Icon';
+import { cardQuickMenu } from '../components/quickMenu';
 import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { emptyFilters, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
 import type { TabParamList } from '../navigation';
@@ -11,6 +12,7 @@ import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
 import { ensureDetails } from '../utils/details';
+import { count } from '../utils/format';
 import { needsDetail, sortCards } from '../utils/sort';
 
 const COLS = 3;
@@ -85,6 +87,7 @@ export function CollectionScreen() {
       trade={it.trade}
       want={it.want}
       onPress={() => nav.navigate('Card', { cardId: it.card.id })}
+      onLongPress={() => cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id }))}
     />
   );
 
@@ -94,7 +97,7 @@ export function CollectionScreen() {
         <View style={{ flex: 1 }}>
           <Title>Coleção</Title>
           <Muted>
-            {totalCopies} cartas · {items.length} únicas
+            {count(totalCopies, 'carta', 'cartas')} · {count(items.length, 'única', 'únicas')}
           </Muted>
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />

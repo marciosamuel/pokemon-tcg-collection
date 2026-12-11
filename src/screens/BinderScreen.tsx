@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
 import { binderLabel, useBinderItems, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
+import { count } from '../utils/format';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import { SORT_LABELS } from '../utils/sort';
@@ -133,7 +134,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>
-              {owned} de {items.length} cartas
+              {owned} de {count(items.length, 'carta', 'cartas')}
             </Text>
             <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{Math.round(pct * 100)}%</Text>
           </View>
@@ -161,7 +162,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
               Página {Math.min(page + 1, pages.length)} de {pages.length}
             </Text>
-            <Muted style={{ fontSize: 12 }}>Deslize para virar a página</Muted>
+            {pages.length > 1 ? <Muted style={{ fontSize: 12 }}>Deslize para virar a página</Muted> : null}
           </View>
         ) : null}
       </View>
@@ -200,7 +201,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             onPress={() => {
               const { setWant, states } = useStore.getState();
               for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-              toast(`${missing.length} cartas na lista Quero`);
+              toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
             }}
           />
         </View>

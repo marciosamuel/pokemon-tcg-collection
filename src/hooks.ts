@@ -66,6 +66,27 @@ export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade
   return out;
 }
 
+/**
+ * What is left to buy so that every deck is complete at the same time: built decks add up, and a
+ * deck that is not built only asks for what the bought copies would still not cover.
+ */
+export function deckShortfall(decks: Deck[], usage: Map<string, Map<string, DeckUse>>): Map<string, number> {
+  const built = new Map<string, number>();
+  const loose = new Map<string, number>();
+  for (const d of decks) {
+    const use = usage.get(d.id);
+    for (const c of d.cards) {
+      const miss = Math.max(0, c.qty - (use?.get(c.cardId)?.avail ?? 0));
+      if (!miss) continue;
+      if (d.built !== false) built.set(c.cardId, (built.get(c.cardId) ?? 0) + miss);
+      else loose.set(c.cardId, Math.max(loose.get(c.cardId) ?? 0, miss));
+    }
+  }
+  const out = new Map(built);
+  for (const [id, miss] of loose) out.set(id, Math.max(out.get(id) ?? 0, miss));
+  return out;
+}
+
 export function useDeckUsage() {
   const decks = useStore((s) => s.decks);
   const idx = useOwnedIndex();
