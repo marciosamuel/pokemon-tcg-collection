@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brlRates, useQuotes } from '../api/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../components/LigaAuto';
@@ -97,10 +97,50 @@ function PriceInput({ value, onChange }: { value?: number; onChange: (v?: number
   );
 }
 
+/** Round arrow beside the picture, to go to the next or the previous card of the list. */
+function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevronLeft'; label: string; color: string; onPress: () => void }) {
+  const soft = color === '#FFFFFF' ? 'rgba(255,255,255,' : 'rgba(10,15,31,';
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={10}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: `${soft}${pressed ? 0.32 : 0.16})` })}
+    >
+      <Icon name={icon} size={22} color={color} />
+    </Pressable>
+  );
+}
+
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
   // `lang`: the search asked for this card in one language (a Chinese or Japanese print of it).
-  const { cardId, lang: askedLang } = route.params;
+  const { cardId, lang: askedLang, around } = route.params;
+  // Place of this card in the list the person came from, to go to the one before and the one after.
+  const at = around ? around.indexOf(cardId) : -1;
+  const before = at > 0 ? around![at - 1] : undefined;
+  const after = at >= 0 ? around![at + 1] : undefined;
+  const turn = useRef({ before, after });
+  turn.current = { before, after };
+  const go = (dir: 1 | -1) => {
+    const next = dir > 0 ? turn.current.after : turn.current.before;
+    if (!next) return;
+    haptic();
+    // The page is replaced, so "back" still returns to the list.
+    navigation.replace('Card', { cardId: next, lang: askedLang, around, dir });
+  };
+  // Dragging the picture sideways turns to the next card, as in a pile of cards.
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+        onPanResponderRelease: (_, g) => {
+          if (Math.abs(g.dx) > 56) go(g.dx < 0 ? 1 : -1);
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const card = useStore((s) => s.cards[cardId]);
   const owned = useStore((s) => s.owned);
   const st = useStore((s) => s.states[cardId]);
@@ -307,16 +347,28 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-      <View style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+      <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
         <EnergyPattern color={onTint === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(10,15,31,0.12)'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
           <IconButton icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
-          <Text style={{ fontFamily: HEADING, fontSize: 15, color: onTint }}>{cardCode(card)}</Text>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{ fontFamily: HEADING, fontSize: 15, color: onTint }}>{cardCode(card)}</Text>
+            {at >= 0 && around!.length > 1 ? (
+              <Text style={{ fontSize: 11, color: onTint, opacity: 0.75 }}>
+                {at + 1} de {around!.length}
+              </Text>
+            ) : null}
+          </View>
           <IconButton icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
         </View>
-        <Pressable accessibilityLabel="Ampliar carta" onPress={() => setZoom(true)} style={{ alignSelf: 'center', marginTop: 6, elevation: 12 }}>
-          <CardImage card={card} quality="high" style={{ width: heroW, borderRadius: heroW / 22 }} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+          {/* The arrows sit beside the picture; a card at the end of the list has only one. */}
+          <View style={{ flex: 1, alignItems: 'center' }}>{before ? <TurnButton icon="chevronLeft" label="Carta anterior" color={onTint} onPress={() => go(-1)} /> : null}</View>
+          <Pressable accessibilityLabel="Ampliar carta" onPress={() => setZoom(true)} style={{ elevation: 12 }}>
+            <CardImage card={card} quality="high" style={{ width: heroW, borderRadius: heroW / 22 }} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }}>{after ? <TurnButton icon="chevron" label="Próxima carta" color={onTint} onPress={() => go(1)} /> : null}</View>
+        </View>
       </View>
 
       <View style={{ padding: 20, gap: 16 }}>

@@ -80,6 +80,9 @@ export function CollectionScreen() {
     });
   }, [groupBySet, items, order, setName]);
 
+  // The card page can go on to the next card, in the order the cards are on this screen.
+  const around = useMemo(() => (groupBySet ? sections.flatMap((s) => s.data.flat()) : items).map((it) => it.card.id), [groupBySet, sections, items]);
+
   const tile = (it: ViewItem) => (
     <CardTile
       key={it.card.id}
@@ -88,8 +91,8 @@ export function CollectionScreen() {
       owned={it.owned}
       trade={it.trade}
       want={it.want}
-      onPress={() => nav.navigate('Card', { cardId: it.card.id })}
-      onLongPress={() => cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id }))}
+      onPress={() => nav.navigate('Card', { cardId: it.card.id, around })}
+      onLongPress={() => cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id, around }))}
     />
   );
 

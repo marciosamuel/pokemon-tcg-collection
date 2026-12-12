@@ -64,6 +64,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
   for (const r of rows) groups[r.card.category ?? 'Pokemon'].push(r);
+  // The cards as they are listed below, for the card page to go from one to the next.
+  const around = [...groups.Pokemon, ...groups.Trainer, ...groups.Energy].map((r) => r.card.id);
 
   const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
 
@@ -278,9 +280,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   return (
                     <Pressable
                       key={r.card.id}
-                      onPress={() => navigation.navigate('Card', { cardId: r.card.id })}
+                      onPress={() => navigation.navigate('Card', { cardId: r.card.id, around })}
                       onLongPress={() =>
-                        cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id }), [
+                        cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }), [
                           { text: `Tirar do deck (${r.qty})`, icon: 'trash', style: 'destructive', onPress: () => setDeckQty(deck.id, r.card.id, 0) },
                         ])
                       }

@@ -248,14 +248,14 @@ export function ExploreScreen() {
       toast(`${localName(c)}: tenho ${cur + 1}${markLang ? ` (${markLang})` : ''}`);
     } else {
       keepPrint(c);
-      nav.navigate('Card', { cardId: c.id, lang: markLang });
+      nav.navigate('Card', { cardId: c.id, lang: markLang, around });
     }
   };
   const onHold = (c: Card) => {
     if (picker) return nav.navigate('Card', { cardId: c.id });
     if (!quick) {
       keepPrint(c);
-      return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: markLang }), [], markLang);
+      return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: markLang, around }), [], markLang);
     }
     // Take one copy back, from whichever language holds it.
     const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
@@ -266,6 +266,8 @@ export function ExploreScreen() {
 
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
   const shown = own === 'all' ? results : results.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  // The card page can go on to the next card of what is listed here.
+  const around = shown.map((c) => c.id);
   const haveCount = results.filter(has).length;
   const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet;

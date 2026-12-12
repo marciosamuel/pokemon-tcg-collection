@@ -7,7 +7,11 @@ export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: 
 
 export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList; params?: TabParamList[keyof TabParamList] } | undefined;
-  Card: { cardId: string; lang?: Lang };
+  /**
+   * `around`: the cards of the list the person came from, in the order shown there, so the page can
+   * go to the next and the previous one. `dir`: which way the page was turned to get here.
+   */
+  Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1 };
   Deck: { deckId: string };
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
   Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number };

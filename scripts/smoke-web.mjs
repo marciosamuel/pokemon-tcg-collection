@@ -106,6 +106,21 @@ await step('04b-quick-menu', async () => {
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
+await step('05a-next-card', async () => {
+  // The card page goes to the next and the previous card of the list it was opened from, without going back.
+  await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor();
+  const place = page.getByText(/^\d+ de \d+$/).filter({ visible: true }).last();
+  const [n, total] = (await place.innerText()).split(' de ').map(Number);
+  if (total < 2) throw new Error('list of one card: ' + total);
+  const [there, back, m] = n < total ? ['Próxima carta', 'Carta anterior', n + 1] : ['Carta anterior', 'Próxima carta', n - 1];
+  await page.getByLabel(there).filter({ visible: true }).last().click();
+  await seen(`${m} de ${total}`).waitFor(); await page.getByText('Cotação', { exact: true }).filter({ visible: true }).last().waitFor(); await shot('05a-turned');
+  await page.getByLabel(back).filter({ visible: true }).last().click();
+  await seen(`${n} de ${total}`).waitFor(); await seen('Honchkrow').waitFor();
+  // "Back" returns to the list, not to the cards passed on the way.
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await page.getByText('Cotação', { exact: true }).waitFor({ state: 'detached' });
+});
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
 await step('05b-liga-quote', async () => {
   // The card had no quote, so the app read the page of Liga Pokémon on its own: the lowest offer in

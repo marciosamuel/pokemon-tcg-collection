@@ -141,13 +141,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const isTap = (e: GestureResponderEvent) => !(Math.abs((e.nativeEvent.pageX ?? pressX.current) - pressX.current) > 8);
 
   const ids = () => slots.map((sl) => sl.id);
+  // The cards in the order of the pockets, for the card page to go from one to the next.
+  const around = () => Array.from(new Set(slots.filter((sl) => sl.item).map((sl) => sl.item!.card.id)));
   const saveOrder = (order: string[]) => useStore.getState().arrangeList(list.id, order);
   const blankId = () => `blank:${Date.now().toString(36)}`;
   const nameOf = (slot: Slot) => (slot.item ? localName(slot.item.card) : 'Bolso vago');
 
   const tap = (slot: Slot, index: number) => {
     if (!organize) {
-      if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id });
+      if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id, around: around() });
       // An empty pocket asks for a card.
       else if (!master) placeCard(index);
       return;
@@ -235,7 +237,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       ]);
     }
     const card = slot.item.card;
-    cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id }), pocket
+    cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id, around: around() }), pocket
       ? [
           ...(!master
             ? [
@@ -298,7 +300,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             {!master ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Pôr carta'} onPress={() => placeCard(picked)} /> : null}
             <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
             <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
-            {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id })} /> : null}
+            {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
             {!pickedSlot.item ? <BarBtn icon="trash" label="Tirar bolso" danger onPress={() => removeBlank(picked)} /> : !master ? <BarBtn icon="trash" label="Tirar" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
           </View>
         </>

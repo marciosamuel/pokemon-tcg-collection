@@ -111,7 +111,7 @@ export function ScanScreen() {
 
         {hits?.map((h, i) => (
           <Card_ key={h.card.id}>
-            <Pressable style={{ flexDirection: 'row', gap: 14 }} onPress={() => nav.navigate('Card', { cardId: h.card.id })}>
+            <Pressable style={{ flexDirection: 'row', gap: 14 }} onPress={() => nav.navigate('Card', { cardId: h.card.id, around: hits?.map((x) => x.card.id) })}>
               <CardImage card={h.card} quality="high" style={{ width: 96 }} />
               <View style={{ flex: 1, gap: 4 }}>
                 {i === 0 ? <Text style={{ fontSize: 11, fontWeight: '800', color: p.success, letterSpacing: 0.5 }}>MELHOR RESULTADO</Text> : null}

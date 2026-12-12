@@ -113,7 +113,8 @@ export default function App() {
         <StatusBar style={p.dark ? 'light' : 'dark'} />
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
           <Stack.Screen name="Tabs" component={Tabs} />
-          <Stack.Screen name="Card" component={CardScreen} />
+          {/* Going to the previous card of a list slides the other way. */}
+          <Stack.Screen name="Card" component={CardScreen} options={({ route }) => ({ animationTypeForReplace: route.params?.dir === -1 ? 'pop' : 'push' })} />
           <Stack.Screen name="Deck" component={DeckScreen} />
           <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Import" component={ImportScreen} />
