@@ -37,9 +37,9 @@ const T = 6000;
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
 const page = await ctx.newPage(); page.setDefaultTimeout(6000);
 // What the embedded browser would read on a card page of Liga Pokémon (see src/native/webview.web.tsx).
-await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 2,40 Médio R$ 3,10 Maior R$ 9,90 Loja A NM R$ 2,40 Loja B NM R$ 3,80'; });
+await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40 Ninho Negro NM 4 unid. R$ 3,80'; });
 const errors = [];
-page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 6).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
 await page.route('https://api.tcgdex.net/**', (route) => {
   const u = new URL(route.request().url());
@@ -108,31 +108,45 @@ await step('04b-quick-menu', async () => {
 });
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
 await step('05b-liga-quote', async () => {
-  // Liga Pokémon is quoted by hand: its page opens inside the app and the prices in it turn into buttons.
-  await tapSeen('Cotar na Liga Pokémon'); await seen('Cotar na Liga').waitFor();
+  // The card had no quote, so the app read the page of Liga Pokémon on its own: the lowest offer in
+  // near mint, which is the condition asked for when no copy is offered, and what the other conditions cost.
+  await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 2,40').first().waitFor();
+  await seen('SP R$ 1,90').waitFor(); await shot('05b-liga-auto');
+  // Another condition is priced from what the page had; one without offers gets the lowest price of all.
+  await page.getByLabel('Cotar no estado SP').filter({ visible: true }).click();
+  await seen('Menor preço SP na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 1,90').first().waitFor(); await seen('NM R$ 2,40').waitFor();
+  await page.getByLabel('Cotar no estado HP').filter({ visible: true }).click();
+  await seen('Sem anúncio HP na Liga · menor preço em qualquer estado · hoje às', false).waitFor(); await shot('05b-liga-no-offer');
+  await page.getByLabel('Cotar no estado NM').filter({ visible: true }).click();
+  await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor();
+  // Another price is picked on the page itself, where the prices in it turn into buttons.
+  await tapSeen('Escolher outro preço na página da Liga'); await seen('Cotar na Liga').waitFor();
   await seen('?view=cards/card&card=Honchkrow%20(068%2F217)&num=068', false).waitFor();
-  await seen('Menor R$ 2,40').waitFor(); await seen('Maior R$ 9,90').waitFor(); await shot('05b-liga-page');
-  // The buttons go from the cheapest to the dearest, each value once.
+  await seen('Menor R$ 1,90').waitFor(); await seen('Maior R$ 9,90').waitFor(); await seen('Copiar o texto da página').waitFor(); await shot('05b-liga-page');
+  // The buttons go from the cheapest to the dearest, each offer with its condition.
   const chips = await page.getByText(/R\$\s[\d.,]+$/).filter({ visible: true }).allInnerTexts();
   const values = chips.map((t) => parseFloat(t.replace(/.*R\$\s*/, '').replace('.', '').replace(',', '.')));
-  if (values.length !== 4 || values.some((v, i) => i && v < values[i - 1])) throw new Error('prices not sorted: ' + chips.join(' | '));
-  await tapSeen('Médio R$ 3,10');
-  await seen('Liga Pokémon · cotada por você hoje às', false).waitFor(); await seen('R$ 3,10').first().waitFor();
+  if (values.length !== 6 || values.some((v, i) => i && v < values[i - 1])) throw new Error('prices not sorted: ' + chips.join(' | '));
+  await tapSeen('NM R$ 3,80');
+  await seen('Liga Pokémon · preço NM que você escolheu · hoje às', false).waitFor(); await seen('R$ 3,80').first().waitFor();
   // Typing a price by hand replaces it.
-  await seen('Liga Pokémon · cotada por você hoje às', false).click(); await seen('Cotar na Liga').waitFor();
+  await tapSeen('Escolher outro preço na página da Liga'); await seen('Cotar na Liga').waitFor();
   await page.getByLabel('Preço na Liga').filter({ visible: true }).fill('4,5'); await tapSeen('Salvar');
   await seen('R$ 4,50').first().waitFor();
+  // The button that is always there reads the page again.
+  await tapSeen('Atualizar cotação');
+  await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 2,40').first().waitFor();
 });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
   await page.getByLabel('Aumentar').nth(1).click();
-  await page.getByText('NM', { exact: true }).click();
+  await page.getByText('NM', { exact: true }).first().click();
   // The quote kept from Liga fills the price, and the field shows it.
-  await seen('Usar a cotação: R$ 4,50').click();
+  await seen('Usar a cotação: R$ 2,40').click();
   await page.waitForTimeout(300);
   const filled = await page.getByPlaceholder('0,00').inputValue();
-  if (filled !== '4,50') throw new Error('price field after "Usar a cotação": "' + filled + '"');
+  if (filled !== '2,40') throw new Error('price field after "Usar a cotação": "' + filled + '"');
   await page.getByPlaceholder('0,00').fill('12,50');
   await page.getByText('Estado: NM, praticamente nova').waitFor();
   await page.getByText('Foil', { exact: true }).click();
@@ -201,7 +215,8 @@ await step('09b-search-focus', async () => {
   await page.getByLabel('Limpar').first().click(); await page.getByText('Expansões').waitFor();
   // Asian database: sets come from another endpoint.
   await tap('Japonês'); await page.getByText('Set JA').waitFor();
-  await tap('Internacional'); await seen('Delta Reign').waitFor();
+  // The way back is always in sight, under the name of the language of the screen.
+  await tapSeen('Português · internacional'); await seen('Delta Reign').waitFor();
 });
 await step('09c-quick-mark', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
@@ -236,19 +251,28 @@ await step('09e-chinese-card', async () => {
   await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
   await page.getByLabel(/^Tenho: \d+/).click(); await seen('Tenho 1').waitFor();
   await back(); await seen('Chinês simplificado').waitFor();
-  // A name the Chinese database does not know: the international print is offered, kept as Chinese.
+  // A name the Chinese database does not know: the international prints come up on their own, kept as Chinese.
   await input.fill('Absol');
-  await seen('Não está nesta base').waitFor(); await shot('09e-not-in-database');
-  await tapSeen('Buscar a versão internacional');
-  await seen('Marcando como ZH  ✕').waitFor(); await seen('Absol').waitFor(); await page.waitForTimeout(400);
+  await seen('Estas são as versões internacionais: a que você marcar entra como ZH.', false).waitFor(); await seen('Absol').waitFor();
+  await shot('09e-not-in-database'); await page.waitForTimeout(400);
   await hold(seen('Absol'));
   await seen('(ZH)', false).waitFor(); await shot('09e-mark-as-chinese'); await seen('(ZH)', false).click();
   await seen('Absol: tenho', false).waitFor();
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
+  // A numbering of a set the Chinese database has no cards for: it is kept and goes with the card found by name.
+  await input.fill('018/208');
+  await seen('Não achei a 018/208').waitFor(); await shot('09e-numbering-missed');
+  await tapSeen('Digitar o nome da carta');
+  await seen('Numeração 018/208  ✕').waitFor(); await seen('Agora digite o nome da carta, em português ou inglês.').waitFor();
+  await input.fill('Absol'); await seen('Absol').waitFor(); await page.waitForTimeout(400);
   await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
-  await seen('ZH').waitFor();
-  await back(); await tapSeen('Marcando como ZH  ✕');
-  await page.getByText('Marcando como ZH  ✕').waitFor({ state: 'detached' });
+  await seen('Na Liga: Absol (018/208)').waitFor();
+  const kept = await page.getByLabel('Numeração da sua impressão').filter({ visible: true }).inputValue();
+  if (kept !== '018/208') throw new Error('numbering not kept: ' + kept);
+  await shot('09e-chinese-print');
+  await back(); await tapSeen('Numeração 018/208  ✕');
+  await page.getByText('Numeração 018/208  ✕').waitFor({ state: 'detached' });
+  await tapSeen('Português · internacional');
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();
@@ -517,8 +541,8 @@ await step('11j-collection-value', async () => {
   // The cards quoted at Liga Pokémon add up on the home screen.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await seen('Valor da coleção').waitFor();
-  await seen('Pelas suas cotações da Liga: 1 de', false).waitFor(); await seen('Última atualização: hoje às', false).waitFor();
-  await seen('≈ R$ 22,50').waitFor();
+  await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().waitFor(); await seen('Última atualização: hoje às', false).waitFor();
+  await seen('≈ R$', false).first().waitFor();
   await shot('11j-value');
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });

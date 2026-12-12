@@ -118,7 +118,8 @@ export function imageUrl(image: string | undefined, quality: 'low' | 'high' = 'l
 
 const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci';
 /** TCGdex folders that hold each print language. */
-export const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt-br', 'pt'], ES: ['es'], FR: ['fr'], DE: ['de'], IT: ['it'] };
+// Portuguese: `pt` has the card game; `pt-br` answers too, but only with TCG Pocket, so it comes last.
+export const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt', 'pt-br'], ES: ['es'], FR: ['fr'], DE: ['de'], IT: ['it'] };
 /** Languages a proxy can be printed in. */
 export const PRINT_LANGS = ['EN', 'PT', 'ES', 'FR', 'DE', 'IT'] as const;
 const ASSETS = 'https://assets.tcgdex.net';
@@ -490,6 +491,25 @@ export async function searchByEnglishName(query: string, db: CardDb, limit = 120
     return fetchJson<CardBrief[]>(`/cards?dexId=${dex}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
   }
   return [];
+}
+
+const SUFFIX = /\s?(ex|EX|GX|VMAX|VSTAR|V)$/;
+
+/**
+ * English name of a card from an Asian database, which Brazilian stores use for every print.
+ * It comes from the international cards of the same Pokédex number, keeping the kind of card (ex, V...).
+ */
+export async function englishName(card: Pick<Card, 'name' | 'dexId' | 'db'>): Promise<string | undefined> {
+  if (!card.db) return card.name;
+  const dex = card.dexId?.[0];
+  if (!dex) return undefined;
+  const briefs = await cachedJson<CardBrief[]>(`/cards?dexId=${dex}&pagination:page=1&pagination:itemsPerPage=100`, 30 * DAY).catch(() => []);
+  const kind = card.name.match(SUFFIX)?.[1];
+  const names = briefs.map((b) => b.name).filter((n) => (n.match(SUFFIX)?.[1] ?? '') === (kind ?? ''));
+  // The plain name of the Pokémon is the one most cards carry ("Zorua", not "N's Zorua").
+  const tally = new Map<string, number>();
+  for (const n of names) tally.set(n, (tally.get(n) ?? 0) + 1);
+  return [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0]?.[0];
 }
 
 /** Sets whose official printed count equals `total` (for "123/217" style numbers). */

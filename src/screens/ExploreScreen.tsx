@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
@@ -18,6 +18,7 @@ import {
   type CardDb,
   type SetBrief,
 } from '../api/tcgdex';
+import { useQuotes } from '../api/quotes';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
@@ -62,6 +63,11 @@ export function ExploreScreen() {
   const [asLang, setAsLang] = useState<Lang | undefined>();
   // Set when a Chinese numbering was answered with the Japanese print of the same number.
   const [fromJa, setFromJa] = useState(false);
+  // Set when a name was not in the Asian database and the international prints are shown instead.
+  const [intl, setIntl] = useState(false);
+  // Numbering typed for an Asian print the database does not have ("018/208"). It goes with the
+  // international card picked next, so the stores are asked for that print.
+  const [print, setPrint] = useState<string | undefined>();
   const markLang = asLang ?? langForDb(db);
   const idx = useOwnedIndex();
   const states = useStore((s) => s.states);
@@ -102,6 +108,7 @@ export function ExploreScreen() {
     setOpenSet(null);
     setResults([]);
     setAsLang(undefined);
+    setPrint(undefined);
     setDb(next);
   };
   const toInternational = () => {
@@ -109,7 +116,9 @@ export function ExploreScreen() {
     setOpenSet(null);
     setResults([]);
     // A local name or a numbering of the Asian print finds nothing in the international database.
-    if (!/^[\x20-\x7e]*$/.test(query) || PRINTED_QUERY.test(query.trim())) setQuery(query.match(PRINTED_QUERY)?.[1].trim() ?? '');
+    const typed = query.trim().match(PRINTED_QUERY);
+    if (typed) setPrint(`${typed[2]}/${typed[3]}`);
+    if (!/^[\x20-\x7e]*$/.test(query) || typed) setQuery(typed?.[1].trim() ?? '');
     setDb('en');
     setAsLang(lang);
   };
@@ -158,6 +167,8 @@ export function ExploreScreen() {
           const printed = q.match(PRINTED_QUERY);
           let name = q;
           let ja = false;
+          let international = false;
+          let missed: string | undefined;
           if (m) {
             const hit = db === 'en' ? await findByCode(m[1], m[2]) : await findInSet(m[1], m[2], db);
             if (hit) cards = [hit];
@@ -171,8 +182,8 @@ export function ExploreScreen() {
             }
             const named = name && db === 'en' ? cards.filter((c) => normName(c.name).includes(normName(name))) : [];
             if (named.length) cards = named;
+            if (!cards.length && db !== 'en') missed = `${printed[2]}/${printed[3]}`;
           }
-          if (my === seq.current) setFromJa(ja);
           if (!cards.length && name) {
             let briefs = await searchByName(name, 120, db);
             // Asian databases only know local names, so a name typed in English goes through the Pokédex number.
@@ -180,6 +191,17 @@ export function ExploreScreen() {
             cards = await Promise.all(briefs.map((b) => cardFromBrief(b, undefined, db)));
             // A name typed in the language of the screen ("Ordens do Chefe") is looked up in that language.
             if (!cards.length && db === 'en' && cardLang !== 'EN') cards = await searchByLocalName(name, cardLang);
+            // Not in the Asian database: the international prints are shown, to be marked in that language.
+            if (!cards.length && db !== 'en' && !/[\u3000-\u9fff\uac00-\ud7af]/.test(name)) {
+              cards = await Promise.all((await searchByName(name, 120)).map((b) => cardFromBrief(b)));
+              if (!cards.length && cardLang !== 'EN') cards = await searchByLocalName(name, cardLang);
+              international = cards.length > 0;
+            }
+          }
+          if (my === seq.current) {
+            setFromJa(ja);
+            setIntl(international);
+            if (missed) setPrint(missed);
           }
         }
         if (my !== seq.current) return;
@@ -197,6 +219,10 @@ export function ExploreScreen() {
     return () => clearTimeout(t);
   }, [query, openSet, db, cardLang]);
 
+  // The numbering typed for an Asian print goes with the international card that stands for it.
+  const keepPrint = (c: Card) => {
+    if (print && markLang && !c.db && !useQuotes.getState().prints[c.id]) useQuotes.getState().setPrint(c.id, print);
+  };
   const onTile = (c: Card) => {
     if (deckId && deck) {
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
@@ -217,13 +243,20 @@ export function ExploreScreen() {
       toast(on ? `${localName(c)} adicionada` : `${localName(c)} removida`);
     } else if (quick) {
       const cur = idx.get(c.id)?.qty ?? 0;
+      keepPrint(c);
       useStore.getState().addOwned(c.id, markLang ?? defaultLang, 1);
       toast(`${localName(c)}: tenho ${cur + 1}${markLang ? ` (${markLang})` : ''}`);
-    } else nav.navigate('Card', { cardId: c.id, lang: markLang });
+    } else {
+      keepPrint(c);
+      nav.navigate('Card', { cardId: c.id, lang: markLang });
+    }
   };
   const onHold = (c: Card) => {
     if (picker) return nav.navigate('Card', { cardId: c.id });
-    if (!quick) return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: markLang }), [], markLang);
+    if (!quick) {
+      keepPrint(c);
+      return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: markLang }), [], markLang);
+    }
     // Take one copy back, from whichever language holds it.
     const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
     if (!mine) return nav.navigate('Card', { cardId: c.id });
@@ -237,6 +270,9 @@ export function ExploreScreen() {
   const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet;
   const dbLabel = (CARD_DBS.find((d) => d.id === db)?.label ?? '').toLowerCase();
+  // The international database is where the cards in the language of the screen are, so it carries that name.
+  const chipLabel = (d: (typeof CARD_DBS)[number]) => (d.id === 'en' && cardLang !== 'EN' ? `${LANG_NAMES[cardLang as Lang].replace(/\s*\(.*/, '')} · internacional` : d.label);
+  const onlyNumber = !!print && query.trim().replace(/[()\s]/g, '') === print;
 
   const header = (
     <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
@@ -260,15 +296,27 @@ export function ExploreScreen() {
       />
       {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
       {!inSet ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        // Every database stays in sight: a row that scrolled sideways hid the way back to the first one.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {CARD_DBS.map((d) => (
-            <Chip key={d.id} label={d.label} active={db === d.id} onPress={() => changeDb(d.id)} />
+            <Chip key={d.id} label={chipLabel(d)} active={db === d.id} onPress={() => changeDb(d.id)} />
           ))}
-        </ScrollView>
+        </View>
       ) : null}
       {db !== 'en' && !inSet ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta, pelo código (SV9 001) ou pela numeração impressa (121/103).</Muted> : null}
       {fromJa && !browsing && results.length ? (
         <Muted style={{ fontSize: 12 }}>Esta carta não está na base chinesa. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang}.</Muted>
+      ) : null}
+      {intl && !browsing && results.length ? (
+        <Muted style={{ fontSize: 12 }}>
+          Não está na base em {dbLabel}. Estas são as versões internacionais: a que você marcar entra como {markLang}.
+        </Muted>
+      ) : null}
+      {print && markLang && !onlyNumber ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Chip label={`Numeração ${print}  ✕`} color="yellow" active onPress={() => setPrint(undefined)} />
+          <Muted style={{ fontSize: 12, flex: 1 }}>{browsing ? 'Agora digite o nome da carta, em português ou inglês.' : 'Fica guardada na carta que você abrir, para a Liga achar essa impressão.'}</Muted>
+        </View>
       ) : null}
       {asLang ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -363,15 +411,23 @@ export function ExploreScreen() {
           ) : error ? (
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
           ) : db !== 'en' ? (
-            <Empty icon="search" title="Não está nesta base" text={`A base de cartas em ${dbLabel} é incompleta. Procure a versão internacional da carta e marque como ${langForDb(db)}.`}>
-              {!picker ? <Button small label="Buscar a versão internacional" icon="globe" onPress={toInternational} /> : null}
-            </Empty>
+            onlyNumber || inSet ? (
+              <Empty
+                icon="search"
+                title={inSet ? 'Expansão sem cartas na base' : `Não achei a ${print}`}
+                text={`A base em ${dbLabel} ${inSet ? 'conhece esta expansão, mas ainda não tem as cartas dela' : 'não tem as cartas dessa expansão'}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}${inSet ? '' : `, com a numeração ${print} guardada para a Liga`}.`}
+              >
+                <Button small label="Digitar o nome da carta" icon="search" onPress={() => (inSet ? reset() : setQuery(''))} />
+              </Empty>
+            ) : (
+              <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
+            )
           ) : (
             <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217)." />
           )
         }
         ListFooterComponent={
-          db !== 'en' && !picker && !loading && shown.length ? (
+          db !== 'en' && !intl && !picker && !loading && shown.length ? (
             <View style={{ alignItems: 'center', gap: 8, paddingTop: 24 }}>
               <Muted style={{ textAlign: 'center' }}>Não achou a sua? A base em {dbLabel} é incompleta.</Muted>
               <Button small variant="secondary" label={`Marcar a versão internacional como ${langForDb(db)}`} icon="globe" onPress={toInternational} />

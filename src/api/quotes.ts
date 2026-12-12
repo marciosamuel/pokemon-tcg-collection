@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Condition } from '../types';
 
 /**
  * Prices in reais. No Brazilian store offers its prices to an app, so the quote of a card is the
@@ -10,31 +11,78 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 const HOUR = 60 * 60 * 1000;
 
-export type LigaQuote = { brl: number; at: number };
+/**
+ * `auto`: read by the app from the page; otherwise picked by the person. `cond`: the condition `brl`
+ * is for, when the page told. What was read stays with it, so another condition can be priced
+ * without loading the page again: `byCond` (lowest offer of each condition), `min`, `avg` and `max`
+ * (the range the page states for every condition together).
+ */
+export type LigaQuote = {
+  brl: number;
+  at: number;
+  auto?: boolean;
+  cond?: Condition;
+  byCond?: Partial<Record<Condition, number>>;
+  min?: number;
+  avg?: number;
+  max?: number;
+};
+type Read = Pick<LigaQuote, 'auto' | 'cond' | 'byCond' | 'min' | 'avg' | 'max'>;
 
 type QuoteState = {
   /** Price the person saw at Liga Pokémon and kept, by card id, with the time it was kept. */
   liga: Record<string, LigaQuote>;
-  setLiga: (cardId: string, brl?: number) => void;
+  setLiga: (cardId: string, brl?: number, extra?: Read) => void;
+  /** Condition the person wants the quote for, by card id, when it is not the one of the copy offered. */
+  conds: Record<string, Condition>;
+  setCond: (cardId: string, cond: Condition) => void;
+  /** Prices a quote read by the app again for another condition, from what the page had. */
+  reprice: (cardId: string, cond: Condition) => void;
+  /**
+   * Numbering printed on the person's own copy ("018/208"), by card id, when it is not the one of the
+   * card in the app: a Chinese or Japanese print kept as the international card. Liga lists each print apart.
+   */
+  prints: Record<string, string>;
+  setPrint: (cardId: string, print?: string) => void;
 };
 
 export const useQuotes = create<QuoteState>()(
   persist(
     (set) => ({
       liga: {},
-      setLiga: (cardId, brl) =>
+      setLiga: (cardId, brl, extra) =>
         set((s) => {
           const liga = { ...s.liga };
-          if (brl) liga[cardId] = { brl, at: Date.now() };
+          if (brl) liga[cardId] = { brl, at: Date.now(), ...extra };
           else delete liga[cardId];
           return { liga };
+        }),
+      conds: {},
+      setCond: (cardId, cond) => set((s) => ({ conds: { ...s.conds, [cardId]: cond } })),
+      reprice: (cardId, cond) =>
+        set((s) => {
+          const q = s.liga[cardId];
+          if (!q?.auto) return s;
+          const exact = q.byCond?.[cond];
+          const brl = exact ?? q.min ?? q.brl;
+          const next = exact ? cond : undefined;
+          if (brl === q.brl && next === q.cond) return s;
+          return { liga: { ...s.liga, [cardId]: { ...q, brl, cond: next } } };
+        }),
+      prints: {},
+      setPrint: (cardId, print) =>
+        set((s) => {
+          const prints = { ...s.prints };
+          if (print) prints[cardId] = print;
+          else delete prints[cardId];
+          return { prints };
         }),
     }),
     {
       name: 'pokedeck-quotes-v1',
       storage: createJSONStorage(() => AsyncStorage),
       // Only the quotes are kept; what earlier versions stored about other stores is dropped.
-      partialize: (s) => ({ liga: s.liga }),
+      partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds }),
     },
   ),
 );

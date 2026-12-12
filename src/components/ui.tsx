@@ -125,8 +125,14 @@ export function Chip({
   onLongPress,
   count,
   dot,
+  accessibilityLabel,
+  compact,
 }: {
+  /** Narrower, for a row of short labels that has to fit in one line. */
+  compact?: boolean;
   label: string;
+  /** What the chip does, when its label alone does not tell ("NM"). */
+  accessibilityLabel?: string;
   color?: string;
   active?: boolean;
   onPress?: () => void;
@@ -142,10 +148,11 @@ export function Chip({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      accessibilityLabel={accessibilityLabel}
       hitSlop={4}
       style={({ pressed }) => ({
-        paddingHorizontal: 14,
-        height: 36,
+        paddingHorizontal: compact ? 10 : 14,
+        height: compact ? 32 : 36,
         borderRadius: 999,
         backgroundColor: bg,
         flexDirection: 'row',

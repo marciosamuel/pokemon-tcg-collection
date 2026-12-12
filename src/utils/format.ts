@@ -122,22 +122,48 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
     .join('\n');
 }
 
+export type PagePrice = { label?: string; cond?: Condition; value: number };
+
+const COND_TOKEN = /(?:^|[^A-Za-zÀ-ú0-9])(NM|SP|MP|HP|M|D)(?![A-Za-zÀ-ú0-9])/g;
+const lastCond = (chunk: string) => [...chunk.matchAll(COND_TOKEN)].pop()?.[1] as Condition | undefined;
+const firstCond = (chunk: string) => chunk.matchAll(COND_TOKEN).next().value?.[1] as Condition | undefined;
+
 /**
  * Prices in reais found in the text of a store page, in the order they appear and without repeats.
- * A price right after "menor", "médio" or "maior" keeps that word as its label.
+ * A price right after "menor", "médio" or "maior" keeps that word as its label. The other prices are
+ * offers, and each one takes the condition (M, NM, SP, MP, HP, D) written in its row: before the
+ * price when the first offer has one there, after it otherwise.
  */
-export function pagePrices(text: string, max = 12): { label?: string; value: number }[] {
-  const out: { label?: string; value: number }[] = [];
+export function pagePrices(text: string, max = 12): PagePrice[] {
+  const found: { label?: string; value: number; start: number; end: number }[] = [];
   for (const m of text.matchAll(/R\$\s*([\d.]+,\d{2})/g)) {
     const value = parseFloat(m[1].replace(/\./g, '').replace(',', '.'));
     if (!(value > 0)) continue;
     const before = text.slice(Math.max(0, m.index - 40), m.index).toLowerCase();
     const word = before.match(/(menor|m[ée]dio|maior|m[íi]nimo|m[áa]ximo)[^a-zà-ú]*$/)?.[1];
-    const label = word ? word[0].toUpperCase() + word.slice(1) : undefined;
-    if (out.some((o) => o.value === value && o.label === label)) continue;
-    out.push({ label, value });
-    if (out.length >= max) break;
+    found.push({ label: word ? word[0].toUpperCase() + word.slice(1) : undefined, value, start: m.index, end: m.index + m[0].length });
   }
+  // What is written between one price and the next, which is where the rest of a row is.
+  const gap = (i: number) => text.slice(Math.max(i ? found[i - 1].end : 0, found[i].start - 200), found[i].start);
+  const offers = found.map((f, i) => (f.label ? -1 : i)).filter((i) => i >= 0);
+  const condFirst = offers.length ? !!lastCond(gap(offers[0])) : true;
+  const out: PagePrice[] = [];
+  let prev: Condition | undefined;
+  found.forEach((f, i) => {
+    let cond: Condition | undefined;
+    if (!f.label) {
+      const mine = gap(i);
+      if (condFirst) {
+        // Two prices side by side are the old and the new price of one row.
+        cond = lastCond(mine) ?? (i && !found[i - 1].label && !/[A-Za-zÀ-ú]/.test(mine) ? prev : undefined);
+      } else {
+        const next = i + 1 < found.length ? text.slice(f.end, Math.min(found[i + 1].start, f.end + 200)) : text.slice(f.end, f.end + 200);
+        cond = firstCond(next);
+      }
+      prev = cond;
+    }
+    if (out.length < max && !out.some((o) => o.value === f.value && o.label === f.label && o.cond === cond)) out.push({ label: f.label, cond, value: f.value });
+  });
   return out;
 }
 

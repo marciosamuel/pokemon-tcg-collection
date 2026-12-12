@@ -1,4 +1,4 @@
-import { useQuotes } from '../api/quotes';
+import { useQuotes, type LigaQuote } from '../api/quotes';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import JSZip from 'jszip';
@@ -42,8 +42,8 @@ export async function exportBackupZip(): Promise<void> {
   };
   const zip = new JSZip();
   // Prices typed from Liga Pokémon are the person's own data; the ones read from MYP Cards are fetched again.
-  const ligaQuotes = useQuotes.getState().liga;
-  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes }));
+  const { liga: ligaQuotes, prints: ligaPrints } = useQuotes.getState();
+  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints }));
   zip.file('colecao.csv', collectionCsv(data));
   const decks = zip.folder('decks')!;
   for (const d of data.decks) {
@@ -79,11 +79,12 @@ export async function importBackupZip(): Promise<string | null> {
     if (!entry) throw new Error('Esse ZIP não é um backup do Pokédeck.');
     json = await entry.async('string');
   }
-  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, { brl: number; at: number }> };
+  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string> };
   if (!parsed?.data?.cards) throw new Error('Backup inválido.');
   const base = initialData();
   useStore.getState().replaceAll({ ...base, ...parsed.data, settings: { ...base.settings, ...parsed.data.settings } });
   if (parsed.ligaQuotes) useQuotes.setState({ liga: parsed.ligaQuotes });
+  if (parsed.ligaPrints) useQuotes.setState({ prints: parsed.ligaPrints });
   const owned = Object.values(parsed.data.owned).reduce((a, o) => a + o.qty, 0);
   return `${owned} cartas, ${parsed.data.decks.length} decks e ${parsed.data.lists.length} listas restauradas.`;
 }

@@ -1,21 +1,23 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brlRates, useQuotes } from '../api/quotes';
+import { LigaAuto, lastLigaText, type LigaSummary } from '../components/LigaAuto';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { alert, menu, toast } from '../components/Dialog';
 import { haptic } from '../components/quickMenu';
-import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Stepper, Title } from '../components/ui';
+import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
+import { PRINT, useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
-import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
@@ -147,7 +149,35 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   // Price in reais: the one the person kept from Liga Pokémon; the prices from abroad are converted.
   const ligaQuote = useQuotes((s) => s.liga[cardId]);
+  const pickedCond = useQuotes((s) => s.conds[cardId]);
   const [rates, setRates] = useState<{ USD: number; EUR: number } | null>(null);
+  // The page of this exact print at Liga: its name in English and the numbering printed on it.
+  const liga = useLigaPrint(card);
+  const ligaPage = liga.page;
+  const [printText, setPrintText] = useState(liga.print ?? '');
+  useEffect(() => {
+    setPrintText(liga.print ?? '');
+  }, [liga.print]);
+  // 'reading': the page is loading out of sight; 'failed': it named no lowest price, so the person picks one.
+  const [ligaState, setLigaState] = useState<'idle' | 'reading' | 'failed'>('idle');
+  const wantCond = useRef<Condition>('NM');
+  const tried = useRef(false);
+  // A card without a quote gets one as its page opens; after that, only when asked.
+  useEffect(() => {
+    if (!ligaPage || tried.current) return;
+    tried.current = true;
+    if (!useQuotes.getState().liga[cardId]) setLigaState('reading');
+  }, [ligaPage, cardId]);
+  const quoteAtLiga = () => {
+    if (ligaPage) setLigaState('reading');
+    else navigation.navigate('LigaQuote', { cardId });
+  };
+  const onLigaRead = (found: LigaSummary | null) => {
+    if (!found) return setLigaState('failed');
+    const exact = found.byCond[wantCond.current];
+    useQuotes.getState().setLiga(cardId, exact ?? found.min, { auto: true, cond: exact ? wantCond.current : undefined, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
+    setLigaState('idle');
+  };
   useEffect(() => {
     let alive = true;
     brlRates().then((r) => alive && setRates(r));
@@ -167,6 +197,14 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   }, [mine, defaultLang, card?.db, askedLang]);
   const [extraLangs, setExtraLangs] = useState<Lang[]>(askedLang ? [askedLang] : []);
   const shownLangs = LANGS.filter((l) => langsShown.includes(l) || extraLangs.includes(l));
+
+  // The quote is for one condition: the one picked here, or the one of the copy offered, or near mint.
+  const cond: Condition = pickedCond ?? mine.find((o) => o.condition)?.condition ?? 'NM';
+  wantCond.current = cond;
+  useEffect(() => {
+    // In braces: the store hands back a promise, which React would take for a cleanup.
+    useQuotes.getState().reprice(cardId, cond);
+  }, [cardId, cond, ligaQuote?.at]);
 
   if (!card) {
     return (
@@ -235,6 +273,17 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     toast(`Quero ${next}`);
   };
   const going = ligaQuote?.brl;
+  const otherConds = CONDITIONS.filter((c) => c !== ligaQuote?.cond && ligaQuote?.byCond?.[c]);
+  // The price of a copy in another condition, when the page had an offer in it.
+  const goingFor = (c?: Condition): number => (ligaQuote?.auto && c ? ligaQuote.byCond?.[c] : undefined) ?? going ?? 0;
+  // A Chinese, Japanese or Korean copy kept as the international card has its own numbering, which is how the stores list it.
+  const asianCopy = international && (!!liga.print || shownLangs.some((l) => l === 'ZH' || l === 'JP' || l === 'KO'));
+  const onPrint = (t: string) => {
+    setPrintText(t);
+    const m = t.match(PRINT);
+    if (m) useQuotes.getState().setPrint(cardId, `${m[1]}/${m[2]}`);
+    else if (!t.trim()) useQuotes.getState().setPrint(cardId);
+  };
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
@@ -404,9 +453,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                     ))}
                   </View>
                   <PriceInput value={offer.price} onChange={(price) => setOffer(cardId, lang, { price })} />
-                  {going && !offer.price ? (
+                  {goingFor(offer.condition) > 0 && !offer.price ? (
                     <View style={{ flexDirection: 'row' }}>
-                      <Chip label={`Usar a cotação: ${fmtBRL(going)}`} color="green" onPress={() => setOffer(cardId, lang, { price: going })} />
+                      <Chip label={`Usar a cotação: ${fmtBRL(goingFor(offer.condition))}`} color="green" onPress={() => setOffer(cardId, lang, { price: goingFor(offer.condition) })} />
                     </View>
                   ) : null}
                 </>
@@ -483,25 +532,72 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <Card_>
         <H2>Cotação</H2>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <Muted style={{ fontSize: 12 }}>Estado:</Muted>
+          {CONDITIONS.map((c) => (
+            <Chip key={c} compact label={c} accessibilityLabel={`Cotar no estado ${c}`} active={cond === c} onPress={() => useQuotes.getState().setCond(cardId, c)} />
+          ))}
+        </View>
         {ligaQuote ? (
-          <Pressable
-            accessibilityLabel={`Cotação na Liga Pokémon: ${fmtBRL(ligaQuote.brl)}. Cotar de novo.`}
-            onPress={() => navigation.navigate('LigaQuote', { cardId })}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface2, borderRadius: 14, padding: 12, opacity: pressed ? 0.75 : 1 })}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(ligaQuote.brl)}</Text>
-              <Muted style={{ fontSize: 12 }}>Liga Pokémon · cotada por você {stamp(ligaQuote.at)}</Muted>
-            </View>
-            <Icon name="chevron" size={18} color={p.muted} />
+          <View style={{ backgroundColor: p.surface2, borderRadius: 14, padding: 12, gap: 2 }}>
+            <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(ligaQuote.brl)}</Text>
+            <Muted style={{ fontSize: 12 }}>
+              {!ligaQuote.auto
+                ? `Liga Pokémon · preço${ligaQuote.cond ? ` ${ligaQuote.cond}` : ''} que você escolheu`
+                : ligaQuote.cond
+                  ? `Menor preço ${ligaQuote.cond} na Liga Pokémon`
+                  : otherConds.length
+                    ? `Sem anúncio ${cond} na Liga · menor preço em qualquer estado`
+                    : 'Menor preço na Liga Pokémon, em qualquer estado'}{' '}
+              · {stamp(ligaQuote.at)}
+            </Muted>
+            {ligaQuote.auto && otherConds.length ? (
+              <Muted style={{ fontSize: 12 }}>{otherConds.map((c) => `${c} ${fmtBRL(ligaQuote.byCond![c]!)}`).join(' · ')}</Muted>
+            ) : ligaQuote.auto && (ligaQuote.avg || ligaQuote.max) ? (
+              <Muted style={{ fontSize: 12 }}>
+                {[ligaQuote.avg ? `Médio ${fmtBRL(ligaQuote.avg)}` : '', ligaQuote.max ? `Maior ${fmtBRL(ligaQuote.max)}` : ''].filter(Boolean).join(' · ')}
+              </Muted>
+            ) : null}
+          </View>
+        ) : null}
+        {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} /> : null}
+        <Button
+          small
+          variant="secondary"
+          icon={ligaQuote ? 'refresh' : 'search'}
+          label={ligaState === 'reading' ? 'Buscando o preço na Liga…' : ligaQuote ? 'Atualizar cotação' : 'Cotar na Liga Pokémon'}
+          loading={ligaState === 'reading'}
+          onPress={quoteAtLiga}
+        />
+        {ligaState === 'failed' ? (
+          <>
+            <Muted style={{ fontSize: 12 }}>Não consegui ler o preço na página da Liga. Escolha o preço olhando a página:</Muted>
+            <Button small icon="search" label="Cotar olhando a página" onPress={() => navigation.navigate('LigaQuote', { cardId })} />
+            {lastLigaText ? (
+              <Pressable
+                accessibilityLabel="Copiar o que a Liga mostrou"
+                hitSlop={8}
+                onPress={async () => {
+                  await Clipboard.setStringAsync(`${card.name} ${cardCode(card)}\n${ligaPage ?? ''}\n${lastLigaText}`);
+                  toast('Texto da página copiado. Cole na conversa para ajustar a leitura.', true);
+                }}
+              >
+                <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Copiar o que a Liga mostrou</Body>
+              </Pressable>
+            ) : null}
+          </>
+        ) : ligaQuote && ligaState === 'idle' ? (
+          <Pressable accessibilityLabel="Escolher outro preço na página da Liga" hitSlop={8} onPress={() => navigation.navigate('LigaQuote', { cardId })}>
+            <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Escolher outro preço na página da Liga</Body>
           </Pressable>
         ) : null}
-        {/* Liga Pokémon does not let an app read its prices: the person reads them on its page, opened here. */}
-        {!ligaQuote ? (
-          <>
-            <Button small variant="secondary" icon="search" label="Cotar na Liga Pokémon" onPress={() => navigation.navigate('LigaQuote', { cardId })} />
-            <Muted style={{ fontSize: 12 }}>Abre a carta na Liga aqui dentro. Você toca no preço da página, ou digita, e ele fica como a cotação da carta.</Muted>
-          </>
+        {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
+        {asianCopy ? (
+          <View style={{ gap: 6 }}>
+            <Muted style={{ fontSize: 12 }}>Sua cópia é de uma impressão asiática? Digite a numeração do canto da carta para a Liga cotar essa impressão.</Muted>
+            <Input accessibilityLabel="Numeração da sua impressão" placeholder="Numeração da sua carta (ex.: 018/208)" value={printText} onChangeText={onPrint} autoCorrect={false} />
+          </View>
         ) : null}
         {loading ? <ActivityIndicator color={p.link} /> : null}
         {prices.length ? <Muted style={{ fontSize: 12 }}>Lá fora{rates ? ', com o câmbio de hoje' : ''}:</Muted> : null}
