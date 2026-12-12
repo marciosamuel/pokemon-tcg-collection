@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
   cardFromBrief,
-  cardsNamed,
   findByCode,
   findByPrinted,
   findInSet,
@@ -20,7 +19,7 @@ import {
   type SetBrief,
 } from '../api/tcgdex';
 import { useQuotes } from '../api/quotes';
-import { wikiPrints } from '../api/wiki';
+import { findEverywhere, type PrintHit } from '../api/printed';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
@@ -67,8 +66,8 @@ export function ExploreScreen() {
   const [fromJa, setFromJa] = useState(false);
   // Set when a name was not in the Asian database and the international prints are shown instead.
   const [intl, setIntl] = useState(false);
-  // What a numbering turned out to be, from the set lists of the wiki ("Iron Leaves ex, de Terastal Gathering").
-  const [wiki, setWiki] = useState('');
+  // A numbering alone is looked up in every database at once: where each card of the answer came from.
+  const [found, setFound] = useState<Record<string, PrintHit> | null>(null);
   // Numbering typed for an Asian print the database does not have ("018/208"). It goes with the
   // international card picked next, so the stores are asked for that print.
   const [print, setPrint] = useState<string | undefined>();
@@ -170,7 +169,7 @@ export function ExploreScreen() {
           if (my === seq.current) {
             setFromJa(false);
             setIntl(false);
-            setWiki('');
+            setFound(null);
           }
         } else {
           const m = q.match(CODE_QUERY);
@@ -179,36 +178,30 @@ export function ExploreScreen() {
           let ja = false;
           let international = false;
           let missed: string | undefined;
-          let told = '';
-          let asian = false;
+          let everywhere: Record<string, PrintHit> | null = null;
           if (m) {
             const hit = db === 'en' ? await findByCode(m[1], m[2]) : await findInSet(m[1], m[2], db);
             if (hit) cards = [hit];
+          } else if (printed && !printed[1].trim()) {
+            // Only the numbering, the one thing that reads the same on a card in any language:
+            // every card that carries it comes up, whatever the database and the tab.
+            name = '';
+            const hits = await findEverywhere(printed[2], printed[3], db);
+            cards = hits.map((h) => h.card);
+            everywhere = Object.fromEntries(hits.map((h) => [h.card.id, h]));
+            if (!hits.length || hits.some((h) => h.print)) missed = `${printed[2]}/${printed[3]}`;
           } else if (printed) {
             name = printed[1].trim();
             cards = await findByPrinted(printed[2], parseInt(printed[3], 10), db);
             // Chinese prints often keep the numbering of the Japanese set, which the database knows better.
-            // With a name before the numbering, the name search below is the better second try.
-            if (!cards.length && db !== 'ja' && (db !== 'en' || !name)) {
+            // From the international tab, the name search below is the better second try.
+            if (!cards.length && db !== 'ja' && db !== 'en') {
               cards = await findByPrinted(printed[2], parseInt(printed[3], 10), 'ja');
               ja = cards.length > 0;
             }
-            const named = name && db === 'en' && !ja ? cards.filter((c) => normName(c.name).includes(normName(name))) : [];
+            const named = db === 'en' ? cards.filter((c) => normName(c.name).includes(normName(name))) : [];
             if (named.length) cards = named;
-            // No database has it: the set lists of the wiki tell which card carries that numbering,
-            // and its international prints stand for it.
-            if (!cards.length && !name) {
-              const all = await wikiPrints(printed[2], printed[3]).catch(() => []);
-              // From a Chinese tab, the sets released in Asia are the ones meant.
-              const prints = db.startsWith('zh') && all.some((x) => x.asian) ? all.filter((x) => x.asian) : all;
-              const names = Array.from(new Set(prints.map((x) => x.name))).slice(0, 4);
-              for (const n of names) cards.push(...(await cardsNamed(n).catch(() => [])));
-              if (prints.length) {
-                told = prints.map((x) => `${x.name} (${x.set})`).join(' ou ');
-                asian = prints.some((x) => x.asian);
-              }
-            }
-            if (!cards.length || told) missed = db !== 'en' || told ? `${printed[2]}/${printed[3]}` : undefined;
+            if (!cards.length && db !== 'en') missed = `${printed[2]}/${printed[3]}`;
           }
           if (!cards.length && name) {
             let briefs = await searchByName(name, 120, db);
@@ -227,10 +220,8 @@ export function ExploreScreen() {
           if (my === seq.current) {
             setFromJa(ja);
             setIntl(international);
-            setWiki(told);
+            setFound(everywhere);
             if (missed) setPrint(missed);
-            // A print of an Asian set found from the international or the Japanese tab is kept as Chinese.
-            if (told && asian && !db.startsWith('zh')) setAsLang('ZH');
           }
         }
         if (my !== seq.current) return;
@@ -248,9 +239,17 @@ export function ExploreScreen() {
     return () => clearTimeout(t);
   }, [query, openSet, db, cardLang]);
 
+  // Language a copy of this card gets: the one chosen here, or the one of the database it came from.
+  const langOf = (c: Card): Lang | undefined => {
+    const hit = found?.[c.id];
+    if (asLang || !hit) return markLang;
+    // From a Chinese tab, the Japanese print with the same numbering stands for the Chinese card.
+    return hit.lang === 'JP' && db.startsWith('zh') ? 'ZH' : hit.lang;
+  };
   // The numbering typed for an Asian print goes with the international card that stands for it.
   const keepPrint = (c: Card) => {
-    if (print && markLang && !c.db && !useQuotes.getState().prints[c.id]) useQuotes.getState().setPrint(c.id, print);
+    const hit = found?.[c.id];
+    if (print && langOf(c) && !c.db && (!found || hit?.print) && !useQuotes.getState().prints[c.id]) useQuotes.getState().setPrint(c.id, print);
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
@@ -273,18 +272,18 @@ export function ExploreScreen() {
     } else if (quick) {
       const cur = idx.get(c.id)?.qty ?? 0;
       keepPrint(c);
-      useStore.getState().addOwned(c.id, markLang ?? defaultLang, 1);
-      toast(`${localName(c)}: tenho ${cur + 1}${markLang ? ` (${markLang})` : ''}`);
+      useStore.getState().addOwned(c.id, langOf(c) ?? defaultLang, 1);
+      toast(`${localName(c)}: tenho ${cur + 1}${langOf(c) ? ` (${langOf(c)})` : ''}`);
     } else {
       keepPrint(c);
-      nav.navigate('Card', { cardId: c.id, lang: markLang, around });
+      nav.navigate('Card', { cardId: c.id, lang: langOf(c), around });
     }
   };
   const onHold = (c: Card) => {
     if (picker) return nav.navigate('Card', { cardId: c.id });
     if (!quick) {
       keepPrint(c);
-      return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: markLang, around }), [], markLang);
+      return cardQuickMenu(c, () => nav.navigate('Card', { cardId: c.id, lang: langOf(c), around }), [], langOf(c));
     }
     // Take one copy back, from whichever language holds it.
     const mine = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > 0);
@@ -304,6 +303,13 @@ export function ExploreScreen() {
   // The international database is where the cards in the language of the screen are, so it carries that name.
   const chipLabel = (d: (typeof CARD_DBS)[number]) => (d.id === 'en' && cardLang !== 'EN' ? `${LANG_NAMES[cardLang as Lang].replace(/\s*\(.*/, '')} · internacional` : d.label);
   const onlyNumber = !!print && query.trim().replace(/[()\s]/g, '') === print;
+  // What the search in every database has to say about its answer.
+  const hits = found && !browsing ? results.map((c) => found[c.id]).filter(Boolean) : [];
+  const standIns = Array.from(new Set(hits.map((h) => h.standsFor).filter(Boolean)));
+  // Where each card came from is only worth a line when the answer mixes databases.
+  const mixed = hits.some((h) => h.source !== 'Internacional');
+  const japanese = hits.some((h) => h.lang === 'JP' && !h.print);
+  const standLang = asLang ?? hits.find((h) => h.print)?.lang ?? 'ZH';
 
   const header = (
     <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
@@ -334,30 +340,33 @@ export function ExploreScreen() {
           ))}
         </View>
       ) : null}
-      {db !== 'en' && !inSet ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta, pelo código (SV9 001) ou pela numeração impressa (121/103).</Muted> : null}
+      {!inSet && !hits.length ? (
+        <Muted style={{ fontSize: 12 }}>
+          {db !== 'en' ? 'Busque pelo nome em inglês, no idioma da carta ou pelo código (SV9 001). ' : ''}A numeração do canto da carta (121/103) acha a carta em qualquer idioma, em todas as bases.
+        </Muted>
+      ) : null}
       {fromJa && !browsing && results.length ? (
+        <Muted style={{ fontSize: 12 }}>Esta numeração não está na base chinesa. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang ?? 'JP'}.</Muted>
+      ) : null}
+      {hits.length ? (
         <View style={{ gap: 6 }}>
           <Muted style={{ fontSize: 12 }}>
-            Esta numeração não está na base {db === 'en' ? 'internacional' : 'chinesa'}. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang ?? 'JP'}.
+            {mixed ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.'}
+            {standIns.length ? ` A base não tem a figura de ${standIns.join(' nem de ')}, então aparece a versão internacional: ao marcar, ela entra como ${standLang} com a numeração guardada.` : ''}
           </Muted>
-          {db === 'en' && !asLang ? (
+          {japanese && !asLang && !db.startsWith('zh') ? (
             <View style={{ flexDirection: 'row' }}>
               <Chip label="A minha é chinesa: marcar como ZH" onPress={() => setAsLang('ZH')} />
             </View>
           ) : null}
         </View>
       ) : null}
-      {wiki && !browsing && results.length ? (
-        <Muted style={{ fontSize: 12 }}>
-          Pela numeração, é {wiki}. A base não tem essa impressão: abaixo estão as versões internacionais{markLang ? `, e a que você marcar entra como ${markLang} com a numeração guardada` : ''}.
-        </Muted>
-      ) : null}
       {intl && !browsing && results.length ? (
         <Muted style={{ fontSize: 12 }}>
           Não está na base em {dbLabel}. Estas são as versões internacionais: a que você marcar entra como {markLang}.
         </Muted>
       ) : null}
-      {print && markLang && (!onlyNumber || results.length > 0) ? (
+      {print && (markLang || standIns.length) && (!onlyNumber || results.length > 0) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Chip label={`Numeração ${print}  ✕`} color="yellow" active onPress={() => setPrint(undefined)} />
           <Muted style={{ fontSize: 12, flex: 1 }}>{browsing ? 'Agora digite o nome da carta, em português ou inglês.' : 'Fica guardada na carta que você abrir, para a Liga achar essa impressão.'}</Muted>
@@ -460,19 +469,21 @@ export function ExploreScreen() {
               <Empty
                 icon="search"
                 title={inSet ? 'Expansão sem cartas na base' : `Não achei a ${print}`}
-                text={`A base em ${dbLabel} ${inSet ? 'conhece esta expansão, mas ainda não tem as cartas dela' : 'não tem as cartas dessa expansão'}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}${inSet ? '' : `, com a numeração ${print} guardada para a Liga`}.`}
+                text={`${inSet ? `A base em ${dbLabel} conhece esta expansão, mas ainda não tem as cartas dela` : 'Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas'}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}${inSet ? '' : `, com a numeração ${print} guardada para a Liga`}.`}
               >
                 <Button small label="Digitar o nome da carta" icon="search" onPress={() => (inSet ? reset() : setQuery(''))} />
               </Empty>
             ) : (
               <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
             )
+          ) : onlyNumber ? (
+            <Empty icon="search" title={`Não achei a ${print}`} text="Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas. Confira os números ou busque pelo nome da carta." />
           ) : (
             <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217)." />
           )
         }
         ListFooterComponent={
-          db !== 'en' && !intl && !wiki && !picker && !loading && shown.length ? (
+          db !== 'en' && !intl && !found && !picker && !loading && shown.length ? (
             <View style={{ alignItems: 'center', gap: 8, paddingTop: 24 }}>
               <Muted style={{ textAlign: 'center' }}>Não achou a sua? A base em {dbLabel} é incompleta.</Muted>
               <Button small variant="secondary" label={`Marcar a versão internacional como ${langForDb(db)}`} icon="globe" onPress={toInternational} />
@@ -494,6 +505,7 @@ export function ExploreScreen() {
                 want={states[item.id]?.want}
                 onPress={() => onTile(item)}
                 onLongPress={() => onHold(item)}
+                note={mixed ? found?.[item.id]?.source : undefined}
               />
               {inDeck || inList ? (
                 <View style={{ position: 'absolute', left: 4, top: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}>

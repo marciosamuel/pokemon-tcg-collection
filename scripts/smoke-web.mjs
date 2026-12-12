@@ -29,7 +29,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 const browser = await chromium.launch();
@@ -59,9 +59,10 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   const asian = !u.pathname.startsWith('/v2/en');
   const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
-  // The Japanese database has the 103-card set; the simplified Chinese one misses it, and its name search finds nothing.
-  if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }, ...(lang === 'ja' ? [{ id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 } }] : [])] : sets;
-  else if (p === '/sets/M6a') body = { id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 }, cards: [{ id: 'M6a-121', localId: '121', name: 'メタモン' }] };
+  // The Japanese database has the 103-card set, which the traditional Chinese one shares; the simplified Chinese one
+  // misses it, and its name search finds nothing. A Japanese set has the size of Delta Reign, with other cards.
+  if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }, ...(lang === 'ja' || lang === 'zh-tw' ? [{ id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 } }] : []), ...(lang === 'ja' ? [{ id: 'SVJ', name: 'Coleção 217', cardCount: { total: 230, official: 217 } }] : [])] : sets;
+  else if (p === '/sets/M6a') body = { id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 }, cards: [{ id: 'M6a-121', localId: '121', name: lang === 'zh-tw' ? '百變怪' : 'メタモン' }] };
   else if (p === '/cards' && lang === 'zh-cn') body = [];
   else if (p.startsWith('/series/')) body = { sets: [] };
   else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
@@ -266,10 +267,12 @@ await step('09e-chinese-card', async () => {
   const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
   const hold = async (loc) => { const b = await loc.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); };
   const back = () => page.getByLabel('Voltar').filter({ visible: true }).last().click();
-  // The numbering printed on a Chinese card is answered by the Japanese print, marked as Chinese.
+  // The numbering printed on a Chinese card is looked up in every database: the Japanese and the
+  // traditional Chinese ones have the same card, which comes once and is marked as Chinese from this tab.
   await tapSeen('Chinês simplificado'); await seen('Set JA').waitFor();
   await input.fill('121/103');
-  await seen('Esta numeração não está na base chinesa', false).waitFor(); await seen('メタモン').waitFor();
+  await seen('Cartas com essa numeração em todas as bases.', false).waitFor(); await seen('メタモン').waitFor();
+  await seen('Japonesa e chinesa').waitFor(); await seen('1 carta').waitFor();
   await shot('09e-japanese-print');
   await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
   await page.getByLabel(/^Tenho: \d+/).click(); await seen('Tenho 1').waitFor();
@@ -296,18 +299,31 @@ await step('09e-chinese-card', async () => {
   await back(); await tapSeen('Numeração 019/208  ✕');
   await page.getByText('Numeração 019/208  ✕').waitFor({ state: 'detached' });
   // A numbering of a simplified Chinese set, which no card database has: the set list of the wiki
-  // says which card it is, and the international prints of that card come up.
+  // says which card it is, and the international print of the same rarity stands for it.
   await input.fill('018/208');
-  await seen('Pela numeração, é Absol (Terastal Gathering).', false).waitFor(); await seen('Absol').waitFor();
+  await seen('A base não tem a figura de Absol (Terastal Gathering)', false).waitFor(); await seen('Absol').waitFor();
+  await seen('Chinesa · Terastal Gathering').waitFor(); await seen('1 carta').waitFor();
   await seen('Numeração 018/208  ✕').waitFor(); await shot('09e-chinese-numbering');
-  // The same from the international tab, where the card is then kept as Chinese.
+  // The same from the international tab: the card still goes in as Chinese, with its numbering.
   await tapSeen('Português · internacional'); await seen('Delta Reign').waitFor();
   await input.fill('018/208');
-  await seen('Pela numeração, é Absol (Terastal Gathering).', false).waitFor(); await seen('Marcando como ZH  ✕').waitFor();
-  await shot('09e-chinese-from-international');
-  // Without a language to mark, the numbering has nowhere to go and its chip leaves too.
+  await seen('Chinesa · Terastal Gathering').waitFor(); await seen('Numeração 018/208  ✕').waitFor();
+  await shot('09e-chinese-from-international'); await page.waitForTimeout(400);
+  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Na Liga: Absol (018/208)').waitFor();
+  await back(); await seen('Numeração 018/208  ✕').waitFor();
+  // A numbering two databases have for different cards: both come, each saying where it is from.
+  await input.fill('068/217');
+  await seen('2 cartas').waitFor(); await seen('Internacional').waitFor(); await seen('Japonesa').waitFor();
+  await shot('09e-every-database');
+  await tapSeen('A minha é chinesa: marcar como ZH'); await seen('Marcando como ZH  ✕').waitFor();
   await tapSeen('Marcando como ZH  ✕'); await page.getByText('Marcando como ZH  ✕').waitFor({ state: 'detached' });
-  await page.getByText('Numeração 018/208  ✕').waitFor({ state: 'detached' });
+  // A numbering only the international database has: one card for all its languages, with nothing to tell apart.
+  await input.fill('069/132');
+  await seen('Só a base internacional tem essa numeração.', false).waitFor(); await seen('1 carta').waitFor();
+  if (await page.getByText('Internacional', { exact: true }).filter({ visible: true }).count()) throw new Error('one database: no line under the card');
+  // And a numbering nobody has, from this tab.
+  await input.fill('019/208'); await seen('Não achei a 019/208').waitFor();
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();

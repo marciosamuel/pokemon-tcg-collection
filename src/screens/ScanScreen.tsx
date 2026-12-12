@@ -46,8 +46,10 @@ export function ScanScreen() {
       const out = await scanCard(res.assets[0].uri);
       useStore.getState().upsertCards(out.hits.map((h) => h.card));
       setHits(out.hits);
-      // A print known only by the lists of Asian sets is a Chinese card.
-      if (out.hits.some((h) => h.print)) setLang('ZH');
+      // A card found in an Asian database, or known only by the lists of Asian sets, is in that
+      // language. A language of Asia already chosen here stays: a Chinese card is often found by its Japanese print.
+      const from = out.hits[0]?.lang;
+      if (from && !['ZH', 'JP', 'KO'].includes(lang)) setLang(from);
       setGuesses(nameGuesses(out.text.split('\n')).slice(0, 4));
     } catch (e) {
       // An error of the phone's text reader comes with where it happened, which is what tells the cause.

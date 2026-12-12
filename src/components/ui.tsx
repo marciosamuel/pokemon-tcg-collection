@@ -389,8 +389,11 @@ export function CardTile({
   onPress,
   onLongPress,
   width,
+  note,
 }: {
   card: Card;
+  /** One more line under the card, e.g. the database a search result came from. */
+  note?: string;
   owned?: number;
   want?: number;
   /** Copies offered for trade or sale. */
@@ -420,6 +423,11 @@ export function CardTile({
         {cardCode(card)}
         {card.regulationMark ? ` · ${card.regulationMark}` : ''}
       </Text>
+      {note ? (
+        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '600', color: p.link }}>
+          {note}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

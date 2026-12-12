@@ -530,16 +530,17 @@ export async function setsWithOfficialCount(total: number): Promise<SetBrief[]> 
  * for that number. Works in any database.
  */
 export async function findByPrinted(number: string, total: number, db: CardDb = 'en', max = 8): Promise<Card[]> {
-  const sized = (await listSets(db)).filter((s) => s.cardCount?.official === total);
-  const sets = db === 'en' ? [...sized].reverse() : sized;
+  // Newest sets first: when many sets have the same size, the recent ones are the likely answer.
+  const sets = (await listSets(db)).filter((s) => s.cardCount?.official === total).reverse().slice(0, max);
   const n = normNumber(number);
-  const out: Card[] = [];
-  for (const s of sets.slice(0, max)) {
-    const set = await getSet(s.id, db).catch(() => null);
-    const hit = set?.cards.find((c) => normNumber(c.localId) === n);
-    if (hit && set) out.push(await cardFromBrief(hit, set.name, db));
-  }
-  return out;
+  const found = await Promise.all(
+    sets.map(async (s) => {
+      const set = await getSet(s.id, db).catch(() => null);
+      const hit = set?.cards.find((c) => normNumber(c.localId) === n);
+      return hit && set ? cardFromBrief(hit, set.name, db) : null;
+    }),
+  );
+  return found.filter((c): c is Card => !!c);
 }
 
 // ---- International cards in another language (Portuguese, Spanish...) ----
