@@ -19,6 +19,7 @@ import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
+import { fillEmptyPrices } from '../utils/offers';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -245,6 +246,21 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // In braces: the store hands back a promise, which React would take for a cleanup.
     useQuotes.getState().reprice(cardId, cond);
   }, [cardId, cond, ligaQuote?.at]);
+
+  // A quote just taken, or a copy just put up for trade or sale, fills the price that is still empty.
+  // Only then: a price cleared by hand stays cleared.
+  const offered = mine.filter((o) => o.trade > 0).map((o) => o.lang).join(',');
+  const lastSeen = useRef({ at: ligaQuote?.at, offered });
+  useEffect(() => {
+    const was = lastSeen.current;
+    lastSeen.current = { at: ligaQuote?.at, offered };
+    const quoted = !!ligaQuote && ligaQuote.at !== was.at;
+    const added = offered.split(',').some((l) => l && !was.offered.split(',').includes(l));
+    if (!quoted && !added) return;
+    const price = fillEmptyPrices(cardId);
+    if (price) toast(`Preço da carta preenchido com a cotação: ${fmtBRL(price)}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ligaQuote?.at, offered]);
 
   if (!card) {
     return (

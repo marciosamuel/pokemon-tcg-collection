@@ -38,6 +38,8 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, de
 const page = await ctx.newPage(); page.setDefaultTimeout(6000);
 // What the embedded browser would read on a card page of Liga Pokémon (see src/native/webview.web.tsx).
 await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40 Ninho Negro NM 4 unid. R$ 3,80'; });
+// The search of Liga Pokémon by a numbering: it knows a Chinese print no database has.
+await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : undefined); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 6).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
@@ -166,7 +168,12 @@ await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
   await page.getByLabel('Aumentar').nth(1).click();
   await page.getByText('NM', { exact: true }).first().click();
-  // The quote kept from Liga fills the price, and the field shows it.
+  // The quote kept from Liga fills the empty price of the copy just offered, and the field shows it.
+  await seen('Preço da carta preenchido com a cotação: R$ 2,40').waitFor();
+  const auto = await page.getByPlaceholder('0,00').inputValue();
+  if (auto !== '2,40') throw new Error('price field after offering a quoted card: "' + auto + '"');
+  // A price cleared by hand stays cleared, with the quote one tap away.
+  await page.getByPlaceholder('0,00').fill('');
   await seen('Usar a cotação: R$ 2,40').click();
   await page.waitForTimeout(300);
   const filled = await page.getByPlaceholder('0,00').inputValue();
@@ -322,8 +329,18 @@ await step('09e-chinese-card', async () => {
   await input.fill('069/132');
   await seen('Só a base internacional tem essa numeração.', false).waitFor(); await seen('1 carta').waitFor();
   if (await page.getByText('Internacional', { exact: true }).filter({ visible: true }).count()) throw new Error('one database: no line under the card');
-  // And a numbering nobody has, from this tab.
+  // And a numbering nobody has, from this tab: Liga Pokémon is asked, and here it has no answer.
   await input.fill('019/208'); await seen('Não achei a 019/208').waitFor();
+  await seen('Perguntando à Liga Pokémon de qual carta ela é', false).waitFor();
+  // A numbering only the store knows: the international cards of the name it gives stand for the print,
+  // which goes in as Chinese with the numbering, whatever the tab.
+  await input.fill('123/124');
+  await seen('Na Liga Pokémon, essa numeração é de Zorua.', false).waitFor(); await seen('2 cartas').waitFor();
+  await seen('Liga · Zorua').first().waitFor(); await seen('Numeração 123/124  ✕').waitFor(); await seen('Marcando como ZH  ✕').waitFor();
+  await shot('09e-asked-liga'); await page.waitForTimeout(400);
+  await seen('Zorua').first().click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Na Liga: Zorua (123/124)').waitFor();
+  await back(); await seen('Numeração 123/124  ✕').waitFor();
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();

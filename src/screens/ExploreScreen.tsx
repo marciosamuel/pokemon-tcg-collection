@@ -1,10 +1,13 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
   cardFromBrief,
+  cardsNamed,
   findByCode,
   findByPrinted,
   findInSet,
@@ -20,6 +23,7 @@ import {
 } from '../api/tcgdex';
 import { useQuotes } from '../api/quotes';
 import { findEverywhere, type PrintHit } from '../api/printed';
+import { LigaNames, lastLigaText, ligaPrintSearch } from '../components/LigaAuto';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
@@ -71,6 +75,10 @@ export function ExploreScreen() {
   // Numbering typed for an Asian print the database does not have ("018/208"). It goes with the
   // international card picked next, so the stores are asked for that print.
   const [print, setPrint] = useState<string | undefined>();
+  // A numbering the databases do not know is asked to Liga Pokémon, whose search finds prints of any language.
+  const [ask, setAsk] = useState<{ print: string; state: 'reading' | 'failed' } | null>(null);
+  // True while `asLang` was chosen by the app, for a numbering no database had; it leaves with that search.
+  const autoLang = useRef(false);
   const markLang = asLang ?? langForDb(db);
   const idx = useOwnedIndex();
   const states = useStore((s) => s.states);
@@ -131,6 +139,11 @@ export function ExploreScreen() {
   const reset = useCallback(() => {
     setQuery('');
     setOpenSet(null);
+    if (autoLang.current) {
+      autoLang.current = false;
+      setAsLang(undefined);
+      setPrint(undefined);
+    }
   }, []);
   useFocusEffect(
     useCallback(() => {
@@ -153,6 +166,7 @@ export function ExploreScreen() {
   useEffect(() => {
     const q = query.trim();
     const my = ++seq.current;
+    setAsk(null);
     if (!q && !openSet) {
       setResults([]);
       setError(null);
@@ -190,6 +204,22 @@ export function ExploreScreen() {
             cards = hits.map((h) => h.card);
             everywhere = Object.fromEntries(hits.map((h) => [h.card.id, h]));
             if (!hits.length || hits.some((h) => h.print)) missed = `${printed[2]}/${printed[3]}`;
+            if (my === seq.current) {
+              // The numbering of the last search is the only one kept; one that was found needs no keeping.
+              setPrint(missed);
+              if (!hits.length) {
+                setAsk({ print: missed!, state: 'reading' });
+                // No database has it: most likely a Chinese print, which is how the card found next goes in.
+                if (db === 'en') {
+                  setAsLang('ZH');
+                  autoLang.current = true;
+                }
+              } else if (autoLang.current) {
+                autoLang.current = false;
+                setAsLang(undefined);
+              }
+            }
+            missed = undefined;
           } else if (printed) {
             name = printed[1].trim();
             cards = await findByPrinted(printed[2], parseInt(printed[3], 10), db);
@@ -246,10 +276,34 @@ export function ExploreScreen() {
     // From a Chinese tab, the Japanese print with the same numbering stands for the Chinese card.
     return hit.lang === 'JP' && db.startsWith('zh') ? 'ZH' : hit.lang;
   };
-  // The numbering typed for an Asian print goes with the international card that stands for it.
+  // The numbering typed for an Asian print goes with the international card that stands for it,
+  // whatever the tab: it is what the stores are asked for. The last one typed wins.
   const keepPrint = (c: Card) => {
     const hit = found?.[c.id];
-    if (print && langOf(c) && !c.db && (!found || hit?.print) && !useQuotes.getState().prints[c.id]) useQuotes.getState().setPrint(c.id, print);
+    if (print && !c.db && (!found || hit?.print)) useQuotes.getState().setPrint(c.id, print);
+  };
+  // What Liga Pokémon calls the numbering: the international cards of that name stand for the print.
+  const onLiga = async (names: string[]) => {
+    const asked = ask?.print;
+    const my = seq.current;
+    const hits: PrintHit[] = [];
+    for (const raw of names.slice(0, 3)) {
+      // The store writes "Mew-VMAX"; the database, "Mew VMAX".
+      const name = raw.replace(/-(V|VMAX|VSTAR|GX|EX)$/, ' $1');
+      let cards = (await cardsNamed(name, 24).catch(() => [] as Card[])).filter((c) => normName(c.name) === normName(name));
+      if (!cards.length) cards = (await searchByLocalName(name, 'PT').catch(() => [] as Card[])).slice(0, 12);
+      for (const card of cards) {
+        if (!hits.some((h) => h.card.id === card.id)) hits.push({ card, source: `Liga · ${raw}`, lang: langForDb(db) ?? 'ZH', print: asked, standsFor: raw });
+      }
+    }
+    if (my !== seq.current) return;
+    const fresh = hits.filter((h) => !results.some((r) => r.id === h.card.id));
+    if (!asked || !fresh.length) return setAsk((a) => (a ? { ...a, state: 'failed' } : a));
+    useStore.getState().upsertCards(fresh.map((h) => h.card));
+    setResults([...results, ...fresh.map((h) => h.card)]);
+    setFound({ ...(found ?? {}), ...Object.fromEntries(fresh.map((h) => [h.card.id, h])) });
+    setPrint(asked);
+    setAsk(null);
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
@@ -305,9 +359,14 @@ export function ExploreScreen() {
   const onlyNumber = !!print && query.trim().replace(/[()\s]/g, '') === print;
   // What the search in every database has to say about its answer.
   const hits = found && !browsing ? results.map((c) => found[c.id]).filter(Boolean) : [];
-  const standIns = Array.from(new Set(hits.map((h) => h.standsFor).filter(Boolean)));
+  const byLiga = (h: PrintHit) => h.source.startsWith('Liga · ');
+  const standIns = Array.from(new Set(hits.filter((h) => !byLiga(h)).map((h) => h.standsFor).filter(Boolean)));
+  const ligaSays = Array.from(new Set(hits.filter(byLiga).map((h) => h.standsFor)));
+  const inBases = hits.filter((h) => !byLiga(h));
   // Where each card came from is only worth a line when the answer mixes databases.
   const mixed = hits.some((h) => h.source !== 'Internacional');
+  const numbered = !!found && !browsing && !!query.trim().match(PRINTED_QUERY);
+  const typedPrint = (query.trim().match(PRINTED_QUERY) ?? []).slice(2, 4).join('/');
   const japanese = hits.some((h) => h.lang === 'JP' && !h.print);
   const standLang = asLang ?? hits.find((h) => h.print)?.lang ?? 'ZH';
 
@@ -351,8 +410,13 @@ export function ExploreScreen() {
       {hits.length ? (
         <View style={{ gap: 6 }}>
           <Muted style={{ fontSize: 12 }}>
-            {mixed ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.'}
-            {standIns.length ? ` A base não tem a figura de ${standIns.join(' nem de ')}, então aparece a versão internacional: ao marcar, ela entra como ${standLang} com a numeração guardada.` : ''}
+            {[
+              !inBases.length ? '' : inBases.some((h) => h.source !== 'Internacional') ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.',
+              standIns.length ? `A base não tem a figura de ${standIns.join(' nem de ')}, então aparece a versão internacional: ao marcar, ela entra como ${standLang} com a numeração guardada.` : '',
+              ligaSays.length ? `Na Liga Pokémon, essa numeração é de ${ligaSays.join(' ou ')}. Abaixo estão as versões internacionais: toque na que tem a mesma figura, e ela entra como ${standLang} com a numeração guardada.` : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </Muted>
           {japanese && !asLang && !db.startsWith('zh') ? (
             <View style={{ flexDirection: 'row' }}>
@@ -366,7 +430,7 @@ export function ExploreScreen() {
           Não está na base em {dbLabel}. Estas são as versões internacionais: a que você marcar entra como {markLang}.
         </Muted>
       ) : null}
-      {print && (markLang || standIns.length) && (!onlyNumber || results.length > 0) ? (
+      {print && (markLang || standIns.length || ligaSays.length) && (!onlyNumber || results.length > 0) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Chip label={`Numeração ${print}  ✕`} color="yellow" active onPress={() => setPrint(undefined)} />
           <Muted style={{ fontSize: 12, flex: 1 }}>{browsing ? 'Agora digite o nome da carta, em português ou inglês.' : 'Fica guardada na carta que você abrir, para a Liga achar essa impressão.'}</Muted>
@@ -448,6 +512,7 @@ export function ExploreScreen() {
   return (
     <Screen>
       {header}
+      {ask?.state === 'reading' ? <LigaNames print={ask.print} onDone={onLiga} /> : null}
       <FlatList
         key="results"
         style={{ flex: 1 }}
@@ -464,26 +529,62 @@ export function ExploreScreen() {
             <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
           ) : error ? (
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
+          ) : onlyNumber || (inSet && db !== 'en') ? (
+            <Empty
+              icon="search"
+              title={inSet ? 'Expansão sem cartas na base' : `Não achei a ${print}`}
+              text={
+                inSet
+                  ? `A base em ${dbLabel} conhece esta expansão, mas ainda não tem as cartas dela. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}.`
+                  : ask?.state === 'reading'
+                    ? 'Nenhuma base tem essa numeração. Perguntando à Liga Pokémon de qual carta ela é…'
+                    : `Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas${ask ? ', e não consegui ler a resposta da Liga' : ''}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${markLang ?? 'ZH'}, com a numeração ${print} guardada para a Liga.`
+              }
+            >
+              {ask?.state === 'reading' ? <ActivityIndicator color={p.link} /> : null}
+              <Button small label="Digitar o nome da carta" icon="search" onPress={() => (inSet ? reset() : setQuery(''))} />
+              {!inSet && print && ask?.state !== 'reading' ? <Button small variant="secondary" icon="link" label={`Ver a ${print} na Liga`} onPress={() => Linking.openURL(ligaPrintSearch(print))} /> : null}
+              {ask?.state === 'failed' && lastLigaText ? (
+                <Pressable
+                  accessibilityLabel="Copiar o que a Liga mostrou"
+                  hitSlop={8}
+                  onPress={async () => {
+                    await Clipboard.setStringAsync(`${ligaPrintSearch(ask.print)}\n${lastLigaText}`);
+                    toast('Texto da página copiado. Cole na conversa para ajustar a leitura.', true);
+                  }}
+                >
+                  <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Copiar o que a Liga mostrou</Body>
+                </Pressable>
+              ) : null}
+            </Empty>
           ) : db !== 'en' ? (
-            onlyNumber || inSet ? (
-              <Empty
-                icon="search"
-                title={inSet ? 'Expansão sem cartas na base' : `Não achei a ${print}`}
-                text={`${inSet ? `A base em ${dbLabel} conhece esta expansão, mas ainda não tem as cartas dela` : 'Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas'}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}${inSet ? '' : `, com a numeração ${print} guardada para a Liga`}.`}
-              >
-                <Button small label="Digitar o nome da carta" icon="search" onPress={() => (inSet ? reset() : setQuery(''))} />
-              </Empty>
-            ) : (
-              <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
-            )
-          ) : onlyNumber ? (
-            <Empty icon="search" title={`Não achei a ${print}`} text="Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas. Confira os números ou busque pelo nome da carta." />
+            <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
           ) : (
             <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217)." />
           )
         }
         ListFooterComponent={
-          db !== 'en' && !intl && !found && !picker && !loading && shown.length ? (
+          numbered && !picker && !loading && shown.length && !ligaSays.length ? (
+            // The card may be a print no database has, under a numbering another card also carries.
+            <View style={{ alignItems: 'center', gap: 8, paddingTop: 24 }}>
+              {ask?.state === 'reading' ? (
+                <>
+                  <ActivityIndicator color={p.link} />
+                  <Muted style={{ textAlign: 'center' }}>Perguntando à Liga Pokémon…</Muted>
+                </>
+              ) : ask?.state === 'failed' ? (
+                <>
+                  <Muted style={{ textAlign: 'center' }}>A Liga não mostrou outra carta com essa numeração.</Muted>
+                  <Button small variant="secondary" icon="link" label={`Ver a ${typedPrint} na Liga`} onPress={() => Linking.openURL(ligaPrintSearch(typedPrint))} />
+                </>
+              ) : (
+                <>
+                  <Muted style={{ textAlign: 'center' }}>Não é nenhuma dessas?</Muted>
+                  <Button small variant="secondary" icon="search" label="Perguntar à Liga Pokémon" onPress={() => setAsk({ print: typedPrint, state: 'reading' })} />
+                </>
+              )}
+            </View>
+          ) : db !== 'en' && !intl && !found && !picker && !loading && shown.length ? (
             <View style={{ alignItems: 'center', gap: 8, paddingTop: 24 }}>
               <Muted style={{ textAlign: 'center' }}>Não achou a sua? A base em {dbLabel} é incompleta.</Muted>
               <Button small variant="secondary" label={`Marcar a versão internacional como ${langForDb(db)}`} icon="globe" onPress={toInternational} />

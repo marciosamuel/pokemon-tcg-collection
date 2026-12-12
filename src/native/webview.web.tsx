@@ -9,7 +9,9 @@ type Props = { source: { uri: string }; onMessage?: (e: WebViewMessageEvent) => 
 
 export const WebView = React.forwardRef<unknown, Props>(function WebView({ source, onMessage, style }, _ref) {
   useEffect(() => {
-    const text = (globalThis as { __PAGE_TEXT__?: string }).__PAGE_TEXT__;
+    // `__PAGE_TEXT_FOR__` answers by address, for the pages that are not the one of a card.
+    const g = globalThis as { __PAGE_TEXT__?: string; __PAGE_TEXT_FOR__?: (uri: string) => string | undefined };
+    const text = g.__PAGE_TEXT_FOR__?.(source.uri) ?? g.__PAGE_TEXT__;
     if (text) onMessage?.({ nativeEvent: { data: JSON.stringify({ text, url: source.uri }) } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.uri]);

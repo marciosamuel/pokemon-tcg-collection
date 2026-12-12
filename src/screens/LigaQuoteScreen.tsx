@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../api/quotes';
-import { READ_PAGE } from '../components/LigaAuto';
+import { READ_PAGE, ligaPrintSearch } from '../components/LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import { useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
@@ -27,6 +27,8 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
   const local = useLocalNames();
   const saved = useQuotes((s) => s.liga[cardId]);
   const [byName, setByName] = useState(false);
+  // The search of the store by the numbering alone, which is how a Chinese print is found there.
+  const [byNumber, setByNumber] = useState(false);
   const [found, setFound] = useState<PagePrice[]>([]);
   const pageText = useRef('');
   const wanted = useQuotes((s) => s.conds[cardId]);
@@ -35,7 +37,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
 
   const liga = useLigaPrint(card);
   const exact = liga.page;
-  const uri = !card ? '' : exact && !byName ? exact : (liga.search ?? ligaUrl(card.name));
+  const uri = !card ? '' : byNumber && liga.print ? ligaPrintSearch(liga.print) : exact && !byName ? exact : (liga.search ?? ligaUrl(card.name));
 
   if (!card) return null;
 
@@ -116,7 +118,8 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {exact ? <Chip label={byName ? `Voltar para ${liga.label}` : 'Não achou? Buscar só pelo nome'} onPress={() => setByName(!byName)} /> : null}
+          {exact && !byNumber ? <Chip label={byName ? `Voltar para ${liga.label}` : 'Não achou? Buscar só pelo nome'} onPress={() => setByName(!byName)} /> : null}
+          {liga.print ? <Chip label={byNumber ? 'Voltar para a página da carta' : `Buscar pelo número ${liga.print}`} onPress={() => setByNumber(!byNumber)} /> : null}
           {/* The text the app read, to paste in the chat when a price or a condition was read wrong. */}
           <Chip
             label="Copiar o texto da página"
