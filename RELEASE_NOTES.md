@@ -1,9 +1,8 @@
-Cotação da Liga Pokémon dentro do app.
+Ajustes na cotação.
 
-- Página da carta: "Cotar na Liga Pokémon" abre a carta na Liga aqui dentro do app, já com nome e numeração
-- Os preços que aparecem na página viram botões (menor, médio, maior e os das ofertas): um toque salva como a cotação da carta; também dá para digitar o valor
-- A cotação da Liga fica salva na carta, com dia e hora, e vale no "Usar a cotação" e no valor da coleção; toque nela para cotar de novo ou apagar
-- A cotação da MYP Cards e o valor da coleção também mostram a última atualização
-- As cotações da Liga entram no backup
+- "Usar a cotação" agora preenche o campo de preço na hora (o valor era guardado, mas o campo continuava vazio)
+- A cotação da MYP Cards saiu: a cotação da carta é a que você pega na Liga Pokémon
+- "Cotar na Liga": os preços da página aparecem do menor para o maior, sem repetir
+- Valor da coleção no Início soma as cartas que você cotou na Liga
 
-Da 1.13.0, para quem pulou: cotação automática pela MYP Cards, preços de fora em reais, valor da coleção e lista de compras da Liga.
+Da 1.14.0, para quem pulou: "Cotar na Liga Pokémon" abre a carta na Liga dentro do app e guarda o preço que você escolher, com dia e hora.

@@ -69,16 +69,6 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
 });
-// MYP Cards search page: one tile per print, with the links, the number, the set code, the stock and the lowest price.
-await page.route('https://mypcards.com/**', (route) => {
-  const u = new URL(route.request().url());
-  const q = (u.searchParams.get('ProdutoSearch[query]') ?? '').toLowerCase();
-  const tiles = u.searchParams.get('page') ? [] : names.flatMap((n, i) => (n.toLowerCase().includes(q) ? [['DLR', 217, 2.3 + i], ['MEG', 132, 10 + i]].map(([code, total, price], k) => {
-    const href = `/pokemon/produto/${1000 + i * 2 + k}/${n.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-    return `<div class="tile"><a href="${href}"><img alt="${n}"/></a><h3><a href="${href}">${n.replace("'", '&#039;')} (${String(60 + i).padStart(3, '0')}/${total})</a></h3><p>${n} ${code}</p><span>${7 + k} un</span> Un. <strong>R$ ${price.toFixed(2).replace('.', ',')}</strong><a class="btn" href="${href}">Ver ofertas</a></div>`;
-  }) : []));
-  route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: `<html><body><h2>Cartas Avulsas</h2>${tiles.join('')}<footer>fim</footer></body></html>` });
-});
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
@@ -116,12 +106,16 @@ await step('04b-quick-menu', async () => {
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
-await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('Menor preço na MYP Cards · 7 unidades · atualizada hoje às', { exact: false }).waitFor(); await page.getByText('R$ 10,30', { exact: false }).first().waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
+await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
 await step('05b-liga-quote', async () => {
   // Liga Pokémon is quoted by hand: its page opens inside the app and the prices in it turn into buttons.
   await tapSeen('Cotar na Liga Pokémon'); await seen('Cotar na Liga').waitFor();
   await seen('?view=cards/card&card=Honchkrow%20(068%2F217)&num=068', false).waitFor();
   await seen('Menor R$ 2,40').waitFor(); await seen('Maior R$ 9,90').waitFor(); await shot('05b-liga-page');
+  // The buttons go from the cheapest to the dearest, each value once.
+  const chips = await page.getByText(/R\$\s[\d.,]+$/).filter({ visible: true }).allInnerTexts();
+  const values = chips.map((t) => parseFloat(t.replace(/.*R\$\s*/, '').replace('.', '').replace(',', '.')));
+  if (values.length !== 4 || values.some((v, i) => i && v < values[i - 1])) throw new Error('prices not sorted: ' + chips.join(' | '));
   await tapSeen('Médio R$ 3,10');
   await seen('Liga Pokémon · cotada por você hoje às', false).waitFor(); await seen('R$ 3,10').first().waitFor();
   // Typing a price by hand replaces it.
@@ -134,6 +128,11 @@ await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
   await page.getByLabel('Aumentar').nth(1).click();
   await page.getByText('NM', { exact: true }).click();
+  // The quote kept from Liga fills the price, and the field shows it.
+  await seen('Usar a cotação: R$ 4,50').click();
+  await page.waitForTimeout(300);
+  const filled = await page.getByPlaceholder('0,00').inputValue();
+  if (filled !== '4,50') throw new Error('price field after "Usar a cotação": "' + filled + '"');
   await page.getByPlaceholder('0,00').fill('12,50');
   await page.getByText('Estado: NM, praticamente nova').waitFor();
   await page.getByText('Foil', { exact: true }).click();
@@ -515,13 +514,11 @@ await step('11i-share-in-pages', async () => {
   await tapSeen('9'); await seen('Imagem 2 de 2', false).waitFor();
 });
 await step('11j-collection-value', async () => {
-  // The whole collection is quoted in reais, one card after the other.
+  // The cards quoted at Liga Pokémon add up on the home screen.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await seen('Valor da coleção').waitFor();
-  // Cards opened earlier in this run are already quoted, so the button may read either way.
-  await page.getByText(/^(Atualizar|Cotar agora)$/).filter({ visible: true }).last().click();
-  await page.getByText(/(\d+) de \1 cartas com preço\./).filter({ visible: true }).last().waitFor({ timeout: 60000 });
-  await seen('≈ R$', false).first().waitFor(); await seen('Última atualização: hoje às', false).waitFor();
+  await seen('Pelas suas cotações da Liga: 1 de', false).waitFor(); await seen('Última atualização: hoje às', false).waitFor();
+  await seen('≈ R$ 22,50').waitFor();
   await shot('11j-value');
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });

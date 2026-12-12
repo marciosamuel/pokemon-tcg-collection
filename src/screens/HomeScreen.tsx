@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bestQuote, quoteAll, stopQuotes, useQuotes, useSweep } from '../api/quotes';
+import { useQuotes } from '../api/quotes';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
@@ -133,43 +133,26 @@ function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; ti
   );
 }
 
-/** What the collection is worth in reais, by the lowest price of each card at MYP Cards. */
+/** What the collection is worth in reais, by the prices the person kept from Liga Pokémon. */
 function CollectionValue() {
   const p = usePalette();
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
-  const quotes = useQuotes((s) => s.byCard);
   const liga = useQuotes((s) => s.liga);
-  const worth = (id: string) => bestQuote({ byCard: quotes, liga }, id)?.brl;
-  const sweep = useSweep();
-  // Asian prints have no price in the Brazilian stores.
-  const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && !c.db && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
-  const priced = mine.filter((c) => worth(c.id) !== undefined);
-  const total = priced.reduce((a, c) => a + worth(c.id)! * (idx.get(c.id)?.qty ?? 0), 0);
-  const asked = mine.filter((c) => quotes[c.id] || liga[c.id]).length;
-  // The newest quote among the cards counted tells how fresh the total is.
-  const latest = Math.max(0, ...priced.map((c) => Math.max(liga[c.id]?.at ?? 0, quotes[c.id]?.at ?? 0)));
+  const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
+  const priced = mine.filter((c) => liga[c.id]);
   if (!mine.length) return null;
+  const total = priced.reduce((a, c) => a + liga[c.id].brl * (idx.get(c.id)?.qty ?? 0), 0);
+  // The newest quote among the cards counted tells how fresh the total is.
+  const latest = Math.max(0, ...priced.map((c) => liga[c.id].at));
   return (
-    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Muted style={{ fontSize: 12 }}>Valor da coleção</Muted>
-          <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{priced.length ? `≈ ${fmtBRL(total)}` : 'Ainda sem cotação'}</Text>
-        </View>
-        {sweep.running ? (
-          <Button small variant="secondary" label="Parar" onPress={stopQuotes} />
-        ) : (
-          <Button small variant={asked ? 'secondary' : 'primary'} icon="refresh" label={asked ? 'Atualizar' : 'Cotar agora'} onPress={() => quoteAll(mine)} />
-        )}
-      </View>
-      {sweep.running ? <ProgressBar value={sweep.done} total={sweep.total} label={false} /> : null}
+    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 6 }}>
+      <Muted style={{ fontSize: 12 }}>Valor da coleção</Muted>
+      {priced.length ? <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{`≈ ${fmtBRL(total)}`}</Text> : null}
       <Muted style={{ fontSize: 12 }}>
-        {sweep.running
-          ? `Cotando ${sweep.done} de ${sweep.total}. Pode continuar usando o app.`
-          : asked
-            ? `Pela sua cotação da Liga ou pelo menor preço na MYP Cards. ${priced.length} de ${count(mine.length, 'carta', 'cartas')} com preço${asked < mine.length ? `, ${mine.length - asked} ainda sem cotar` : ''}.${latest ? ` Última atualização: ${stamp(latest)}.` : ''}`
-            : `Busca o menor preço de cada carta na MYP Cards, uma por vez. Leva uns ${Math.max(1, Math.round((mine.length * 3) / 60))} min para ${count(mine.length, 'carta', 'cartas')}.`}
+        {priced.length
+          ? `Pelas suas cotações da Liga: ${priced.length} de ${count(mine.length, 'carta cotada', 'cartas cotadas')}. Última atualização: ${stamp(latest)}.`
+          : 'Abra uma carta e toque em "Cotar na Liga Pokémon". O valor das cartas cotadas aparece aqui.'}
       </Muted>
     </View>
   );

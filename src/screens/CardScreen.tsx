@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brlRates, mypQuote, mypReport, useQuotes } from '../api/quotes';
+import { brlRates, useQuotes } from '../api/quotes';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
@@ -16,7 +16,7 @@ import { useLocalNames } from '../local';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
-import { cardCode, categoryLabel, count, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
+import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -53,6 +53,13 @@ function priceRows(pricing?: Pricing, rates?: { USD: number; EUR: number } | nul
 function PriceInput({ value, onChange }: { value?: number; onChange: (v?: number) => void }) {
   const p = usePalette();
   const [text, setText] = useState(value ? String(value).replace('.', ',') : '');
+  // A price set from outside the field ("Usar a cotação") has to show in it; what is being typed stays as typed.
+  useEffect(() => {
+    const typed = parseFloat(text.replace(/\./g, '').replace(',', '.'));
+    const shown = Number.isFinite(typed) && typed > 0 ? Math.round(typed * 100) / 100 : undefined;
+    if (shown !== value) setText(value ? value.toFixed(2).replace('.', ',') : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Muted>Preço por carta</Muted>
@@ -138,23 +145,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     };
   }, [cardId, local.lang, international]);
 
-  // Price in reais: the lowest one at MYP Cards, asked for as the page opens and kept for a day.
-  const quoted = useQuotes((s) => s.byCard[cardId]);
+  // Price in reais: the one the person kept from Liga Pokémon; the prices from abroad are converted.
   const ligaQuote = useQuotes((s) => s.liga[cardId]);
-  const [quoting, setQuoting] = useState(false);
-  const [quoteFailed, setQuoteFailed] = useState(false);
   const [rates, setRates] = useState<{ USD: number; EUR: number } | null>(null);
-  const askQuote = (force = false) => {
-    const c = useStore.getState().cards[cardId];
-    if (!c || c.db) return;
-    setQuoting(true);
-    setQuoteFailed(false);
-    mypQuote(c, force)
-      .catch(() => setQuoteFailed(true))
-      .finally(() => setQuoting(false));
-  };
   useEffect(() => {
-    askQuote();
     let alive = true;
     brlRates().then((r) => alive && setRates(r));
     return () => {
@@ -240,9 +234,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     setWant(cardId, next);
     toast(`Quero ${next}`);
   };
-  const quote = quoted?.quote ?? null;
-  // What the card goes by when a price is needed: the one kept from Liga, or else the one from MYP.
-  const going = ligaQuote?.brl ?? quote?.brl;
+  const going = ligaQuote?.brl;
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
@@ -504,52 +496,6 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Icon name="chevron" size={18} color={p.muted} />
           </Pressable>
         ) : null}
-        {card.db ? null : quote ? (
-          <Pressable
-            accessibilityLabel={`Cotação na MYP Cards: ${fmtBRL(quote.brl)}. Abrir as ofertas.`}
-            onPress={() => Linking.openURL(quote.url)}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface2, borderRadius: 14, padding: 12, opacity: pressed ? 0.75 : 1 })}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(quote.brl)}</Text>
-              <Muted style={{ fontSize: 12 }}>
-                {['Menor preço na MYP Cards', quote.units ? count(quote.units, 'unidade', 'unidades') : '', quote.exact ? '' : 'confira a edição', quoted ? `atualizada ${stamp(quoted.at)}` : ''].filter(Boolean).join(' · ')}
-              </Muted>
-            </View>
-            <Icon name="chevron" size={18} color={p.muted} />
-          </Pressable>
-        ) : quoting ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <ActivityIndicator color={p.link} />
-            <Muted>Buscando o preço na MYP Cards…</Muted>
-          </View>
-        ) : (
-          <Muted>{quoteFailed ? 'Não deu para ler a MYP Cards agora.' : 'A MYP Cards não tem esta carta à venda agora.'}</Muted>
-        )}
-        {!card.db && !quoting ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
-            <Pressable accessibilityLabel="Atualizar a cotação" hitSlop={8} onPress={() => askQuote(true)}>
-              <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>{quote ? 'Atualizar o preço da MYP' : quoted ? `Procurada ${stamp(quoted.at)}. Procurar de novo` : 'Tentar de novo'}</Body>
-            </Pressable>
-            {!quote ? (
-              <Pressable accessibilityLabel="Abrir a busca na MYP Cards" hitSlop={8} onPress={() => Linking.openURL(mypUrl(card.name))}>
-                <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Abrir a busca na MYP</Body>
-              </Pressable>
-            ) : null}
-            {!quote && mypReport().includes('http') ? (
-              <Pressable
-                accessibilityLabel="Copiar o relatório da busca"
-                hitSlop={8}
-                onPress={async () => {
-                  await Clipboard.setStringAsync(`${card.name} ${cardCode(card)}\n${mypReport()}`);
-                  toast('Relatório copiado. Cole na conversa para ajustar a leitura.', true);
-                }}
-              >
-                <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Copiar relatório da busca</Body>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
         {/* Liga Pokémon does not let an app read its prices: the person reads them on its page, opened here. */}
         {!ligaQuote ? (
           <>
@@ -565,6 +511,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Body style={{ fontWeight: '600' }}>{r.value}</Body>
           </View>
         ))}
+        <Pressable accessibilityLabel="Ver na MYP Cards" hitSlop={8} onPress={() => Linking.openURL(mypUrl(card.name))}>
+          <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Ver também na MYP Cards</Body>
+        </Pressable>
       </Card_>
 
       {inDecks.length ? (

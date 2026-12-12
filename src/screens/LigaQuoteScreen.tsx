@@ -64,8 +64,11 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
       const { text: page } = JSON.parse(e.nativeEvent.data) as { text?: string };
-      const prices = pagePrices(page ?? '');
-      if (prices.length) setFound(prices);
+      const prices = pagePrices(page ?? '', 40);
+      // From the cheapest up, one button per value; a value with a name (menor, médio, maior) keeps it.
+      const byValue = new Map<number, { label?: string; value: number }>();
+      for (const x of prices) if (!byValue.has(x.value) || (x.label && !byValue.get(x.value)!.label)) byValue.set(x.value, x);
+      if (prices.length) setFound(Array.from(byValue.values()).sort((a, b) => a.value - b.value).slice(0, 24));
     } catch {
       // Not a message of ours.
     }
@@ -94,7 +97,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
         </View>
         {found.length ? (
           <>
-            <Muted style={{ fontSize: 12 }}>Preços que aparecem na página. Toque no que vale para a sua carta:</Muted>
+            <Muted style={{ fontSize: 12 }}>Preços da página, do menor para o maior. Toque no que vale para a sua carta:</Muted>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
               {found.map((f, i) => (
                 <Chip key={`${f.value}-${i}`} color="green" label={`${f.label ? `${f.label} ` : ''}${fmtBRL(f.value)}`} onPress={() => save(f.value)} />
