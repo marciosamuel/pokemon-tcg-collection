@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
   cardFromBrief,
+  cardsNamed,
   findByCode,
   findByPrinted,
   findInSet,
@@ -19,6 +20,7 @@ import {
   type SetBrief,
 } from '../api/tcgdex';
 import { useQuotes } from '../api/quotes';
+import { wikiPrints } from '../api/wiki';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
@@ -65,6 +67,8 @@ export function ExploreScreen() {
   const [fromJa, setFromJa] = useState(false);
   // Set when a name was not in the Asian database and the international prints are shown instead.
   const [intl, setIntl] = useState(false);
+  // What a numbering turned out to be, from the set lists of the wiki ("Iron Leaves ex, de Terastal Gathering").
+  const [wiki, setWiki] = useState('');
   // Numbering typed for an Asian print the database does not have ("018/208"). It goes with the
   // international card picked next, so the stores are asked for that print.
   const [print, setPrint] = useState<string | undefined>();
@@ -162,6 +166,12 @@ export function ExploreScreen() {
         if (!q && openSet) {
           const set = await getSet(openSet.id, db);
           cards = await Promise.all(set.cards.map((b) => cardFromBrief(b, set.name, db)));
+          // The notes about a search do not belong to the cards of a set.
+          if (my === seq.current) {
+            setFromJa(false);
+            setIntl(false);
+            setWiki('');
+          }
         } else {
           const m = q.match(CODE_QUERY);
           const printed = q.match(PRINTED_QUERY);
@@ -169,20 +179,36 @@ export function ExploreScreen() {
           let ja = false;
           let international = false;
           let missed: string | undefined;
+          let told = '';
+          let asian = false;
           if (m) {
             const hit = db === 'en' ? await findByCode(m[1], m[2]) : await findInSet(m[1], m[2], db);
             if (hit) cards = [hit];
           } else if (printed) {
             name = printed[1].trim();
             cards = await findByPrinted(printed[2], parseInt(printed[3], 10), db);
-            // Chinese prints keep the numbering of the Japanese set, which the database knows better.
-            if (!cards.length && db.startsWith('zh')) {
+            // Chinese prints often keep the numbering of the Japanese set, which the database knows better.
+            // With a name before the numbering, the name search below is the better second try.
+            if (!cards.length && db !== 'ja' && (db !== 'en' || !name)) {
               cards = await findByPrinted(printed[2], parseInt(printed[3], 10), 'ja');
               ja = cards.length > 0;
             }
-            const named = name && db === 'en' ? cards.filter((c) => normName(c.name).includes(normName(name))) : [];
+            const named = name && db === 'en' && !ja ? cards.filter((c) => normName(c.name).includes(normName(name))) : [];
             if (named.length) cards = named;
-            if (!cards.length && db !== 'en') missed = `${printed[2]}/${printed[3]}`;
+            // No database has it: the set lists of the wiki tell which card carries that numbering,
+            // and its international prints stand for it.
+            if (!cards.length && !name) {
+              const all = await wikiPrints(printed[2], printed[3]).catch(() => []);
+              // From a Chinese tab, the sets released in Asia are the ones meant.
+              const prints = db.startsWith('zh') && all.some((x) => x.asian) ? all.filter((x) => x.asian) : all;
+              const names = Array.from(new Set(prints.map((x) => x.name))).slice(0, 4);
+              for (const n of names) cards.push(...(await cardsNamed(n).catch(() => [])));
+              if (prints.length) {
+                told = prints.map((x) => `${x.name} (${x.set})`).join(' ou ');
+                asian = prints.some((x) => x.asian);
+              }
+            }
+            if (!cards.length || told) missed = db !== 'en' || told ? `${printed[2]}/${printed[3]}` : undefined;
           }
           if (!cards.length && name) {
             let briefs = await searchByName(name, 120, db);
@@ -201,7 +227,10 @@ export function ExploreScreen() {
           if (my === seq.current) {
             setFromJa(ja);
             setIntl(international);
+            setWiki(told);
             if (missed) setPrint(missed);
+            // A print of an Asian set found from the international or the Japanese tab is kept as Chinese.
+            if (told && asian && !db.startsWith('zh')) setAsLang('ZH');
           }
         }
         if (my !== seq.current) return;
@@ -307,14 +336,28 @@ export function ExploreScreen() {
       ) : null}
       {db !== 'en' && !inSet ? <Muted style={{ fontSize: 12 }}>Busque pelo nome em inglês, no idioma da carta, pelo código (SV9 001) ou pela numeração impressa (121/103).</Muted> : null}
       {fromJa && !browsing && results.length ? (
-        <Muted style={{ fontSize: 12 }}>Esta carta não está na base chinesa. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang}.</Muted>
+        <View style={{ gap: 6 }}>
+          <Muted style={{ fontSize: 12 }}>
+            Esta numeração não está na base {db === 'en' ? 'internacional' : 'chinesa'}. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang ?? 'JP'}.
+          </Muted>
+          {db === 'en' && !asLang ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip label="A minha é chinesa: marcar como ZH" onPress={() => setAsLang('ZH')} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {wiki && !browsing && results.length ? (
+        <Muted style={{ fontSize: 12 }}>
+          Pela numeração, é {wiki}. A base não tem essa impressão: abaixo estão as versões internacionais{markLang ? `, e a que você marcar entra como ${markLang} com a numeração guardada` : ''}.
+        </Muted>
       ) : null}
       {intl && !browsing && results.length ? (
         <Muted style={{ fontSize: 12 }}>
           Não está na base em {dbLabel}. Estas são as versões internacionais: a que você marcar entra como {markLang}.
         </Muted>
       ) : null}
-      {print && markLang && !onlyNumber ? (
+      {print && markLang && (!onlyNumber || results.length > 0) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Chip label={`Numeração ${print}  ✕`} color="yellow" active onPress={() => setPrint(undefined)} />
           <Muted style={{ fontSize: 12, flex: 1 }}>{browsing ? 'Agora digite o nome da carta, em português ou inglês.' : 'Fica guardada na carta que você abrir, para a Liga achar essa impressão.'}</Muted>
@@ -429,7 +472,7 @@ export function ExploreScreen() {
           )
         }
         ListFooterComponent={
-          db !== 'en' && !intl && !picker && !loading && shown.length ? (
+          db !== 'en' && !intl && !wiki && !picker && !loading && shown.length ? (
             <View style={{ alignItems: 'center', gap: 8, paddingTop: 24 }}>
               <Muted style={{ textAlign: 'center' }}>Não achou a sua? A base em {dbLabel} é incompleta.</Muted>
               <Button small variant="secondary" label={`Marcar a versão internacional como ${langForDb(db)}`} icon="globe" onPress={toInternational} />

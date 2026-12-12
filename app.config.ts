@@ -38,7 +38,25 @@ const config: ExpoConfig = {
       },
     ],
     ['react-native-share', { android: ['com.whatsapp', 'com.whatsapp.w4b'] }],
-    ['expo-build-properties', { android: { buildArchs: ['arm64-v8a', 'armeabi-v7a'] } }],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          buildArchs: ['arm64-v8a', 'armeabi-v7a'],
+          // Release builds are shrunk by R8, which drops the constructors ML Kit finds by reflection:
+          // the text recognizer then fails with "getClass() on a null object reference". These keep it whole.
+          extraProguardRules: [
+            '-keep class * implements com.google.firebase.components.ComponentRegistrar { *; }',
+            '-keep class com.google.firebase.components.** { *; }',
+            '-keep class com.google.mlkit.** { *; }',
+            '-keep class com.google.android.gms.internal.mlkit_** { *; }',
+            '-keep class com.google.android.libraries.vision.** { *; }',
+            '-keep class com.google.android.odml.** { *; }',
+            '-keep class com.rnmlkit.** { *; }',
+          ].join('\n'),
+        },
+      },
+    ],
   ],
 };
 

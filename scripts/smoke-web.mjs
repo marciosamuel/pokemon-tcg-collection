@@ -69,6 +69,14 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
 });
+// Bulbapedia: its search finds the set page that lists a numbering, and the page has the set list.
+await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
+  const u = new URL(route.request().url());
+  const body = u.searchParams.get('list') === 'search'
+    ? { query: { search: (u.searchParams.get('srsearch') ?? '').includes('"018/208"') ? [{ title: 'Terastal Gathering (ATCG)' }] : [] } }
+    : { parse: { wikitext: { '*': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}' } } };
+  route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+});
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
@@ -261,7 +269,7 @@ await step('09e-chinese-card', async () => {
   // The numbering printed on a Chinese card is answered by the Japanese print, marked as Chinese.
   await tapSeen('Chinês simplificado'); await seen('Set JA').waitFor();
   await input.fill('121/103');
-  await seen('Esta carta não está na base chinesa', false).waitFor(); await seen('メタモン').waitFor();
+  await seen('Esta numeração não está na base chinesa', false).waitFor(); await seen('メタモン').waitFor();
   await shot('09e-japanese-print');
   await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
   await page.getByLabel(/^Tenho: \d+/).click(); await seen('Tenho 1').waitFor();
@@ -274,20 +282,32 @@ await step('09e-chinese-card', async () => {
   await seen('(ZH)', false).waitFor(); await shot('09e-mark-as-chinese'); await seen('(ZH)', false).click();
   await seen('Absol: tenho', false).waitFor();
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
-  // A numbering of a set the Chinese database has no cards for: it is kept and goes with the card found by name.
-  await input.fill('018/208');
-  await seen('Não achei a 018/208').waitFor(); await shot('09e-numbering-missed');
+  // A numbering nobody knows: it is kept and goes with the card found by name.
+  await input.fill('019/208');
+  await seen('Não achei a 019/208').waitFor(); await shot('09e-numbering-missed');
   await tapSeen('Digitar o nome da carta');
-  await seen('Numeração 018/208  ✕').waitFor(); await seen('Agora digite o nome da carta, em português ou inglês.').waitFor();
+  await seen('Numeração 019/208  ✕').waitFor(); await seen('Agora digite o nome da carta, em português ou inglês.').waitFor();
   await input.fill('Absol'); await seen('Absol').waitFor(); await page.waitForTimeout(400);
   await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
-  await seen('Na Liga: Absol (018/208)').waitFor();
+  await seen('Na Liga: Absol (019/208)').waitFor();
   const kept = await page.getByLabel('Numeração da sua impressão').filter({ visible: true }).inputValue();
-  if (kept !== '018/208') throw new Error('numbering not kept: ' + kept);
+  if (kept !== '019/208') throw new Error('numbering not kept: ' + kept);
   await shot('09e-chinese-print');
-  await back(); await tapSeen('Numeração 018/208  ✕');
+  await back(); await tapSeen('Numeração 019/208  ✕');
+  await page.getByText('Numeração 019/208  ✕').waitFor({ state: 'detached' });
+  // A numbering of a simplified Chinese set, which no card database has: the set list of the wiki
+  // says which card it is, and the international prints of that card come up.
+  await input.fill('018/208');
+  await seen('Pela numeração, é Absol (Terastal Gathering).', false).waitFor(); await seen('Absol').waitFor();
+  await seen('Numeração 018/208  ✕').waitFor(); await shot('09e-chinese-numbering');
+  // The same from the international tab, where the card is then kept as Chinese.
+  await tapSeen('Português · internacional'); await seen('Delta Reign').waitFor();
+  await input.fill('018/208');
+  await seen('Pela numeração, é Absol (Terastal Gathering).', false).waitFor(); await seen('Marcando como ZH  ✕').waitFor();
+  await shot('09e-chinese-from-international');
+  // Without a language to mark, the numbering has nowhere to go and its chip leaves too.
+  await tapSeen('Marcando como ZH  ✕'); await page.getByText('Marcando como ZH  ✕').waitFor({ state: 'detached' });
   await page.getByText('Numeração 018/208  ✕').waitFor({ state: 'detached' });
-  await tapSeen('Português · internacional');
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();

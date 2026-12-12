@@ -1,6 +1,8 @@
-Passar de uma carta para a outra sem voltar.
+Escanear consertado e carta chinesa pela numeração.
 
-- Página da carta: setas ao lado da figura, ou arrastar a figura para o lado, levam à carta seguinte ou anterior da lista de onde você veio (busca, expansão, coleção, fichário, deck, cartas escaneadas)
-- O topo mostra em que carta você está ("3 de 40"), e "voltar" continua levando direto para a lista
+- Escanear: o erro "Não deu para ler a foto" foi corrigido (o leitor de texto estava sendo cortado na montagem do APK)
+- Buscar pela numeração funciona em qualquer idioma selecionado: se a numeração não está na base escolhida, o app procura na japonesa, que as chinesas costumam seguir (Ditto 121/103, Uxie 148/103)
+- Chinês simplificado com numeração própria (018/208): o app descobre qual é a carta pela lista da expansão na Bulbapedia e mostra as versões internacionais, que entram como ZH com a numeração guardada para a Liga
+- Escanear também reconhece carta japonesa ou chinesa pela numeração do rodapé
 
-Da 1.15.0, para quem pulou: cotação da Liga lida sozinha e pelo estado da carta (M, NM, SP, MP, HP, D), idiomas da Busca sempre à vista, carta chinesa fora da base entra pela versão internacional com a numeração dela guardada para a Liga.
+Da 1.16.0, para quem pulou: setas e arrastar na página da carta levam à carta seguinte ou anterior da lista de onde você veio.

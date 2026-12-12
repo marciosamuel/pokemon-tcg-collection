@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuotes } from '../api/quotes';
 import { Icon } from '../components/Icon';
 import { alert } from '../components/Dialog';
 import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title, toast } from '../components/ui';
@@ -45,9 +46,14 @@ export function ScanScreen() {
       const out = await scanCard(res.assets[0].uri);
       useStore.getState().upsertCards(out.hits.map((h) => h.card));
       setHits(out.hits);
+      // A print known only by the lists of Asian sets is a Chinese card.
+      if (out.hits.some((h) => h.print)) setLang('ZH');
       setGuesses(nameGuesses(out.text.split('\n')).slice(0, 4));
     } catch (e) {
-      alert('Não deu para ler a foto', (e as Error).message);
+      // An error of the phone's text reader comes with where it happened, which is what tells the cause.
+      const frames = (e as { cause?: { stackElements?: { className?: string; methodName?: string; lineNumber?: number }[] } }).cause?.stackElements ?? [];
+      const where = frames.slice(0, 3).map((f) => `${f.className?.split('.').slice(-2).join('.')}.${f.methodName}:${f.lineNumber}`).join(' < ');
+      alert('Não deu para ler a foto', `${(e as Error).message}${where ? `\n\n${where}` : ''}`);
     } finally {
       setBusy(false);
     }
@@ -55,6 +61,8 @@ export function ScanScreen() {
 
   const add = (hit: ScanHit, what: 'have' | 'want' | 'trade') => {
     const s = useStore.getState();
+    // The numbering of a Chinese or Japanese print goes with the international card, for the stores.
+    if (hit.print && (lang === 'ZH' || lang === 'JP' || lang === 'KO') && !useQuotes.getState().prints[hit.card.id]) useQuotes.getState().setPrint(hit.card.id, hit.print);
     if (what === 'have') s.addOwned(hit.card.id, lang, 1);
     else if (what === 'trade') s.addTrade(hit.card.id, lang, 1);
     else s.addWant(hit.card.id, 1);

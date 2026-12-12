@@ -51,5 +51,5 @@ npx expo prebuild --platform android   # gera a pasta android/
 npx expo run:android                   # precisa do Android SDK
 ```
 
-Dados e imagens das cartas vêm da [TCGdex](https://tcgdex.dev). App não oficial, sem vínculo com
+Dados e imagens das cartas vêm da [TCGdex](https://tcgdex.dev). Para numerações que a TCGdex não tem (expansões do chinês simplificado), o app consulta na hora as listas de expansão da [Bulbapedia](https://bulbapedia.bulbagarden.net) (CC BY-NC-SA), sem guardar esses dados no repositório. App não oficial, sem vínculo com
 The Pokémon Company, Nintendo, Creatures ou GAME FREAK.

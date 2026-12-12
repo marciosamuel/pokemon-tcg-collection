@@ -512,6 +512,13 @@ export async function englishName(card: Pick<Card, 'name' | 'dexId' | 'db'>): Pr
   return [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0]?.[0];
 }
 
+/** International cards with exactly this English name ("Iron Leaves ex"), newest first as the database lists them. */
+export async function cardsNamed(name: string, limit = 40): Promise<Card[]> {
+  const briefs = await searchByName(name, limit);
+  const exact = briefs.filter((b) => normName(b.name) === normName(name));
+  return Promise.all((exact.length ? exact : briefs).map((b) => cardFromBrief(b)));
+}
+
 /** Sets whose official printed count equals `total` (for "123/217" style numbers). */
 export async function setsWithOfficialCount(total: number): Promise<SetBrief[]> {
   const sets = await listSets();
