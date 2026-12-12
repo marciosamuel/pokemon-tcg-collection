@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { quoteAll, stopQuotes, useQuotes, useSweep } from '../api/quotes';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
@@ -13,6 +14,7 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
+import { count, fmtBRL } from '../utils/format';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
 
 function BinderTile({ list }: { list: UserList }) {
@@ -131,6 +133,44 @@ function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; ti
   );
 }
 
+/** What the collection is worth in reais, by the lowest price of each card at MYP Cards. */
+function CollectionValue() {
+  const p = usePalette();
+  const idx = useOwnedIndex();
+  const cards = useStore((s) => s.cards);
+  const quotes = useQuotes((s) => s.byCard);
+  const sweep = useSweep();
+  // Asian prints have no price in the Brazilian stores.
+  const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && !c.db && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
+  const priced = mine.filter((c) => quotes[c.id]?.quote);
+  const total = priced.reduce((a, c) => a + (quotes[c.id]!.quote!.brl * (idx.get(c.id)?.qty ?? 0)), 0);
+  const asked = mine.filter((c) => quotes[c.id]).length;
+  if (!mine.length) return null;
+  return (
+    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Muted style={{ fontSize: 12 }}>Valor da coleção</Muted>
+          <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{priced.length ? `≈ ${fmtBRL(total)}` : 'Ainda sem cotação'}</Text>
+        </View>
+        {sweep.running ? (
+          <Button small variant="secondary" label="Parar" onPress={stopQuotes} />
+        ) : (
+          <Button small variant={asked ? 'secondary' : 'primary'} icon="refresh" label={asked ? 'Atualizar' : 'Cotar agora'} onPress={() => quoteAll(mine)} />
+        )}
+      </View>
+      {sweep.running ? <ProgressBar value={sweep.done} total={sweep.total} label={false} /> : null}
+      <Muted style={{ fontSize: 12 }}>
+        {sweep.running
+          ? `Cotando ${sweep.done} de ${sweep.total}. Pode continuar usando o app.`
+          : asked
+            ? `Menor preço de cada carta na MYP Cards. ${priced.length} de ${count(mine.length, 'carta', 'cartas')} com preço${asked < mine.length ? `, ${mine.length - asked} ainda sem cotar` : ''}.`
+            : `Busca o menor preço de cada carta na MYP Cards, uma por vez. Leva uns ${Math.max(1, Math.round((mine.length * 3) / 60))} min para ${count(mine.length, 'carta', 'cartas')}.`}
+      </Muted>
+    </View>
+  );
+}
+
 export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
@@ -228,6 +268,7 @@ export function HomeScreen() {
           <Stat value={stats.want} label="quero ter" color={p.dark ? '#4C8DFF' : '#2F5BFF'} view="want" />
           <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="trade" />
         </View>
+        <CollectionValue />
 
         {stats.total === 0 ? (
           <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 16, gap: 14 }}>

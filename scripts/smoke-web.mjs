@@ -67,6 +67,17 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
 });
+// MYP Cards search page: one tile per print, with the links, the number, the set code, the stock and the lowest price.
+await page.route('https://mypcards.com/**', (route) => {
+  const u = new URL(route.request().url());
+  const q = (u.searchParams.get('ProdutoSearch[query]') ?? '').toLowerCase();
+  const tiles = u.searchParams.get('page') ? [] : names.flatMap((n, i) => (n.toLowerCase().includes(q) ? [['DLR', 217, 2.3 + i], ['MEG', 132, 10 + i]].map(([code, total, price], k) => {
+    const href = `/pokemon/produto/${1000 + i * 2 + k}/${n.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+    return `<div class="tile"><a href="${href}"><img alt="${n}"/></a><h3><a href="${href}">${n.replace("'", '&#039;')} (${String(60 + i).padStart(3, '0')}/${total})</a></h3><p>${n} ${code}</p><span>${7 + k} un</span> Un. <strong>R$ ${price.toFixed(2).replace('.', ',')}</strong><a class="btn" href="${href}">Ver ofertas</a></div>`;
+  }) : []));
+  route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: `<html><body><h2>Cartas Avulsas</h2>${tiles.join('')}<footer>fim</footer></body></html>` });
+});
+await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
 await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
@@ -101,9 +112,9 @@ await step('04b-quick-menu', async () => {
   await hold(); await tapSeen('Tirar de Quero'); await seen('Ultra Ball saiu de Quero').waitFor();
   await hold(); await seen('Abrir a carta').waitFor(); await shot('04b-quick-menu-open'); await tapSeen('Cancelar');
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
-  if (await page.getByText('Preço de referência').filter({ visible: true }).count()) throw new Error('the long press should not open the card');
+  if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
-await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Preço de referência').waitFor(); await page.getByText('A Liga abre direto em Honchkrow (068/217).').waitFor(); });
+await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('Menor preço na MYP Cards · 7 unidades').waitFor(); await page.getByText('R$ 10,30', { exact: false }).first().waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); await page.getByText('A Liga abre direto em Honchkrow (068/217).').waitFor(); });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
@@ -351,7 +362,13 @@ await step('10b10-shopping-list', async () => {
 });
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
-await step('11-share', async () => { await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor(); });
+await step('11-share', async () => {
+  await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor();
+  // The same list, in the format of the shopping list of Liga Pokémon: Portuguese name and printed number.
+  await tapSeen('Copiar para a Lista de Compras da Liga'); await seen('Lista copiada. Cole na Lista de Compras da Liga.').waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  for (const line of ['1 Ordens do Chefe (065/217)', '1 Hydreigon (073/217)']) if (!text.split('\n').includes(line)) throw new Error('Liga list without "' + line + '": ' + text);
+});
 await step('11b-binder-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Importar lista', { exact: true }).last().click();
@@ -456,7 +473,7 @@ await step('11h-hold-everywhere', async () => {
   await hold(seen('Honchkrow'));
   await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await closed();
   // The counters of the card page: a tap adds one, a long press takes it back.
-  await seen('Honchkrow').click(); await page.getByText('Preço de referência').waitFor();
+  await seen('Honchkrow').click(); await page.getByText('Cotação', { exact: true }).waitFor();
   const want = page.getByLabel(/^Quero: \d+/);
   await want.click(); await seen('Quero 1').waitFor();
   await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
@@ -482,6 +499,16 @@ await step('11i-share-in-pages', async () => {
   await tapSeen('Uma imagem só'); await seen('A lista vai numa imagem só.', false).waitFor();
   if (await page.getByText('Imagem 1 de', { exact: false }).filter({ visible: true }).count()) throw new Error('one image should not be numbered');
   await tapSeen('9'); await seen('Imagem 2 de 2', false).waitFor();
+});
+await step('11j-collection-value', async () => {
+  // The whole collection is quoted in reais, one card after the other.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Valor da coleção').waitFor();
+  // Cards opened earlier in this run are already quoted, so the button may read either way.
+  await page.getByText(/^(Atualizar|Cotar agora)$/).filter({ visible: true }).last().click();
+  await page.getByText(/(\d+) de \1 cartas com preço\./).filter({ visible: true }).last().waitFor({ timeout: 60000 });
+  await seen('≈ R$', false).first().waitFor();
+  await shot('11j-value');
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });

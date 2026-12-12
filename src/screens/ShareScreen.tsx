@@ -4,6 +4,7 @@ import { ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNShare, { Social } from '../native/share';
 import { captureRef } from 'react-native-view-shot';
+import { listSets } from '../api/tcgdex';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { Logo } from '../components/Logo';
 import { alert } from '../components/Dialog';
@@ -15,7 +16,7 @@ import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
-import { cardCode, conditionLegend, count, fmtBRL, offerDetails, plainList, simpleList } from '../utils/format';
+import { cardCode, conditionLegend, count, fmtBRL, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -190,6 +191,24 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     }
   };
 
+  // Set sizes, for the "(092/101)" that the shopping list of Liga Pokémon asks for.
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let alive = true;
+    listSets()
+      .then((sets) => alive && setSizes(Object.fromEntries(sets.filter((s) => s.cardCount?.official).map((s) => [s.id, s.cardCount!.official!]))))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const copyForLiga = async () => {
+    const rows = entries.map((e) => ({ qty: e.qty, name: local.name(e.card), number: e.card.number, official: e.card.db ? undefined : sizes[e.card.setId] }));
+    await Clipboard.setStringAsync(ligaShoppingList(rows));
+    const bare = rows.filter((r) => !r.official || !/^\d+$/.test(r.number)).length;
+    toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Lista de Compras da Liga.', true);
+  };
+
   const proxy = () => navigation.navigate('Proxy', { title, items: entries.map((e) => ({ cardId: e.card.id, qty: e.qty })) });
 
   return (
@@ -362,6 +381,13 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 />
               ) : null}
             </View>
+            {kind === 'want' ? (
+              <Card_>
+                <H2>Comprar na Liga Pokémon</H2>
+                <Muted>Copia uma carta por linha, com quantidade, nome e numeração, como "1 Honchkrow (068/217)". É só colar na Lista de Compras da Liga.</Muted>
+                <Button label="Copiar para a Lista de Compras da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
+              </Card_>
+            ) : null}
             <Button label="Proxy destas cartas" icon="printer" variant="secondary" onPress={proxy} />
           </>
         )}

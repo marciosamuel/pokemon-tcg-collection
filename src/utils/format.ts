@@ -109,6 +109,19 @@ export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number)
   return `${ligaCardName(card.name)} (${card.number}/${String(official).padStart(card.number.length, '0')})`;
 }
 
+/**
+ * Lines for the shopping list of Liga Pokémon, which takes quantity, name and printed number:
+ * "1 Caixa Secreta (092/101)". A card without a plain number goes by its name alone.
+ */
+export function ligaShoppingList(rows: { qty: number; name: string; number: string; official?: number }[]): string {
+  return rows
+    .map((r) => {
+      const printed = r.official && /^\d+$/.test(r.number) ? ` (${r.number}/${String(r.official).padStart(r.number.length, '0')})` : '';
+      return `${r.qty} ${ligaCardName(r.name)}${printed}`;
+    })
+    .join('\n');
+}
+
 /** The page of one exact card at Liga Pokémon, e.g. "?view=cards/card&card=Pikachu ex (057/191)&num=057". */
 export const ligaCardUrl = (label: string, number: string) =>
   `https://www.ligapokemon.com.br/?view=cards/card&card=${encodeURIComponent(label)}&num=${encodeURIComponent(number)}`;
@@ -123,3 +136,14 @@ export const fmtMoney = (v: number | undefined, unit: string) =>
 
 /** "1 carta" / "3 cartas": a count with the right singular or plural word. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "agora", "há 12 min", "há 3 h", "há 2 dias": how long ago something happened. */
+export function ago(at: number): string {
+  const min = Math.floor((Date.now() - at) / 60000);
+  if (min < 2) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'há 1 dia' : `há ${d} dias`;
+}
