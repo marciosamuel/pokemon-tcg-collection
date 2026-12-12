@@ -36,6 +36,8 @@ const browser = await chromium.launch();
 const T = 6000;
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
 const page = await ctx.newPage(); page.setDefaultTimeout(6000);
+// What the embedded browser would read on a card page of Liga Pokémon (see src/native/webview.web.tsx).
+await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 2,40 Médio R$ 3,10 Maior R$ 9,90 Loja A NM R$ 2,40 Loja B NM R$ 3,80'; });
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
@@ -114,7 +116,19 @@ await step('04b-quick-menu', async () => {
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
-await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('Menor preço na MYP Cards · 7 unidades').waitFor(); await page.getByText('R$ 10,30', { exact: false }).first().waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); await page.getByText('A Liga abre direto em Honchkrow (068/217).').waitFor(); });
+await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('Menor preço na MYP Cards · 7 unidades · atualizada hoje às', { exact: false }).waitFor(); await page.getByText('R$ 10,30', { exact: false }).first().waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
+await step('05b-liga-quote', async () => {
+  // Liga Pokémon is quoted by hand: its page opens inside the app and the prices in it turn into buttons.
+  await tapSeen('Cotar na Liga Pokémon'); await seen('Cotar na Liga').waitFor();
+  await seen('?view=cards/card&card=Honchkrow%20(068%2F217)&num=068', false).waitFor();
+  await seen('Menor R$ 2,40').waitFor(); await seen('Maior R$ 9,90').waitFor(); await shot('05b-liga-page');
+  await tapSeen('Médio R$ 3,10');
+  await seen('Liga Pokémon · cotada por você hoje às', false).waitFor(); await seen('R$ 3,10').first().waitFor();
+  // Typing a price by hand replaces it.
+  await seen('Liga Pokémon · cotada por você hoje às', false).click(); await seen('Cotar na Liga').waitFor();
+  await page.getByLabel('Preço na Liga').filter({ visible: true }).fill('4,5'); await tapSeen('Salvar');
+  await seen('R$ 4,50').first().waitFor();
+});
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
@@ -507,7 +521,7 @@ await step('11j-collection-value', async () => {
   // Cards opened earlier in this run are already quoted, so the button may read either way.
   await page.getByText(/^(Atualizar|Cotar agora)$/).filter({ visible: true }).last().click();
   await page.getByText(/(\d+) de \1 cartas com preço\./).filter({ visible: true }).last().waitFor({ timeout: 60000 });
-  await seen('≈ R$', false).first().waitFor();
+  await seen('≈ R$', false).first().waitFor(); await seen('Última atualização: hoje às', false).waitFor();
   await shot('11j-value');
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });

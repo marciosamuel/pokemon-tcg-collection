@@ -1,0 +1,21 @@
+import React, { useEffect } from 'react';
+import { Text, View } from 'react-native';
+
+// Web stub so the app can run in a browser for automated UI checks: there is no embedded browser
+// here, so it answers with the page text the check left in `__PAGE_TEXT__`, if any.
+export type WebViewMessageEvent = { nativeEvent: { data: string } };
+
+type Props = { source: { uri: string }; onMessage?: (e: WebViewMessageEvent) => void; style?: object };
+
+export const WebView = React.forwardRef<unknown, Props>(function WebView({ source, onMessage, style }, _ref) {
+  useEffect(() => {
+    const text = (globalThis as { __PAGE_TEXT__?: string }).__PAGE_TEXT__;
+    if (text) onMessage?.({ nativeEvent: { data: JSON.stringify({ text, url: source.uri }) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source.uri]);
+  return (
+    <View style={[{ alignItems: 'center', justifyContent: 'center', padding: 24 }, style]}>
+      <Text style={{ color: '#888' }}>{source.uri}</Text>
+    </View>
+  );
+});

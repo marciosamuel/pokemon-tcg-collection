@@ -18,6 +18,8 @@ export type RootStackParamList = {
   ListEdit: { listId?: string };
   Binder: { listId: string };
   Settings: undefined;
+  /** The page of the card at Liga Pokémon, opened inside the app to pick or type its price. */
+  LigaQuote: { cardId: string };
 };
 
 export type TabParamList = {

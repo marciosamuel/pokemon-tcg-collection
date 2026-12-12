@@ -1,6 +1,6 @@
 {
   "name": "pokedeck",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/space-grotesk": "^0.4.1",
@@ -36,6 +36,7 @@
     "react-native-svg": "15.16.0",
     "react-native-view-shot": "6.1.1",
     "react-native-web": "~0.21.4",
+    "react-native-webview": "14.0.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

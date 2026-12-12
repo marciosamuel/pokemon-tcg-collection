@@ -39,14 +39,33 @@ type QuoteEntry = { at: number; quote: Quote | null };
 type QuoteState = {
   /** Last answer for each card id; a null quote means the store does not list the card. */
   byCard: Record<string, QuoteEntry>;
+  /** Price the person saw at Liga Pokémon and kept, by card id. */
+  liga: Record<string, { brl: number; at: number }>;
   put: (cardId: string, quote: Quote | null) => void;
+  setLiga: (cardId: string, brl?: number) => void;
 };
+
+/** The price a card goes by: the one kept from Liga Pokémon, or else the lowest one at MYP Cards. */
+export function bestQuote(s: Pick<QuoteState, 'byCard' | 'liga'>, cardId: string): { brl: number; source: 'liga' | 'myp' } | undefined {
+  const liga = s.liga[cardId];
+  if (liga) return { brl: liga.brl, source: 'liga' };
+  const myp = s.byCard[cardId]?.quote;
+  return myp ? { brl: myp.brl, source: 'myp' } : undefined;
+}
 
 export const useQuotes = create<QuoteState>()(
   persist(
     (set) => ({
       byCard: {},
+      liga: {},
       put: (cardId, quote) => set((s) => ({ byCard: { ...s.byCard, [cardId]: { at: Date.now(), quote } } })),
+      setLiga: (cardId, brl) =>
+        set((s) => {
+          const liga = { ...s.liga };
+          if (brl) liga[cardId] = { brl, at: Date.now() };
+          else delete liga[cardId];
+          return { liga };
+        }),
     }),
     { name: 'pokedeck-quotes-v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

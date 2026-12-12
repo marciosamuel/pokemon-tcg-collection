@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brlRates, mypQuote, mypReport, useQuotes } from '../api/quotes';
-import { fetchCard, langForDb, listSets, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
+import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
 import { EnergyPattern } from '../components/EnergyPattern';
@@ -16,7 +16,7 @@ import { useLocalNames } from '../local';
 import { ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Lang } from '../types';
-import { ago, cardCode, categoryLabel, count, fmtBRL, fmtMoney, ligaCardName, ligaCardUrl, ligaName, ligaUrl, mypUrl, rarityLabel } from '../utils/format';
+import { cardCode, categoryLabel, count, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -140,6 +140,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   // Price in reais: the lowest one at MYP Cards, asked for as the page opens and kept for a day.
   const quoted = useQuotes((s) => s.byCard[cardId]);
+  const ligaQuote = useQuotes((s) => s.liga[cardId]);
   const [quoting, setQuoting] = useState(false);
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [rates, setRates] = useState<{ USD: number; EUR: number } | null>(null);
@@ -162,20 +163,6 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId]);
 
-  // The size of the set, as printed after the slash ("057/191"), to name the exact print in the stores.
-  const [setSize, setSetSize] = useState<number | undefined>();
-  const setId = card?.setId;
-  const cardDb = card?.db as CardDb | undefined;
-  useEffect(() => {
-    if (!setId || (cardDb && cardDb !== 'en')) return;
-    let alive = true;
-    listSets()
-      .then((sets) => alive && setSetSize(sets.find((x) => x.id === setId)?.cardCount?.official))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [setId, cardDb]);
 
   const mine = useMemo(() => Object.values(owned).filter((o) => o.cardId === cardId), [owned, cardId]);
   const langsShown = useMemo(() => {
@@ -253,8 +240,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     setWant(cardId, next);
     toast(`Quero ${next}`);
   };
-  const liga = ligaName(card, setSize);
   const quote = quoted?.quote ?? null;
+  // What the card goes by when a price is needed: the one kept from Liga, or else the one from MYP.
+  const going = ligaQuote?.brl ?? quote?.brl;
   const facts = [
     card.category ? categoryLabel[card.category] : undefined,
     card.types?.map((t) => typeLabel(t)).join(' / '),
@@ -424,9 +412,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                     ))}
                   </View>
                   <PriceInput value={offer.price} onChange={(price) => setOffer(cardId, lang, { price })} />
-                  {quote && !offer.price ? (
+                  {going && !offer.price ? (
                     <View style={{ flexDirection: 'row' }}>
-                      <Chip label={`Usar a cotação: ${fmtBRL(quote.brl)}`} color="green" onPress={() => setOffer(cardId, lang, { price: quote.brl })} />
+                      <Chip label={`Usar a cotação: ${fmtBRL(going)}`} color="green" onPress={() => setOffer(cardId, lang, { price: going })} />
                     </View>
                   ) : null}
                 </>
@@ -503,6 +491,19 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <Card_>
         <H2>Cotação</H2>
+        {ligaQuote ? (
+          <Pressable
+            accessibilityLabel={`Cotação na Liga Pokémon: ${fmtBRL(ligaQuote.brl)}. Cotar de novo.`}
+            onPress={() => navigation.navigate('LigaQuote', { cardId })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface2, borderRadius: 14, padding: 12, opacity: pressed ? 0.75 : 1 })}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(ligaQuote.brl)}</Text>
+              <Muted style={{ fontSize: 12 }}>Liga Pokémon · cotada por você {stamp(ligaQuote.at)}</Muted>
+            </View>
+            <Icon name="chevron" size={18} color={p.muted} />
+          </Pressable>
+        ) : null}
         {card.db ? null : quote ? (
           <Pressable
             accessibilityLabel={`Cotação na MYP Cards: ${fmtBRL(quote.brl)}. Abrir as ofertas.`}
@@ -512,7 +513,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(quote.brl)}</Text>
               <Muted style={{ fontSize: 12 }}>
-                {['Menor preço na MYP Cards', quote.units ? count(quote.units, 'unidade', 'unidades') : '', quote.exact ? '' : 'confira a edição'].filter(Boolean).join(' · ')}
+                {['Menor preço na MYP Cards', quote.units ? count(quote.units, 'unidade', 'unidades') : '', quote.exact ? '' : 'confira a edição', quoted ? `atualizada ${stamp(quoted.at)}` : ''].filter(Boolean).join(' · ')}
               </Muted>
             </View>
             <Icon name="chevron" size={18} color={p.muted} />
@@ -528,8 +529,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         {!card.db && !quoting ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
             <Pressable accessibilityLabel="Atualizar a cotação" hitSlop={8} onPress={() => askQuote(true)}>
-              <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>{quoted ? `Cotado ${ago(quoted.at)}. Atualizar` : 'Tentar de novo'}</Body>
+              <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>{quote ? 'Atualizar o preço da MYP' : quoted ? `Procurada ${stamp(quoted.at)}. Procurar de novo` : 'Tentar de novo'}</Body>
             </Pressable>
+            {!quote ? (
+              <Pressable accessibilityLabel="Abrir a busca na MYP Cards" hitSlop={8} onPress={() => Linking.openURL(mypUrl(card.name))}>
+                <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Abrir a busca na MYP</Body>
+              </Pressable>
+            ) : null}
             {!quote && mypReport().includes('http') ? (
               <Pressable
                 accessibilityLabel="Copiar o relatório da busca"
@@ -544,6 +550,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             ) : null}
           </View>
         ) : null}
+        {/* Liga Pokémon does not let an app read its prices: the person reads them on its page, opened here. */}
+        {!ligaQuote ? (
+          <>
+            <Button small variant="secondary" icon="search" label="Cotar na Liga Pokémon" onPress={() => navigation.navigate('LigaQuote', { cardId })} />
+            <Muted style={{ fontSize: 12 }}>Abre a carta na Liga aqui dentro. Você toca no preço da página, ou digita, e ele fica como a cotação da carta.</Muted>
+          </>
+        ) : null}
         {loading ? <ActivityIndicator color={p.link} /> : null}
         {prices.length ? <Muted style={{ fontSize: 12 }}>Lá fora{rates ? ', com o câmbio de hoje' : ''}:</Muted> : null}
         {prices.map((r) => (
@@ -552,19 +565,6 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Body style={{ fontWeight: '600' }}>{r.value}</Body>
           </View>
         ))}
-        <Muted style={{ fontSize: 12 }}>Ver nas lojas brasileiras:</Muted>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button small variant="secondary" icon="link" label="Liga Pokémon" style={{ flex: 1 }} onPress={() => Linking.openURL(liga ? ligaCardUrl(liga, card.number) : ligaUrl(card.name))} />
-          <Button small variant="secondary" icon="link" label="MYP Cards" style={{ flex: 1 }} onPress={() => Linking.openURL(mypUrl(card.name))} />
-        </View>
-        {liga ? (
-          <View style={{ gap: 4 }}>
-            <Muted style={{ fontSize: 12 }}>A Liga abre direto em {liga}.</Muted>
-            <Pressable accessibilityLabel="Buscar na Liga só pelo nome" hitSlop={8} onPress={() => Linking.openURL(ligaUrl(card.name))}>
-              <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Não achou? Buscar só por "{ligaCardName(card.name)}"</Body>
-            </Pressable>
-          </View>
-        ) : null}
       </Card_>
 
       {inDecks.length ? (

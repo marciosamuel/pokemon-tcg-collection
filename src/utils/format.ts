@@ -122,6 +122,25 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
     .join('\n');
 }
 
+/**
+ * Prices in reais found in the text of a store page, in the order they appear and without repeats.
+ * A price right after "menor", "médio" or "maior" keeps that word as its label.
+ */
+export function pagePrices(text: string, max = 12): { label?: string; value: number }[] {
+  const out: { label?: string; value: number }[] = [];
+  for (const m of text.matchAll(/R\$\s*([\d.]+,\d{2})/g)) {
+    const value = parseFloat(m[1].replace(/\./g, '').replace(',', '.'));
+    if (!(value > 0)) continue;
+    const before = text.slice(Math.max(0, m.index - 40), m.index).toLowerCase();
+    const word = before.match(/(menor|m[ée]dio|maior|m[íi]nimo|m[áa]ximo)[^a-zà-ú]*$/)?.[1];
+    const label = word ? word[0].toUpperCase() + word.slice(1) : undefined;
+    if (out.some((o) => o.value === value && o.label === label)) continue;
+    out.push({ label, value });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 /** The page of one exact card at Liga Pokémon, e.g. "?view=cards/card&card=Pikachu ex (057/191)&num=057". */
 export const ligaCardUrl = (label: string, number: string) =>
   `https://www.ligapokemon.com.br/?view=cards/card&card=${encodeURIComponent(label)}&num=${encodeURIComponent(number)}`;
@@ -136,6 +155,18 @@ export const fmtMoney = (v: number | undefined, unit: string) =>
 
 /** "1 carta" / "3 cartas": a count with the right singular or plural word. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "hoje às 21:58", "ontem às 09:10", "03/12/2026 às 18:00": the day and time something happened. */
+export function stamp(at: number): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(d)) / 86400000);
+  if (days === 0) return `hoje às ${time}`;
+  if (days === 1) return `ontem às ${time}`;
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} às ${time}`;
+}
 
 /** "agora", "há 12 min", "há 3 h", "há 2 dias": how long ago something happened. */
 export function ago(at: number): string {

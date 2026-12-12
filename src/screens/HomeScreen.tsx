@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { quoteAll, stopQuotes, useQuotes, useSweep } from '../api/quotes';
+import { bestQuote, quoteAll, stopQuotes, useQuotes, useSweep } from '../api/quotes';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
@@ -14,7 +14,7 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
-import { count, fmtBRL } from '../utils/format';
+import { count, fmtBRL, stamp } from '../utils/format';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
 
 function BinderTile({ list }: { list: UserList }) {
@@ -139,12 +139,16 @@ function CollectionValue() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   const quotes = useQuotes((s) => s.byCard);
+  const liga = useQuotes((s) => s.liga);
+  const worth = (id: string) => bestQuote({ byCard: quotes, liga }, id)?.brl;
   const sweep = useSweep();
   // Asian prints have no price in the Brazilian stores.
   const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && !c.db && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
-  const priced = mine.filter((c) => quotes[c.id]?.quote);
-  const total = priced.reduce((a, c) => a + (quotes[c.id]!.quote!.brl * (idx.get(c.id)?.qty ?? 0)), 0);
-  const asked = mine.filter((c) => quotes[c.id]).length;
+  const priced = mine.filter((c) => worth(c.id) !== undefined);
+  const total = priced.reduce((a, c) => a + worth(c.id)! * (idx.get(c.id)?.qty ?? 0), 0);
+  const asked = mine.filter((c) => quotes[c.id] || liga[c.id]).length;
+  // The newest quote among the cards counted tells how fresh the total is.
+  const latest = Math.max(0, ...priced.map((c) => Math.max(liga[c.id]?.at ?? 0, quotes[c.id]?.at ?? 0)));
   if (!mine.length) return null;
   return (
     <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 10 }}>
@@ -164,7 +168,7 @@ function CollectionValue() {
         {sweep.running
           ? `Cotando ${sweep.done} de ${sweep.total}. Pode continuar usando o app.`
           : asked
-            ? `Menor preço de cada carta na MYP Cards. ${priced.length} de ${count(mine.length, 'carta', 'cartas')} com preço${asked < mine.length ? `, ${mine.length - asked} ainda sem cotar` : ''}.`
+            ? `Pela sua cotação da Liga ou pelo menor preço na MYP Cards. ${priced.length} de ${count(mine.length, 'carta', 'cartas')} com preço${asked < mine.length ? `, ${mine.length - asked} ainda sem cotar` : ''}.${latest ? ` Última atualização: ${stamp(latest)}.` : ''}`
             : `Busca o menor preço de cada carta na MYP Cards, uma por vez. Leva uns ${Math.max(1, Math.round((mine.length * 3) / 60))} min para ${count(mine.length, 'carta', 'cartas')}.`}
       </Muted>
     </View>
