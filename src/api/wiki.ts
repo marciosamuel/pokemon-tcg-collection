@@ -30,7 +30,8 @@ export function setListEntries(wikitext: string): Entry[] {
   const out: Entry[] = [];
   // Rows start with the template; two of them can share a line.
   for (const row of wikitext.split(/\{\{setlist\/entry\|/i).slice(1)) {
-    const num = row.match(/^\s*([A-Za-z]{0,3}\d{1,3})\s*\/\s*(\d{2,3})\s*\|/);
+    // A list of reprints (Prize Packs) puts the symbol of the original set before the numbering.
+    const num = row.match(/^\s*(?:\[\[[^\]]*\]\]\s*)*([A-Za-z]{0,3}\d{1,3})\s*\/\s*(\d{2,3})\s*\|/);
     if (!num) continue;
     const line = row.split('\n')[0];
     // The name is the card page linked from the row: {{TCG ID|Set|Name|18}} or [[Name (Set 18)|...]].

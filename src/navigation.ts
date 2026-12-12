@@ -11,10 +11,10 @@ export type RootStackParamList = {
    * `around`: the cards of the list the person came from, in the order shown there, so the page can
    * go to the next and the previous one. `dir`: which way the page was turned to get here.
    */
-  Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1 };
+  Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1; db?: string };
   Deck: { deckId: string };
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
-  Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number };
+  Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number; db?: string };
   Import: { target?: string };
   Share: { kind: ShareKind; title: string; items: ShareItem[] };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };
@@ -32,7 +32,7 @@ export type TabParamList = {
   Collection: { view?: ViewKey; at?: number } | undefined;
   Scan: undefined;
   Decks: undefined;
-  Explore: { setId?: string; at?: number } | undefined;
+  Explore: { setId?: string; at?: number; db?: string } | undefined;
 };
 
 export type StackProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

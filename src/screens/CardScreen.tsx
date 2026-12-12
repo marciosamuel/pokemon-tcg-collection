@@ -20,6 +20,7 @@ import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
+import { CardPlace } from '../components/CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -128,7 +129,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     if (!next) return;
     haptic();
     // The page is replaced, so "back" still returns to the list.
-    navigation.replace('Card', { cardId: next, lang: askedLang, around, dir });
+    navigation.replace('Card', { cardId: next, lang: askedLang, around, dir, db: useStore.getState().cards[cardId]?.db });
   };
   // Dragging the picture sideways turns to the next card, as in a pile of cards.
   const swipe = useMemo(
@@ -158,7 +159,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   useEffect(() => {
     let alive = true;
-    fetchCard(cardId, useStore.getState().cards[cardId]?.db as CardDb | undefined)
+    // A card reached by the arrows may not be known yet: the page it came from says which database it is in.
+    fetchCard(cardId, (useStore.getState().cards[cardId]?.db ?? route.params.db) as CardDb | undefined)
       .then(({ card: c, detail }) => {
         if (!alive) return;
         upsertCards([c]);
@@ -414,6 +416,12 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             </View>
           ) : null}
         </View>
+
+        <CardPlace
+          card={card}
+          onGo={(id, list, dir) => navigation.replace('Card', { cardId: id, lang: askedLang, around: list ?? around, dir, db: card.db })}
+          onOpenSet={() => navigation.navigate('Tabs', { screen: 'Explore', params: { setId: card.setId, at: Date.now(), db: card.db } })}
+        />
 
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>

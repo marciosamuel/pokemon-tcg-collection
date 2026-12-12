@@ -1,9 +1,7 @@
-A cotação preenche o preço da carta, e a Liga ajuda a achar carta pelo número.
+Detalhe da carta com a expansão, as cartas vizinhas e as outras impressões; exportar lista de cartas.
 
-- Cotou na Liga (escolhendo o preço na página ou pela leitura automática) e a carta está para troca ou venda sem preço: o preço é preenchido sozinho com a cotação. O mesmo acontece ao colocar para troca uma carta que já tem cotação. Preço que você digitou nunca é trocado
-- O número digitado na busca agora acompanha a carta até a Liga em qualquer aba (antes só valia nas abas de chinês), e o último número digitado é o que fica
-- Número que nenhuma base conhece (123/124): o app pergunta à Liga Pokémon de qual carta ele é e mostra as versões internacionais dessa carta, que entram como ZH com a numeração guardada. Se a leitura falhar, há o botão "Ver a 123/124 na Liga"
-- Quando o número acha cartas mas nenhuma é a sua, o botão "Perguntar à Liga Pokémon" fica no fim da lista
-- Na tela "Cotar na Liga", o botão "Buscar pelo número" abre a busca da Liga só com a numeração da sua carta
+- No detalhe da carta, uma faixa mostra a expansão: toque nela para abrir a expansão, e use as setas ao lado para ir à carta anterior ou à próxima da expansão
+- A mesma faixa mostra as outras expansões em que a mesma carta saiu; toque numa para ir a ela. Se a carta também saiu num Prize Pack, isso aparece ali
+- Coleção: botão "Exportar lista" (seta para cima, no topo). Exporte todas as cartas da tela ou escolha uma a uma, e leve como lista simples, lista com idioma, estado e preço, Lista de Compras da Liga, planilha CSV ou imagem para o WhatsApp
 
-Da 1.18.0, para quem pulou: digitar só o número mostra as cartas de todas as bases de uma vez, cada uma dizendo de onde veio.
+Da 1.19.0, para quem pulou: a cotação preenche o preço vazio da carta, o número digitado na busca vai junto para a Liga, e número que nenhuma base conhece é perguntado à Liga.

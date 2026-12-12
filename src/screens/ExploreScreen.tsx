@@ -102,8 +102,10 @@ export function ExploreScreen() {
   const wantedAt = route.params?.at;
   useEffect(() => {
     if (!wantedSet) return;
-    if (db !== 'en') {
-      setDb('en');
+    // The card page asks for the expansion of a card, which may be in an Asian database.
+    const wantedDb = (CARD_DBS.find((d) => d.id === route.params?.db)?.id ?? 'en') as CardDb;
+    if (db !== wantedDb) {
+      setDb(wantedDb);
       return;
     }
     const hit = sets.find((s) => s.id === wantedSet);

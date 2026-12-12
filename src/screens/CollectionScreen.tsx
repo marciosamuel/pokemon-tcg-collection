@@ -1,11 +1,14 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { listSets } from '../api/tcgdex';
+import { alert, menu } from '../components/Dialog';
 import { FilterSheet } from '../components/FilterSheet';
 import { Icon } from '../components/Icon';
 import { cardQuickMenu } from '../components/quickMenu';
-import { Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title } from '../components/ui';
+import { Body, Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
 import { emptyFilters, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
 import type { TabParamList } from '../navigation';
 import { useLocalSetNames } from '../local';
@@ -13,7 +16,8 @@ import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
 import { ensureDetails } from '../utils/details';
-import { count } from '../utils/format';
+import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from '../utils/exportList';
+import { count, ligaShoppingList } from '../utils/format';
 import { needsDetail, sortCards } from '../utils/sort';
 
 const COLS = 3;
@@ -83,18 +87,84 @@ export function CollectionScreen() {
   // The card page can go on to the next card, in the order the cards are on this screen.
   const around = useMemo(() => (groupBySet ? sections.flatMap((s) => s.data.flat()) : items).map((it) => it.card.id), [groupBySet, sections, items]);
 
-  const tile = (it: ViewItem) => (
-    <CardTile
-      key={it.card.id}
-      card={it.card}
-      width={w}
-      owned={it.owned}
-      trade={it.trade}
-      want={it.want}
-      onPress={() => nav.navigate('Card', { cardId: it.card.id, around })}
-      onLongPress={() => cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id, around }))}
-    />
-  );
+  // Exporting: `picked` holds the cards chosen while the person is choosing; null the rest of the time.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const toggle = (id: string) => {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    setPicked(next);
+  };
+  const title = view === 'want' ? 'Cartas que procuro' : view === 'trade' ? 'Cartas para troca' : (currentList?.name ?? 'Minhas cartas');
+  const shareItems = (its: ViewItem[]) =>
+    view === 'trade'
+      ? // One entry per language, with condition and price.
+        offerItems(useStore.getState().owned, new Set(its.map((it) => it.card.id)))
+      : its.map((it) => ({ cardId: it.card.id, qty: view === 'want' ? it.want : Math.max(1, it.owned) }));
+  /** The ways a list of cards leaves the app. */
+  const exportCards = (its: ViewItem[]) => {
+    const rows: ExportRow[] = its.map((it) => ({ card: it.card, qty: Math.max(1, view === 'want' ? it.want : view === 'trade' ? it.trade : it.owned || it.want) }));
+    const copy = async (text: string, what: string) => {
+      await Clipboard.setStringAsync(text);
+      toast(`${what} copiada: ${count(rows.length, 'carta', 'cartas')}`, true);
+      setPicked(null);
+    };
+    menu(`Exportar ${count(rows.length, 'carta', 'cartas')}`, [
+      { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },
+      { text: 'Copiar lista com idioma, estado e preço', icon: 'copy', onPress: () => copy(listDetailed(rows), 'Lista') },
+      {
+        text: 'Copiar para a Lista de Compras da Liga',
+        icon: 'copy',
+        onPress: async () => {
+          const sizes = new Map((await listSets().catch(() => [])).map((x) => [x.id, x.cardCount?.official]));
+          copy(ligaShoppingList(rows.map((r) => ({ qty: r.qty, name: r.card.name, number: r.card.number, official: sizes.get(r.card.setId) }))), 'Lista da Liga');
+        },
+      },
+      {
+        text: 'Salvar planilha (CSV)',
+        icon: 'upload',
+        onPress: () =>
+          shareCsv(listCsv(rows), title)
+            .then(() => setPicked(null))
+            .catch((e) => alert('Não deu para salvar a planilha', (e as Error).message)),
+      },
+      {
+        text: 'Imagem e mensagem para o WhatsApp',
+        icon: 'share',
+        onPress: () => {
+          setPicked(null);
+          nav.navigate('Share', { kind: view === 'trade' || view === 'have' ? 'trade' : 'want', title, items: shareItems(its) });
+        },
+      },
+    ]);
+  };
+  const startExport = () =>
+    menu('Exportar lista de cartas', [
+      { text: `Todas as ${items.length} cartas desta tela`, icon: 'upload', onPress: () => exportCards(items) },
+      { text: 'Escolher as cartas', icon: 'check', onPress: () => setPicked(new Set()) },
+    ]);
+
+  const tile = (it: ViewItem) => {
+    const on = !!picked?.has(it.card.id);
+    return (
+      <View key={it.card.id}>
+        <CardTile
+          card={it.card}
+          width={w}
+          owned={it.owned}
+          trade={it.trade}
+          want={it.want}
+          dim={!!picked && !on}
+          onPress={() => (picked ? toggle(it.card.id) : nav.navigate('Card', { cardId: it.card.id, around }))}
+          onLongPress={() => (picked ? toggle(it.card.id) : cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id, around })))}
+        />
+        {on ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={15} color={p.onAccent} />
+          </View>
+        ) : null}
+      </View>
+    );
+  };
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
@@ -104,25 +174,16 @@ export function CollectionScreen() {
           <Muted>
             {count(totalCopies, 'carta', 'cartas')} · {count(items.length, 'única', 'únicas')}
           </Muted>
-          {items.length ? <Muted style={{ fontSize: 12 }}>Toque abre a carta. Segure para os atalhos.</Muted> : null}
+          {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />
+        {items.length ? <IconButton icon="upload" label="Exportar lista" onPress={startExport} /> : null}
         {canShare ? (
           <Button
             small
             label="Compartilhar"
             icon="share"
-            onPress={() =>
-              nav.navigate('Share', {
-                kind: view === 'trade' || view === 'have' ? 'trade' : 'want',
-                title: view === 'want' ? 'Cartas que procuro' : view === 'trade' ? 'Cartas para troca' : currentList?.name ?? 'Minhas cartas',
-                items:
-                  view === 'trade'
-                    ? // One entry per language, with condition and price.
-                      offerItems(useStore.getState().owned, new Set(items.map((it) => it.card.id)))
-                    : items.map((it) => ({ cardId: it.card.id, qty: view === 'want' ? it.want : Math.max(1, it.owned) })),
-              })
-            }
+            onPress={() => nav.navigate('Share', { kind: view === 'trade' || view === 'have' ? 'trade' : 'want', title, items: shareItems(items) })}
           />
         ) : null}
       </View>
@@ -195,6 +256,7 @@ export function CollectionScreen() {
       {groupBySet ? (
         <SectionList
           {...common}
+          style={{ flex: 1 }}
           sections={sections}
           keyExtractor={(row) => row.map((r) => r.card.id).join()}
           ListHeaderComponent={header}
@@ -222,6 +284,7 @@ export function CollectionScreen() {
       ) : (
         <FlatList
           {...common}
+          style={{ flex: 1 }}
           data={items}
           key={`grid-${COLS}`}
           numColumns={COLS}
@@ -233,6 +296,24 @@ export function CollectionScreen() {
           renderItem={({ item }) => tile(item)}
         />
       )}
+      {picked ? (
+        // While choosing, the bar keeps the count and the way out in reach of the thumb.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderTopColor: p.border, backgroundColor: p.surface }}>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontWeight: '700' }}>{count(picked.size, 'escolhida', 'escolhidas')}</Body>
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Pressable accessibilityLabel="Escolher todas" hitSlop={8} onPress={() => setPicked(new Set(items.map((it) => it.card.id)))}>
+                <Body style={{ fontSize: 13, fontWeight: '600', color: p.link }}>Todas</Body>
+              </Pressable>
+              <Pressable accessibilityLabel="Não escolher nenhuma" hitSlop={8} onPress={() => setPicked(new Set())}>
+                <Body style={{ fontSize: 13, fontWeight: '600', color: p.link }}>Nenhuma</Body>
+              </Pressable>
+            </View>
+          </View>
+          <Button small variant="ghost" label="Cancelar" onPress={() => setPicked(null)} />
+          <Button small icon="upload" label="Exportar" disabled={!picked.size} onPress={() => exportCards(items.filter((it) => picked.has(it.card.id)))} />
+        </View>
+      ) : null}
       <FilterSheet
         visible={showFilters}
         onClose={() => setShowFilters(false)}

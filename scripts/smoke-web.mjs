@@ -75,9 +75,15 @@ await page.route('https://api.tcgdex.net/**', (route) => {
 // Bulbapedia: its search finds the set page that lists a numbering, and the page has the set list.
 await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
   const u = new URL(route.request().url());
+  const asked = u.searchParams.get('srsearch') ?? '';
+  const prize = 'Play! Pokémon Prize Pack Series Nine (TCG)';
+  const lists = {
+    [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{setlist/footer}}',
+    'Terastal Gathering (ATCG)': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}',
+  };
   const body = u.searchParams.get('list') === 'search'
-    ? { query: { search: (u.searchParams.get('srsearch') ?? '').includes('"018/208"') ? [{ title: 'Terastal Gathering (ATCG)' }] : [] } }
-    : { parse: { wikitext: { '*': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}' } } };
+    ? { query: { search: asked.includes('"018/208"') ? [{ title: 'Terastal Gathering (ATCG)' }] : asked.includes('"069/217"') ? [{ title: prize }] : [] } }
+    : { parse: { wikitext: { '*': lists[u.searchParams.get('page')] ?? '' } } };
   route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 });
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
@@ -124,9 +130,9 @@ await step('05a-next-card', async () => {
   const [n, total] = (await place.innerText()).split(' de ').map(Number);
   if (total < 2) throw new Error('list of one card: ' + total);
   const [there, back, m] = n < total ? ['Próxima carta', 'Carta anterior', n + 1] : ['Carta anterior', 'Próxima carta', n - 1];
-  await page.getByLabel(there).filter({ visible: true }).last().click();
+  await page.getByLabel(there, { exact: true }).filter({ visible: true }).last().click();
   await seen(`${m} de ${total}`).waitFor(); await page.getByText('Cotação', { exact: true }).filter({ visible: true }).last().waitFor(); await shot('05a-turned');
-  await page.getByLabel(back).filter({ visible: true }).last().click();
+  await page.getByLabel(back, { exact: true }).filter({ visible: true }).last().click();
   await seen(`${n} de ${total}`).waitFor(); await seen('Honchkrow').waitFor();
   // "Back" returns to the list, not to the cards passed on the way.
   await page.getByLabel('Voltar').filter({ visible: true }).last().click();
@@ -344,6 +350,27 @@ await step('09e-chinese-card', async () => {
   // The same numbering search works in the international database, with the name before it.
   await input.fill('Honchkrow (068/217)');
   await seen('1 carta').waitFor(); await seen('Honchkrow').waitFor();
+});
+await step('09g-card-place', async () => {
+  // The card page says where the card sits: its expansion, the cards beside it and its other prints.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Delta Reign').waitFor();
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  await input.fill('DLR 68'); await seen('Honchkrow').waitFor(); await page.waitForTimeout(400);
+  await seen('Honchkrow').click();
+  const label = (t) => page.getByLabel(t).filter({ visible: true }).last();
+  await label('Abrir a expansão Delta Reign').waitFor(); await seen('Carta 9 de 14 · toque para abrir a expansão').waitFor();
+  // The same card in another expansion is one tap away, and the way back too.
+  await seen('Esta carta também saiu em outras expansões.', false).waitFor(); await shot('09g-place');
+  await label('Ir para MEG 068').click(); await label('Abrir a expansão Megaevolução').waitFor();
+  await label('Ir para DLR 068').click(); await label('Abrir a expansão Delta Reign').waitFor();
+  // The next card of the expansion, which also came in a Prize Pack, and back.
+  await label('Próxima carta da expansão').click(); await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
+  await seen('Também saiu com o selo Prize Pack Series Nine.', false).waitFor(); await shot('09g-next-in-set');
+  await label('Carta anterior da expansão').click(); await seen('Carta 9 de 14 · toque para abrir a expansão').waitFor();
+  // And the expansion itself.
+  await label('Abrir a expansão Delta Reign').click();
+  await seen('Marcar rápido').waitFor(); await seen('Hydreigon').waitFor(); await shot('09g-expansion');
 });
 await step('09f-portuguese', async () => {
   // Cards and sets show in the language of the screen (Portuguese by default), over the English data.
@@ -612,6 +639,26 @@ await step('11j-collection-value', async () => {
   await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().waitFor(); await seen('Última atualização: hoje às', false).waitFor();
   await seen('≈ R$', false).first().waitFor();
   await shot('11j-value');
+});
+await step('11k-export-list', async () => {
+  // A list of cards leaves the app whole or with the cards picked one by one.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Coleção'); await page.getByLabel('Exportar lista').filter({ visible: true }).click();
+  await seen('Exportar lista de cartas').waitFor(); await shot('11k-export-menu');
+  await tapSeen('Escolher as cartas'); await seen('0 escolhidas').waitFor();
+  await seen('Honchkrow').first().click(); await seen('Umbreon').first().click();
+  await seen('2 escolhidas').waitFor(); await shot('11k-picking');
+  await tapSeen('Exportar'); await seen('Exportar 2 cartas').waitFor(); await shot('11k-export-ways');
+  await tapSeen('Copiar lista simples'); await seen('Lista copiada: 2 cartas').waitFor();
+  const picked = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+  if (picked.length !== 2 || !picked.some((l) => /^\d+ Honchkrow DLR 068$/.test(l)) || !picked.some((l) => /^\d+ Umbreon [A-Z]{3} 063$/.test(l))) throw new Error('picked list: ' + picked.join(' | '));
+  await page.getByText('2 escolhidas').waitFor({ state: 'detached' });
+  // Everything on the screen, with the language of each copy.
+  await page.getByLabel('Exportar lista').filter({ visible: true }).click();
+  await page.getByText(/^Todas as \d+ cartas desta tela$/).filter({ visible: true }).click();
+  await tapSeen('Copiar lista com idioma, estado e preço');
+  const all = await page.evaluate(() => navigator.clipboard.readText());
+  if (!/• \d+x Honchkrow \(DLR 068\) · Delta Reign · PT/.test(all) || all.split('\n').length < 5) throw new Error('detailed list: ' + all);
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
 await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });
