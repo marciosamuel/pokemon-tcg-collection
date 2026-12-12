@@ -17,6 +17,7 @@ import { useCardLang, useLocalName } from '../local';
 import { chip, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
+import { stampShort } from '../utils/stamps';
 import { EnergyPattern } from './EnergyPattern';
 import { Icon, type IconName } from './Icon';
 
@@ -423,9 +424,10 @@ export function CardTile({
         {cardCode(card)}
         {card.regulationMark ? ` · ${card.regulationMark}` : ''}
       </Text>
-      {note ? (
+      {/* A stamped print looks like its original, so the stamp is written under it. */}
+      {note || card.stamp ? (
         <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '600', color: p.link }}>
-          {note}
+          {note ?? stampShort(card.stamp!)}
         </Text>
       ) : null}
     </Pressable>

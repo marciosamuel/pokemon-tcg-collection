@@ -1,7 +1,8 @@
-Detalhe da carta com a expansão, as cartas vizinhas e as outras impressões; exportar lista de cartas.
+Prize Pack como impressão própria da carta.
 
-- No detalhe da carta, uma faixa mostra a expansão: toque nela para abrir a expansão, e use as setas ao lado para ir à carta anterior ou à próxima da expansão
-- A mesma faixa mostra as outras expansões em que a mesma carta saiu; toque numa para ir a ela. Se a carta também saiu num Prize Pack, isso aparece ali
-- Coleção: botão "Exportar lista" (seta para cima, no topo). Exporte todas as cartas da tela ou escolha uma a uma, e leve como lista simples, lista com idioma, estado e preço, Lista de Compras da Liga, planilha CSV ou imagem para o WhatsApp
+- No detalhe da carta, a fileira "Esta carta também saiu assim" agora traz também o Prize Pack em que ela saiu. Toque nele para abrir a impressão com selo
+- A impressão com selo é uma carta à parte: tem a própria quantidade (Tenho, Troca, Quero), o próprio preço e a própria cotação. Nas listas ela aparece com "Prize Pack 9" embaixo
+- Cópias com selo contam para os decks como a carta normal, e não contam duas vezes no progresso da expansão
+- A cotação da impressão com selo é escolhida olhando a página da Liga (lá ela é outra edição da mesma carta), não lida sozinha
 
-Da 1.19.0, para quem pulou: a cotação preenche o preço vazio da carta, o número digitado na busca vai junto para a Liga, e número que nenhuma base conhece é perguntado à Liga.
+Da 1.20.0, para quem pulou: faixa da expansão no detalhe da carta (abrir a expansão, carta anterior e próxima, outras impressões) e "Exportar lista" na Coleção.

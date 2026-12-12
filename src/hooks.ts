@@ -91,7 +91,18 @@ export function deckShortfall(decks: Deck[], usage: Map<string, Map<string, Deck
 export function useDeckUsage() {
   const decks = useStore((s) => s.decks);
   const idx = useOwnedIndex();
-  return useMemo(() => deckUsage(decks, idx), [decks, idx]);
+  const cards = useStore((s) => s.cards);
+  return useMemo(() => {
+    // A stamped print (Prize Pack) plays as the card it reproduces, so its copies count for it.
+    const pool = new Map<string, { qty: number; trade: number }>(idx);
+    for (const [id, o] of idx) {
+      const origin = cards[id]?.origin;
+      if (!origin) continue;
+      const base = pool.get(origin);
+      pool.set(origin, { qty: (base?.qty ?? 0) + o.qty, trade: (base?.trade ?? 0) + o.trade });
+    }
+    return deckUsage(decks, pool);
+  }, [decks, idx, cards]);
 }
 
 export type Filters = {
@@ -196,7 +207,8 @@ export function useSetProgress(): Map<string, number> {
     const m = new Map<string, number>();
     for (const [id, o] of idx) {
       const setId = cards[id]?.setId;
-      if (o.qty > 0 && setId) m.set(setId, (m.get(setId) ?? 0) + 1);
+      // A stamped print is not one more card of the set.
+      if (o.qty > 0 && setId && !cards[id]?.origin) m.set(setId, (m.get(setId) ?? 0) + 1);
     }
     return m;
   }, [cards, idx]);

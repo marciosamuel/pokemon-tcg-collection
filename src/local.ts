@@ -11,7 +11,9 @@ import type { Card, Settings } from './types';
 export const cardLangOf = (s: Settings): string => s.cardLang ?? (LOCAL_PRINTS[s.defaultLang] ? s.defaultLang : 'EN');
 export const useCardLang = () => useStore((s) => cardLangOf(s.settings));
 
-type Named = Pick<Card, 'id' | 'name' | 'setId'> & Partial<Pick<Card, 'db' | 'setName'>>;
+type Named = Pick<Card, 'id' | 'name' | 'setId'> & Partial<Pick<Card, 'db' | 'setName' | 'origin'>>;
+/** Names go by the id of the card in the database, which a stamped print borrows from its original. */
+const nameId = (card: Named) => card.origin ?? card.id;
 type LocalState = {
   /** Card names by language and card id. */
   names: Record<string, Record<string, string>>;
@@ -62,7 +64,7 @@ export function localName(card: Named): string {
   const lang = cardLangOf(useStore.getState().settings);
   if (!isLocal(card, lang)) return card.name;
   ensureLocalNames(lang, [card.setId]);
-  return useLocal.getState().names[lang]?.[card.id] ?? card.name;
+  return useLocal.getState().names[lang]?.[nameId(card)] ?? card.name;
 }
 
 /** Name of the set of a card, or of a set itself, in the language of the screen, outside React. */
@@ -75,7 +77,7 @@ export function localSetName(setId: string, fallback?: string): string | undefin
 export function useLocalName(card: Named): string {
   const lang = useCardLang();
   const on = isLocal(card, lang);
-  const name = useLocal((s) => (on ? s.names[lang]?.[card.id] : undefined));
+  const name = useLocal((s) => (on ? s.names[lang]?.[nameId(card)] : undefined));
   useEffect(() => {
     if (on) ensureLocalNames(lang, [card.setId]);
   }, [on, lang, card.setId]);
@@ -102,8 +104,8 @@ export function useLocalNames(cards?: Named[]) {
     name: (card: Named) => {
       if (!isLocal(card, lang)) return card.name;
       // Asking is cheap and happens once per set; the answer arrives later and draws the screen again.
-      if (!names?.[card.id]) ensureLocalNames(lang, [card.setId]);
-      return names?.[card.id] ?? card.name;
+      if (!names?.[nameId(card)]) ensureLocalNames(lang, [card.setId]);
+      return names?.[nameId(card)] ?? card.name;
     },
     setName: (setId: string, fallback?: string) => (lang !== 'EN' ? sets?.[setId] : undefined) ?? fallback,
   };

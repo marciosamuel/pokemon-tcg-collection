@@ -57,7 +57,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const { names: localNames, lang: cardLang } = local;
   const entries = useMemo(() => {
     // Sorted by the name that is shown, which may be the one in the language of the screen.
-    const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.id] : undefined) ?? c.name;
+    const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.origin ?? c.id] : undefined) ?? c.name;
     return route.params.items
       .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
       .filter((e): e is Entry => !!e.card)

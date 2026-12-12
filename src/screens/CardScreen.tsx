@@ -20,6 +20,7 @@ import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
+import { restamp } from '../utils/stamps';
 import { CardPlace } from '../components/CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
@@ -160,10 +161,12 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   useEffect(() => {
     let alive = true;
     // A card reached by the arrows may not be known yet: the page it came from says which database it is in.
-    fetchCard(cardId, (useStore.getState().cards[cardId]?.db ?? route.params.db) as CardDb | undefined)
+    const known = useStore.getState().cards[cardId];
+    // A stamped print (Prize Pack) has the data of the card it reproduces.
+    fetchCard(known?.origin ?? cardId, (known?.db ?? route.params.db) as CardDb | undefined)
       .then(({ card: c, detail }) => {
         if (!alive) return;
-        upsertCards([c]);
+        upsertCards([known ? restamp(c, known) : c]);
         setPricing(detail.pricing);
         setExtra({ detail });
       })
@@ -182,7 +185,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     setLocalText(null);
     if (local.lang === 'EN' || !international) return;
     let alive = true;
-    localCard(cardId, local.lang)
+    localCard(useStore.getState().cards[cardId]?.origin ?? cardId, local.lang)
       .then((d) => alive && setLocalText(d))
       .catch(() => undefined);
     return () => {
@@ -196,7 +199,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const [rates, setRates] = useState<{ USD: number; EUR: number } | null>(null);
   // The page of this exact print at Liga: its name in English and the numbering printed on it.
   const liga = useLigaPrint(card);
-  const ligaPage = liga.page;
+  // The store keeps a stamped print as another edition on the page of the card, so its price is
+  // picked by eye there instead of read out of sight, where the app could not tell the editions apart.
+  const ligaPage = card?.stamp ? undefined : liga.page;
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -395,6 +400,11 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <Muted>
             {local.setName(card.setId, card.setName) ?? card.setId} · {cardCode(card)}
           </Muted>
+          {card.stamp ? (
+            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: p.accent }}>
+              <Body style={{ fontSize: 12, fontWeight: '700', color: p.onAccent }}>Selo {card.stamp}</Body>
+            </View>
+          ) : null}
           {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
           {text?.evolveFrom ? <Muted style={{ fontSize: 12 }}>Evolui de {text.evolveFrom}</Muted> : null}
           {text?.illustrator ? <Muted style={{ fontSize: 12 }}>Ilustração: {text.illustrator}</Muted> : null}
@@ -668,6 +678,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Escolher outro preço na página da Liga</Body>
           </Pressable>
         ) : null}
+        {card.stamp ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
         {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
         {asianCopy ? (
           <View style={{ gap: 6 }}>

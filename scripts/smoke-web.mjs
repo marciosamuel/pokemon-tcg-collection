@@ -361,12 +361,21 @@ await step('09g-card-place', async () => {
   const label = (t) => page.getByLabel(t).filter({ visible: true }).last();
   await label('Abrir a expansão Delta Reign').waitFor(); await seen('Carta 9 de 14 · toque para abrir a expansão').waitFor();
   // The same card in another expansion is one tap away, and the way back too.
-  await seen('Esta carta também saiu em outras expansões.', false).waitFor(); await shot('09g-place');
+  await seen('Esta carta também saiu assim.', false).waitFor(); await shot('09g-place');
   await label('Ir para MEG 068').click(); await label('Abrir a expansão Megaevolução').waitFor();
   await label('Ir para DLR 068').click(); await label('Abrir a expansão Delta Reign').waitFor();
   // The next card of the expansion, which also came in a Prize Pack, and back.
   await label('Próxima carta da expansão').click(); await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
-  await seen('Também saiu com o selo Prize Pack Series Nine.', false).waitFor(); await shot('09g-next-in-set');
+  await shot('09g-next-in-set');
+  // The Prize Pack print of it is a card of its own, with its own count; the one without the stamp is a tap away.
+  await label('Ir para Prize Pack 9').click(); await seen('Selo Prize Pack Series Nine').waitFor();
+  await seen('Na página da Liga, escolha a edição Prize Pack Series Nine', false).waitFor();
+  const owned = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
+  await owned.click(); await seen('Tenho 1').first().waitFor(); await shot('09g-prize-pack');
+  const box = await owned.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await seen('Tenho 0').first().waitFor();
+  await label('Ir para DLR 069 sem selo').click(); await page.getByText('Selo Prize Pack Series Nine').waitFor({ state: 'detached' });
+  await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
   await label('Carta anterior da expansão').click(); await seen('Carta 9 de 14 · toque para abrir a expansão').waitFor();
   // And the expansion itself.
   await label('Abrir a expansão Delta Reign').click();

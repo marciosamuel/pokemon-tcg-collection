@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
+import { stampShort, stampedCard, stampedId } from '../utils/stamps';
 import { Icon } from './Icon';
 import { Body, CardImage, Muted } from './ui';
 
@@ -16,9 +17,10 @@ const sameGame = (d: CardDetail) => [d.category, d.hp ?? '', (d.attacks ?? []).m
 
 /** The other sets this same card was printed in. Trainers and Energy go by the name alone. */
 async function otherPrints(card: Card): Promise<Card[]> {
-  const named = (await cardsNamed(card.name, 40)).filter((c) => c.id !== card.id && normName(c.name) === normName(card.name));
+  const id = card.origin ?? card.id;
+  const named = (await cardsNamed(card.name, 40)).filter((c) => c.id !== id && normName(c.name) === normName(card.name));
   if (card.category && card.category !== 'Pokemon') return named.slice(0, 30);
-  const mine = await getCardDetail(card.id).catch(() => null);
+  const mine = await getCardDetail(id).catch(() => null);
   if (!mine) return [];
   const same = await Promise.all(
     named.slice(0, 30).map((c) =>
@@ -37,7 +39,8 @@ async function prizePacks(card: Card): Promise<string[]> {
   if (!size) return [];
   const prints = await wikiPrints(card.number, String(size), 8);
   const packs = prints.filter((w) => /Prize Pack/i.test(w.set) && normName(w.name) === normName(card.name)).map((w) => w.set.replace(/^Play! Pokémon\s+/i, ''));
-  return Array.from(new Set(packs));
+  // The one being looked at is not another print of itself.
+  return Array.from(new Set(packs)).filter((x) => x !== card.stamp);
 }
 
 function Arrow({ icon, label, onPress }: { icon: 'chevron' | 'chevronLeft'; label: string; onPress?: () => void }) {
@@ -110,7 +113,22 @@ export function CardPlace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.id, card.category]);
 
-  const at = set ? set.cards.findIndex((c) => c.id === card.id) : -1;
+  // The card the stamped print reproduces, which is the one the set lists.
+  const baseId = card.origin ?? card.id;
+  const base = useStore((s) => (card.origin ? s.cards[card.origin] : undefined));
+  // Every other print, in one row: the card without the stamp, the other expansions, the stamped ones.
+  const others: { id: string; card: Card; label: string; open: () => Card }[] = [
+    ...(card.origin ? [{ id: card.origin, card: base ?? { ...card, id: card.origin, origin: undefined, stamp: undefined }, label: `${cardCode(card)} sem selo`, open: () => base ?? { ...card, id: card.origin!, origin: undefined, stamp: undefined } }] : []),
+    ...prints.map((c) => ({ id: c.id, card: c, label: cardCode(c), open: () => c })),
+    ...packs.map((series) => ({ id: stampedId(baseId, series), card, label: stampShort(series), open: () => stampedCard(card, series) })),
+  ];
+  const goTo = (o: (typeof others)[number]) => {
+    // A stamped print only exists in the app once it is opened.
+    useStore.getState().upsertCards([o.open()]);
+    onGo(o.id, [card.id, ...others.map((x) => x.id)]);
+  };
+
+  const at = set ? set.cards.findIndex((c) => c.id === baseId) : -1;
   const turn = async (dir: 1 | -1) => {
     const brief = set?.cards[at + dir];
     if (!set || !brief) return;
@@ -140,26 +158,23 @@ export function CardPlace({
         </Pressable>
         <Arrow icon="chevron" label="Próxima carta da expansão" onPress={set && at >= 0 && at < set.cards.length - 1 ? () => turn(1) : undefined} />
       </View>
-      {prints.length || packs.length ? (
+      {others.length ? (
         <View style={{ gap: 6 }}>
-          {prints.length ? <Muted style={{ fontSize: 12 }}>Esta carta também saiu em outras expansões. Toque numa para ir a ela:</Muted> : null}
-          {prints.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {prints.map((c) => {
-                const have = idx.get(c.id)?.qty ?? 0;
-                return (
-                  <Pressable key={c.id} accessibilityLabel={`Ir para ${cardCode(c)}`} onPress={() => onGo(c.id, [card.id, ...prints.map((x) => x.id)])} style={({ pressed }) => ({ width: 72, gap: 3, opacity: pressed ? 0.7 : 1 })}>
-                    <CardImage card={c} label={cardCode(c)} />
-                    <Body numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
-                      {cardCode(c)}
-                    </Body>
-                    {have ? <Muted style={{ fontSize: 10, textAlign: 'center' }}>Tenho {have}</Muted> : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          ) : null}
-          {packs.length ? <Muted style={{ fontSize: 12 }}>Também saiu com o selo {packs.join(', ')}.</Muted> : null}
+          <Muted style={{ fontSize: 12 }}>Esta carta também saiu assim. Toque numa para ir a ela:</Muted>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {others.map((o) => {
+              const have = idx.get(o.id)?.qty ?? 0;
+              return (
+                <Pressable key={o.id} accessibilityLabel={`Ir para ${o.label}`} onPress={() => goTo(o)} style={({ pressed }) => ({ width: 76, gap: 3, opacity: pressed ? 0.7 : 1 })}>
+                  <CardImage card={o.card} label={o.label} />
+                  <Body numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
+                    {o.label}
+                  </Body>
+                  {have ? <Muted style={{ fontSize: 10, textAlign: 'center' }}>Tenho {have}</Muted> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
       ) : null}
     </View>

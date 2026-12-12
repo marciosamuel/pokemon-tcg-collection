@@ -16,7 +16,7 @@ const copiesOf = (cardId: string): Owned[] => Object.values(useStore.getState().
 export function listDetailed(rows: ExportRow[]): string {
   const out: string[] = [];
   for (const r of rows) {
-    const head = `${r.card.name} (${cardCode(r.card)})${r.card.setName ? ` · ${r.card.setName}` : ''}`;
+    const head = `${r.card.name} (${cardCode(r.card)})${r.card.setName ? ` · ${r.card.setName}` : ''}${r.card.stamp ? ` · ${r.card.stamp}` : ''}`;
     const copies = copiesOf(r.card.id);
     if (!copies.length) out.push(`• ${r.qty}x ${head}`);
     for (const o of copies) {
@@ -31,10 +31,10 @@ export function listDetailed(rows: ExportRow[]): string {
 export function listCsv(rows: ExportRow[]): string {
   const states = useStore.getState().states;
   const q = (s: string) => (/[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const out = ['qty,name,set,number,lang,trade,want,condition,price,finish,expansion,rarity'];
+  const out = ['qty,name,set,number,lang,trade,want,condition,price,finish,expansion,rarity,stamp'];
   for (const r of rows) {
     const c = r.card;
-    const tail = [q(c.setName ?? ''), q(c.rarity ?? '')];
+    const tail = [q(c.setName ?? ''), q(c.rarity ?? ''), q(c.stamp ?? '')];
     const copies = copiesOf(c.id);
     const want = states[c.id]?.want ?? 0;
     if (!copies.length) out.push([0, q(c.name), c.setCode, c.number, '', 0, want, '', '', '', ...tail].join(','));

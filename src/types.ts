@@ -37,6 +37,10 @@ export type Card = {
   energyType?: string;
   dexId?: number[];
   detailed?: boolean; // true once full detail was fetched
+  /** For a stamped reprint the database does not list apart (a Prize Pack print): id of the card it reproduces. */
+  origin?: string;
+  /** Series of that reprint, e.g. "Prize Pack Series Nine". */
+  stamp?: string;
 };
 
 /** Card condition grades, same scale Brazilian stores use. */
