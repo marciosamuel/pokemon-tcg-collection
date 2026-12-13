@@ -132,7 +132,7 @@ export function CollectionScreen() {
         icon: 'share',
         onPress: () => {
           setPicked(null);
-          nav.navigate('Share', { kind: view === 'trade' || view === 'have' ? 'trade' : 'want', title, items: shareItems(its) });
+          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
         },
       },
     ]);
@@ -183,7 +183,7 @@ export function CollectionScreen() {
             small
             label="Compartilhar"
             icon="share"
-            onPress={() => nav.navigate('Share', { kind: view === 'trade' || view === 'have' ? 'trade' : 'want', title, items: shareItems(items) })}
+            onPress={() => nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(items) })}
           />
         ) : null}
       </View>

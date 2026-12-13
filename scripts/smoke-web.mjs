@@ -169,6 +169,16 @@ await step('05b-liga-quote', async () => {
   await tapSeen('Atualizar cotação');
   await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 2,40').first().waitFor();
 });
+await step('05c-share-card', async () => {
+  // The card is shared from its page: the picture comes with what the card is to the person, and the other kinds are a tap away.
+  await page.getByLabel('Compartilhar esta carta').filter({ visible: true }).last().click();
+  await seen('TENHO').waitFor(); await seen('Tenho esta carta').first().waitFor(); await seen('Compartilhar só a foto da carta').waitFor();
+  await shot('05c-share-have');
+  await tapSeen('Procurando'); await seen('PROCURO').waitFor(); await seen('Procuro esta carta').first().waitFor();
+  await tapSeen('Vendendo'); await seen('VENDO').waitFor(); await shot('05c-share-sell');
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await page.getByText('Cotação', { exact: true }).filter({ visible: true }).last().waitFor();
+});
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
   // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.

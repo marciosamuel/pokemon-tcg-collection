@@ -12,10 +12,10 @@ import { EnergyPattern } from '../components/EnergyPattern';
 import { alert, menu, toast } from '../components/Dialog';
 import { haptic } from '../components/quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../components/ui';
-import type { StackProps } from '../navigation';
+import type { ShareKind, StackProps } from '../navigation';
 import { PRINT, useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
-import { ownedKey, useStore } from '../store';
+import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
@@ -335,6 +335,21 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     setWant(cardId, next);
     toast(`Quero ${next}`);
   };
+  // The share screen opens on what the card is to the person, with the other kinds one tap away:
+  // each kind has its own picture (badge, language, condition, price).
+  const shareCard = () => {
+    const offers = offerItems(owned, new Set([cardId]));
+    const one = [{ cardId, qty: 1 }];
+    const kind: ShareKind = totalTrade > 0 ? 'trade' : totalOwned > 0 ? 'have' : 'want';
+    const byKind = {
+      have: mine.filter((o) => o.qty > 0).length ? mine.filter((o) => o.qty > 0).map((o) => ({ cardId, qty: o.qty, lang: o.lang })) : one,
+      want: [{ cardId, qty: Math.max(1, st?.want ?? 0) }],
+      trade: offers.length ? offers : one,
+      sell: offers.length ? offers : one,
+    };
+    const titles = { want: 'Procuro esta carta', trade: 'Troco esta carta', sell: 'Vendo esta carta', have: 'Tenho esta carta' };
+    navigation.navigate('Share', { kind, title: titles[kind], items: byKind[kind], byKind });
+  };
   const going = ligaQuote?.brl;
   const otherConds = CONDITIONS.filter((c) => c !== ligaQuote?.cond && ligaQuote?.byCond?.[c]);
   // The price of a copy in another condition, when the page had an offer in it.
@@ -373,7 +388,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
         <EnergyPattern color={onTint === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(10,15,31,0.12)'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
-          <IconButton icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
+          {/* Both sides take the same room, so the code stays in the middle. */}
+          <View style={{ width: 92 }}>
+            <IconButton icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
+          </View>
           <View style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: HEADING, fontSize: 15, color: onTint }}>{cardCode(card)}</Text>
             {at >= 0 && around!.length > 1 ? (
@@ -382,7 +400,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               </Text>
             ) : null}
           </View>
-          <IconButton icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
+          <View style={{ width: 92, flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <IconButton icon="share" label="Compartilhar esta carta" color={onTint} onPress={shareCard} />
+            <IconButton icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
+          </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
           {/* The arrows sit beside the picture; a card at the end of the list has only one. */}

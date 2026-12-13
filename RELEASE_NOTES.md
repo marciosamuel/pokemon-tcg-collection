@@ -1,8 +1,9 @@
-Prize Pack como impressão própria da carta.
+Compartilhar a carta direto do detalhe.
 
-- No detalhe da carta, a fileira "Esta carta também saiu assim" agora traz também o Prize Pack em que ela saiu. Toque nele para abrir a impressão com selo
-- A impressão com selo é uma carta à parte: tem a própria quantidade (Tenho, Troca, Quero), o próprio preço e a própria cotação. Nas listas ela aparece com "Prize Pack 9" embaixo
-- Cópias com selo contam para os decks como a carta normal, e não contam duas vezes no progresso da expansão
-- A cotação da impressão com selo é escolhida olhando a página da Liga (lá ela é outra edição da mesma carta), não lida sozinha
+- No topo do detalhe da carta há um botão de compartilhar. Ele abre a tela de compartilhamento só com essa carta, já em Tenho, Para troca ou Procurando conforme o que ela é para você
+- Na tela, troque entre Procurando, Para troca, Vendendo e Tenho e veja como a imagem fica em cada um (selo, quantidade, idioma, estado e preço), com imagem clara ou escura e o texto que preferir
+- A imagem de uma carta só mostra a figura grande
+- "Compartilhar só a foto da carta" envia apenas a figura, sem moldura
+- "Tenho" também vale para listas: a aba Tenho da Coleção agora compartilha com o selo TENHO
 
-Da 1.20.0, para quem pulou: faixa da expansão no detalhe da carta (abrir a expansão, carta anterior e próxima, outras impressões) e "Exportar lista" na Coleção.
+Da 1.21.0, para quem pulou: Prize Pack como impressão própria da carta, com quantidade, preço e cotação separados.

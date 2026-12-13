@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { Condition, Finish, Lang, ViewKey } from './types';
 
-export type ShareKind = 'want' | 'trade' | 'sell';
+export type ShareKind = 'want' | 'trade' | 'sell' | 'have';
 
 export type ShareItem = { cardId: string; qty: number; lang?: Lang; condition?: Condition; finish?: Finish; price?: number };
 
@@ -16,7 +16,8 @@ export type RootStackParamList = {
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
   Search: { deckId?: string; listId?: string; slot?: number; initial?: string; setId?: string; at?: number; db?: string };
   Import: { target?: string };
-  Share: { kind: ShareKind; title: string; items: ShareItem[] };
+  /** `byKind`: the entries of each kind of share, when they differ (one card shared from its page). */
+  Share: { kind: ShareKind; title: string; items: ShareItem[]; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };
   Lists: undefined;
   ListEdit: { listId?: string };

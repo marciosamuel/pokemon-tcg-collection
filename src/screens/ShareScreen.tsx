@@ -16,6 +16,7 @@ import { DEFAULT_SELL_TEMPLATE, useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
+import { shareCardPhoto } from '../utils/sharePhoto';
 import { cardCode, conditionLegend, count, fmtBRL, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
 
 const MAX_IN_IMAGE = 40;
@@ -24,10 +25,18 @@ const PER_IMAGE = [6, 9, 12, 20, 0];
 
 type Entry = Omit<ShareItem, 'cardId'> & { card: Card };
 
-const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO' };
-const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97' };
+const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO', have: 'TENHO' };
+const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97', have: '#C4A5FF' };
 // Darker accents keep prices and badges readable on the light image.
-const ACCENT_LIGHT: Record<ShareKind, string> = { want: '#2F5BFF', trade: '#A86E00', sell: '#0B8554' };
+const ACCENT_LIGHT: Record<ShareKind, string> = { want: '#2F5BFF', trade: '#A86E00', sell: '#0B8554', have: '#6B3FD4' };
+/** Titles the screen gives by itself, for a list and for one card; a title typed by the person is kept. */
+const TITLES: Record<ShareKind, [string, string]> = {
+  want: ['Cartas que procuro', 'Procuro esta carta'],
+  trade: ['Cartas para troca', 'Troco esta carta'],
+  sell: ['Cartas à venda', 'Vendo esta carta'],
+  have: ['Minhas cartas', 'Tenho esta carta'],
+};
+const HAVE_TEMPLATE = 'Olha o que eu tenho:\n\n{lista}';
 
 /** Colors of the shared image, which has its own theme, apart from the app's. */
 const IMAGE_THEMES = {
@@ -58,17 +67,19 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const entries = useMemo(() => {
     // Sorted by the name that is shown, which may be the one in the language of the screen.
     const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.origin ?? c.id] : undefined) ?? c.name;
-    return route.params.items
+    return (route.params.byKind?.[kind] ?? route.params.items)
       .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
       .filter((e): e is Entry => !!e.card)
       .sort((a, b) => shown(a.card).localeCompare(shown(b.card)) || (a.lang ?? '').localeCompare(b.lang ?? ''));
-  }, [route.params.items, cards, localNames, cardLang]);
+  }, [route.params.items, route.params.byKind, kind, cards, localNames, cardLang]);
+  // One card alone gets a picture that fills the image.
+  const single = entries.length === 1;
 
   // The sale total only makes sense when every card has a price.
   const total = entries.reduce((a, e) => a + (e.price ?? 0) * e.qty, 0);
   const allPriced = entries.length > 0 && entries.every((e) => !!e.price);
   const templateFor = (k: ShareKind) =>
-    k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
+    k === 'have' ? HAVE_TEMPLATE : k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
   const mode: ShareTextMode = settings.shareTextMode ?? 'full';
   const imageTheme = settings.shareImageTheme ?? 'dark';
   const setSettings = useStore((s) => s.setSettings);
@@ -76,10 +87,11 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     // Prices show on trade and sale lists; a "looking for" list has none.
     // Names go in the language of the screen, the way the people reading the list know the cards.
     const named = entries.map((e) => ({ ...e, card: { ...e.card, name: local.name(e.card), setName: local.setName(e.card.setId, e.card.setName) } }));
-    const rows = k === 'want' ? named.map((e) => ({ card: e.card, qty: e.qty })) : named.map((e) => ({ ...e, lang: e.lang ?? undefined }));
+    // What is owned says its language, and nothing about condition or price.
+    const rows = k === 'want' ? named.map((e) => ({ card: e.card, qty: e.qty })) : k === 'have' ? named.map((e) => ({ card: e.card, qty: e.qty, lang: e.lang ?? undefined })) : named.map((e) => ({ ...e, lang: e.lang ?? undefined }));
     let list = simple ? simpleList(rows) : plainList(rows);
     if (k === 'sell' && allPriced) list += `\n\nTotal: ${fmtBRL(total)}`;
-    const legend = k === 'want' || simple ? '' : conditionLegend(entries);
+    const legend = k === 'want' || k === 'have' || simple ? '' : conditionLegend(entries);
     if (legend) list += `\n\n${legend}`;
     return list;
   };
@@ -134,13 +146,13 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     return { decks: Array.from(names), cards: cardsHit.size };
   }, [entries, usage, decks]);
 
-  const legend = kind === 'want' ? '' : conditionLegend(entries);
+  const offering = kind === 'trade' || kind === 'sell';
+  const legend = offering ? conditionLegend(entries) : '';
   const switchKind = (k: ShareKind) => {
     edited.current = false;
     setKind(k);
     setMessage(buildMessage(k));
-    const defaults: Record<ShareKind, string> = { want: 'Cartas que procuro', trade: 'Cartas para troca', sell: 'Cartas à venda' };
-    if (Object.values(defaults).includes(title)) setTitle(defaults[k]);
+    if (Object.values(TITLES).flat().includes(title)) setTitle(TITLES[k][Object.values(TITLES).some((t) => t[1] === title) ? 1 : 0]);
   };
 
   // A long list goes out as several images, each one easy to read, instead of one very tall image.
@@ -153,7 +165,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const cols = most <= 4 ? 2 : most <= 12 ? 3 : 4;
   const imgW = width - 40;
   const gap = 10;
-  const tileW = Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
+  const tileW = single ? Math.round((imgW - 32) * 0.64) : Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
   const img = IMAGE_THEMES[imageTheme];
   const accent = (imageTheme === 'light' ? ACCENT_LIGHT : ACCENT)[kind];
 
@@ -230,8 +242,9 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Chip label="Procurando" color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
               <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
+              <Chip label="Tenho" active={kind === 'have'} onPress={() => switchKind('have')} />
             </View>
-            {kind !== 'want' && fromDecks.cards ? (
+            {offering && fromDecks.cards ? (
               <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
                 <Text style={{ color: p.warnText, fontSize: 13 }}>
                   {`${fromDecks.cards} ${fromDecks.cards === 1 ? 'carta desta lista faz' : 'cartas desta lista fazem'} falta em ${fromDecks.decks.length === 1 ? 'um deck' : 'decks'} (${fromDecks.decks.join(', ')}). Se sair, o deck fica incompleto.`}
@@ -261,14 +274,16 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                     <Text style={{ fontSize: 12, color: img.muted }}>
                       {pages.length > 1
                         ? `Imagem ${pi + 1} de ${pages.length} · ${count(entries.length, 'carta', 'cartas')}`
-                        : `${entries.reduce((a, e) => a + e.qty, 0)} cartas · ${entries.length} diferentes`}
+                        : single
+                          ? [local.setName(entries[0].card.setId, entries[0].card.setName), entries[0].card.stamp].filter(Boolean).join(' · ')
+                          : `${entries.reduce((a, e) => a + e.qty, 0)} cartas · ${entries.length} diferentes`}
                     </Text>
                   </View>
                   <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
                     <Text style={{ fontSize: 11, fontWeight: '800', color: img.onAccent }}>{BADGE[kind]}</Text>
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, justifyContent: single ? 'center' : 'flex-start' }}>
                   {pg.map((e) => (
                     <View key={`${e.card.id}|${e.lang ?? ''}`} style={{ width: tileW, gap: 3 }}>
                       <View>
@@ -281,11 +296,11 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                         {local.name(e.card)}
                       </Text>
                       <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: img.muted }}>
-                        {[cardCode(e.card), kind === 'want' ? '' : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
+                        {[cardCode(e.card), kind === 'want' ? '' : kind === 'have' ? (e.lang ?? '') : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
                           .filter(Boolean)
                           .join(' · ')}
                       </Text>
-                      {kind !== 'want' && e.price ? (
+                      {offering && e.price ? (
                         <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
                           {fmtBRL(e.price)}
                         </Text>
@@ -387,6 +402,24 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 <Muted>Copia uma carta por linha, com quantidade, nome e numeração, como "1 Honchkrow (068/217)". É só colar na Lista de Compras da Liga.</Muted>
                 <Button label="Copiar para a Lista de Compras da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
               </Card_>
+            ) : null}
+            {single ? (
+              <Button
+                label="Compartilhar só a foto da carta"
+                icon="image"
+                variant="secondary"
+                loading={busy === 'photo'}
+                onPress={async () => {
+                  setBusy('photo');
+                  try {
+                    await shareCardPhoto(entries[0].card, local.name(entries[0].card), cardLang);
+                  } catch (e) {
+                    alert('Não deu para compartilhar a foto', (e as Error).message);
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              />
             ) : null}
             <Button label="Proxy destas cartas" icon="printer" variant="secondary" onPress={proxy} />
           </>
