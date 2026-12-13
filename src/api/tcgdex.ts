@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { cacheGet, cacheSet } from './cache';
 import type { Card, Category, Lang } from '../types';
 import { CLASSIC_30C, CODE_NAMES, normalizeCode } from './setCodes';
 
@@ -81,7 +81,7 @@ async function cachedJson<T>(path: string, ttl: number, db: string = 'en'): Prom
   const hit = mem.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.data as T;
   try {
-    const raw = await AsyncStorage.getItem(key);
+    const raw = await cacheGet(key);
     if (raw) {
       const parsed = JSON.parse(raw) as { at: number; data: T };
       if (Date.now() - parsed.at < ttl) {
@@ -96,11 +96,11 @@ async function cachedJson<T>(path: string, ttl: number, db: string = 'en'): Prom
     const data = await fetchJson<T>(path, db);
     const entry = { at: Date.now(), data };
     mem.set(key, entry);
-    AsyncStorage.setItem(key, JSON.stringify(entry)).catch(() => undefined);
+    void cacheSet(key, JSON.stringify(entry));
     return data;
   } catch (e) {
     // Offline: fall back to a stale cached copy if we have one.
-    const raw = await AsyncStorage.getItem(key).catch(() => null);
+    const raw = await cacheGet(key).catch(() => null);
     if (raw) return (JSON.parse(raw) as { data: T }).data;
     throw e;
   }
@@ -223,7 +223,7 @@ let scanned = false;
 async function loadCodeMap() {
   if (codeMap) return;
   try {
-    const raw = await AsyncStorage.getItem(CODE_MAP_KEY);
+    const raw = await cacheGet(CODE_MAP_KEY);
     codeMap = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
   } catch {
     codeMap = {};
@@ -236,7 +236,7 @@ function remember(code: string, ids: string[]) {
   if (!codeMap || !setToCode) return;
   codeMap[code] = Array.from(new Set([...(codeMap[code] ?? []), ...ids]));
   for (const id of ids) setToCode[id] = code;
-  AsyncStorage.setItem(CODE_MAP_KEY, JSON.stringify(codeMap)).catch(() => undefined);
+  void cacheSet(CODE_MAP_KEY, JSON.stringify(codeMap));
 }
 
 /** TCGdex set ids for a TCG Live code (e.g. "DLR"). The first is the main set. */
@@ -555,7 +555,7 @@ async function inLocal<T>(lang: string, path: string, ttl: number): Promise<T | 
     const miss = `tcgdex:${folder}:none:${path}`;
     let at = noLocal.get(miss);
     if (at === undefined) {
-      at = Number(await AsyncStorage.getItem(miss).catch(() => null)) || 0;
+      at = Number(await cacheGet(miss).catch(() => null)) || 0;
       noLocal.set(miss, at);
     }
     if (Date.now() - at < 3 * DAY) continue;
@@ -564,7 +564,7 @@ async function inLocal<T>(lang: string, path: string, ttl: number): Promise<T | 
     } catch (e) {
       if (/TCGdex 404/.test((e as Error).message)) {
         noLocal.set(miss, Date.now());
-        AsyncStorage.setItem(miss, String(Date.now())).catch(() => undefined);
+        void cacheSet(miss, String(Date.now()));
       }
     }
   }

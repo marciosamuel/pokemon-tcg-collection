@@ -2,14 +2,17 @@ import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alert } from '../components/Dialog';
+import { alert, toast } from '../components/Dialog';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import { cardLangOf } from '../local';
 import type { StackProps } from '../navigation';
 import { DEFAULT_SELL_TEMPLATE, DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANG_NAMES, LANGS, type Lang, type ThemePref } from '../types';
+import { lastSaved } from '../store/storage';
 import { exportBackupZip, importBackupZip } from '../utils/backup';
+import { stamp } from '../utils/format';
+import { strayIds } from '../utils/recover';
 import { checkForUpdate, currentVersion, downloadAndInstall, REPO } from '../utils/updater';
 
 /** Languages the international cards exist in. */
@@ -21,6 +24,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
   const settings = useStore((s) => s.settings);
   const { setSettings } = useStore.getState();
   const [busy, setBusy] = useState<string | null>(null);
+  const saved = lastSaved(useStore.persist.getOptions().name ?? '');
 
   const doExport = async () => {
     setBusy('export');
@@ -143,6 +147,17 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
             <Button label="Exportar ZIP" icon="upload" style={{ flex: 1 }} loading={busy === 'export'} onPress={doExport} />
             <Button label="Restaurar" icon="download" variant="secondary" style={{ flex: 1 }} loading={busy === 'import'} onPress={doImport} />
           </View>
+          {saved ? <Muted>{`Coleção gravada no aparelho ${stamp(saved.at)}. O app grava a cada mudança e avisa na tela se uma gravação falhar.`}</Muted> : null}
+          <Button
+            small
+            variant="ghost"
+            label="Ver cartas cotadas que não estão na coleção"
+            onPress={() => {
+              if (!strayIds().length) return toast('Todas as cartas cotadas estão na coleção.');
+              setSettings({ strayNote: true });
+              toast('O aviso com essas cartas está no Início.', true);
+            }}
+          />
         </Card_>
 
         <Card_>

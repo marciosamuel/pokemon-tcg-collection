@@ -1,7 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
+import { appStorage } from './storage';
 import type { Card, CardState, Condition, Deck, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
@@ -207,9 +207,9 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'pokedeck-store-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => appStorage),
       partialize: (s): PersistedData => ({
-        cards: s.cards,
+        cards: keptCards(s),
         owned: s.owned,
         states: s.states,
         lists: s.lists,
@@ -219,6 +219,34 @@ export const useStore = create<Store>()(
     },
   ),
 );
+
+/**
+ * The cards worth writing to the phone: the ones the person has, wants, or put in a binder or a
+ * deck. Every card that passed on the screen is in memory too, and writing them all made each
+ * save bigger for nothing; those come back from the card database when they are needed.
+ */
+export function keptCards(s: PersistedData): Record<string, Card> {
+  const ids = new Set<string>(Object.keys(s.states));
+  for (const o of Object.values(s.owned)) ids.add(o.cardId);
+  for (const d of s.decks) {
+    for (const c of d.cards) ids.add(c.cardId);
+    if (d.coverCardId) ids.add(d.coverCardId);
+  }
+  for (const l of s.lists) {
+    for (const id of l.order ?? []) ids.add(id);
+    if (l.coverCardId) ids.add(l.coverCardId);
+  }
+  const out: Record<string, Card> = {};
+  for (const id of ids) {
+    const card = s.cards[id];
+    if (!card) continue;
+    out[id] = card;
+    // A stamped print is drawn from the card it reproduces.
+    const origin = card.origin ? s.cards[card.origin] : undefined;
+    if (origin) out[origin.id] = origin;
+  }
+  return out;
+}
 
 function stripUndefined<T extends object>(o: T): Partial<T> {
   const out: Partial<T> = {};

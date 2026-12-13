@@ -1,9 +1,11 @@
-Compartilhar a carta direto do detalhe.
+Conserto urgente: cartas adicionadas sumiam depois de fechar o app.
 
-- No topo do detalhe da carta há um botão de compartilhar. Ele abre a tela de compartilhamento só com essa carta, já em Tenho, Para troca ou Procurando conforme o que ela é para você
-- Na tela, troque entre Procurando, Para troca, Vendendo e Tenho e veja como a imagem fica em cada um (selo, quantidade, idioma, estado e preço), com imagem clara ou escura e o texto que preferir
-- A imagem de uma carta só mostra a figura grande
-- "Compartilhar só a foto da carta" envia apenas a figura, sem moldura
-- "Tenho" também vale para listas: a aba Tenho da Coleção agora compartilha com o selo TENHO
+- O que acontecia: a coleção era gravada no mesmo lugar do cache das buscas, que tem limite de tamanho. Com o cache cheio, o app parava de gravar a coleção sem avisar e, ao reabrir, voltava para a última gravação que tinha dado certo
+- Agora a coleção e as cotações ficam em arquivos próprios, sem limite, com uma cópia de segurança: se uma gravação for interrompida, a anterior continua inteira
+- O app grava ao sair da tela e, se uma gravação falhar, avisa na hora e oferece guardar um backup
+- O cache das buscas se limpa sozinho quando enche e ganhou mais espaço
+- Em Ajustes, Backup, aparece quando a coleção foi gravada pela última vez
+- Na primeira abertura, o Início mostra "Cartas que podem ter sumido": as cartas que têm cotação ou numeração guardada mas não estão na coleção, para você marcar de novo. Também fica em Ajustes, Backup
+- O que você tinha antes de atualizar continua lá: a coleção é copiada para o lugar novo na primeira abertura
 
-Da 1.21.0, para quem pulou: Prize Pack como impressão própria da carta, com quantidade, preço e cotação separados.
+Da 1.22.0, para quem pulou: compartilhar a carta direto do detalhe, como Tenho, Procurando, Para troca ou Vendendo, ou só a foto.

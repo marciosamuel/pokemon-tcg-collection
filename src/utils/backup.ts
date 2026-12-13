@@ -2,7 +2,7 @@ import { useQuotes, type LigaQuote } from '../api/quotes';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import JSZip from 'jszip';
-import { initialData, useStore, type PersistedData } from '../store';
+import { initialData, keptCards, useStore, type PersistedData } from '../store';
 import { cardCode } from './format';
 
 const BACKUP_VERSION = 1;
@@ -33,7 +33,7 @@ function collectionCsv(data: PersistedData): string {
 export async function exportBackupZip(): Promise<void> {
   const s = useStore.getState();
   const data: PersistedData = {
-    cards: s.cards,
+    cards: keptCards(s),
     owned: s.owned,
     states: s.states,
     lists: s.lists,

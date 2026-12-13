@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { cacheGet, cacheSet } from './cache';
 
 /**
  * Set lists of Bulbapedia, read through the public API of the wiki. The card database has no
@@ -50,7 +50,7 @@ async function entriesOf(title: string): Promise<Entry[]> {
   if (hit) return hit;
   const key = `wiki:set:${title}`;
   try {
-    const raw = await AsyncStorage.getItem(key);
+    const raw = await cacheGet(key);
     const saved = raw ? (JSON.parse(raw) as { at: number; entries: Entry[] }) : null;
     if (saved && Date.now() - saved.at < 14 * DAY) {
       mem.set(title, saved.entries);
@@ -64,7 +64,7 @@ async function entriesOf(title: string): Promise<Entry[]> {
   const body = (await res.json()) as { parse?: { wikitext?: { '*'?: string } } };
   const entries = setListEntries(body.parse?.wikitext?.['*'] ?? '');
   mem.set(title, entries);
-  AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), entries })).catch(() => undefined);
+  void cacheSet(key, JSON.stringify({ at: Date.now(), entries }));
   return entries;
 }
 

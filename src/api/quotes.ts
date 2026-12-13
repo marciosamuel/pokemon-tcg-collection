@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { appStorage } from '../store/storage';
 import type { Condition } from '../types';
+import { cacheSet } from './cache';
 
 /**
  * Prices in reais. No Brazilian store offers its prices to an app, so the quote of a card is the
@@ -80,7 +82,7 @@ export const useQuotes = create<QuoteState>()(
     }),
     {
       name: 'pokedeck-quotes-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => appStorage),
       // Only the quotes are kept; what earlier versions stored about other stores is dropped.
       partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds }),
     },
@@ -105,7 +107,7 @@ export async function brlRates(): Promise<Rates | null> {
     const [USD, EUR] = await Promise.all([one('usd'), one('eur')]);
     if (!(USD > 0) || !(EUR > 0)) return saved;
     rates = { USD, EUR, at: Date.now() };
-    AsyncStorage.setItem('pokedeck-rates', JSON.stringify(rates)).catch(() => undefined);
+    void cacheSet('pokedeck-rates', JSON.stringify(rates));
     return rates;
   } catch {
     return rates;

@@ -9,7 +9,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Icon, type IconName } from './src/components/Icon';
 import type { RootStackParamList, TabParamList } from './src/navigation';
 import { refreshClassicCards } from './src/api/tcgdex';
-import { DialogHost } from './src/components/Dialog';
+import { useQuotes } from './src/api/quotes';
+import { alert, DialogHost, toast } from './src/components/Dialog';
 import { BinderScreen } from './src/screens/BinderScreen';
 import { CardScreen } from './src/screens/CardScreen';
 import { CollectionScreen } from './src/screens/CollectionScreen';
@@ -25,6 +26,9 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
+import { movedFromOldStorage, onSaveError } from './src/store/storage';
+import { exportBackupZip } from './src/utils/backup';
+import { strayIds } from './src/utils/recover';
 import { usePalette } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -102,6 +106,36 @@ export default function App() {
     // The saved collection loads a moment after the app opens.
     if (useStore.persist.hasHydrated()) run();
     else return useStore.persist.onFinishHydration(() => void run());
+  }, []);
+  useEffect(() => {
+    // A save that fails is said out loud: the changes then live only while the app is open.
+    let last = 0;
+    return onSaveError((e) => {
+      if (Date.now() - last < 5 * 60 * 1000) return;
+      last = Date.now();
+      alert(
+        'Não consegui gravar a coleção',
+        `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
+        [
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Fechar', style: 'cancel' },
+        ],
+      );
+    });
+  }, []);
+  useEffect(() => {
+    // The first time this version opens, the collection comes from the place older versions kept
+    // it. It is written to its new files right away, and the cards that still have a quote but are
+    // not in it are offered on the home screen: older versions could lose a save without warning.
+    const run = () => {
+      if (!useStore.persist.hasHydrated() || !useQuotes.persist.hasHydrated()) return;
+      if (movedFromOldStorage(useQuotes.persist.getOptions().name ?? '')) useQuotes.setState({});
+      if (!movedFromOldStorage(useStore.persist.getOptions().name ?? '')) return;
+      useStore.getState().setSettings(strayIds().length ? { strayNote: true } : {});
+    };
+    run();
+    const offs = [useStore.persist.onFinishHydration(run), useQuotes.persist.onFinishHydration(run)];
+    return () => offs.forEach((off) => off());
   }, []);
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   const base = p.dark ? DarkTheme : DefaultTheme;

@@ -687,6 +687,26 @@ await step('16-lists', async () => { await page.goto('http://localhost:8099/'); 
 await step('17-list-edit', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Novo fichário'); await page.getByText('Criar fichário').waitFor(); });
 await step('18-filters', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); await page.getByLabel('Ordenar e filtrar').first().click(); await page.waitForTimeout(500); });
 await step('19-home-bottom', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByText('Vender cartas').scrollIntoViewIfNeeded(); });
+await step('20-stray-note', async () => {
+  // A card that has a quote but is not in the collection: what a lost save leaves behind.
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1'));
+    raw.state.liga['me01-071'] = { brl: 7.5, at: Date.now() };
+    localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw));
+  });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  if (await page.getByText('Cartas que podem ter sumido').count()) throw new Error('note shown before it was asked for');
+  await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor();
+  await tapSeen('Ver cartas cotadas que não estão na coleção'); await seen('O aviso com essas cartas está no Início.').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Cartas que podem ter sumido').waitFor(); await seen('cotação ou numeração guardada', false).waitFor(); await shot('20-stray-home');
+  await tapSeen('Ver as cartas'); await seen('Zoroark').first().waitFor(); await seen('Megaevolução', false).first().waitFor(); await shot('20-stray-card');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tapSeen('Dispensar'); await page.getByText('Cartas que podem ter sumido').waitFor({ state: 'detached' });
+  // Only the cards of the collection are written to the phone, not every card that passed on the screen.
+  const kept = await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state; return { cards: Object.keys(st.cards).length, states: Object.keys(st.states).length, missing: Object.values(st.owned).filter((o) => !st.cards[o.cardId]).length }; });
+  if (kept.missing || kept.cards > kept.states + 5 || !kept.cards) throw new Error('saved cards: ' + JSON.stringify(kept));
+});
 
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));

@@ -6,7 +6,7 @@ import { useQuotes } from '../api/quotes';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
-import { alert } from '../components/Dialog';
+import { alert, toast } from '../components/Dialog';
 import { binderMenu, deckMenu } from '../components/quickMenu';
 import { Body, Button, Chip, Empty, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { binderLabel, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../hooks';
@@ -15,6 +15,7 @@ import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
 import { count, fmtBRL, stamp } from '../utils/format';
+import { strayCards, strayIds } from '../utils/recover';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
 
 function BinderTile({ list }: { list: UserList }) {
@@ -158,6 +159,42 @@ function CollectionValue() {
   );
 }
 
+/** After a save was lost: the cards that still have a quote but left the collection, to be marked again. */
+function StrayNote() {
+  const p = usePalette();
+  const nav = useNavigation();
+  const on = useStore((s) => s.settings.strayNote);
+  const setSettings = useStore((s) => s.setSettings);
+  // Read again whenever the collection or the quotes change, so the count goes down as cards return.
+  const owned = useStore((s) => s.owned);
+  const liga = useQuotes((s) => s.liga);
+  const n = useMemo(() => (on ? strayIds().length : 0), [on, owned, liga]);
+  const [busy, setBusy] = useState(false);
+  if (!on || !n) return null;
+  const open = async () => {
+    setBusy(true);
+    try {
+      const cards = await strayCards();
+      if (cards.length) nav.navigate('Card', { cardId: cards[0].id, around: cards.map((c) => c.id) });
+      else toast('Não consegui abrir essas cartas agora. Confira a internet e tente de novo.', true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
+      <H2>Cartas que podem ter sumido</H2>
+      <Muted>
+        {`${count(n, 'carta tem', 'cartas têm')} cotação ou numeração guardada, mas não ${n === 1 ? 'está' : 'estão'} na coleção. Se alguma é das que não foram gravadas, abra e marque de novo. As cotadas por último vêm primeiro.`}
+      </Muted>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label="Ver as cartas" small style={{ flex: 1 }} loading={busy} onPress={open} />
+        <Button label="Dispensar" small variant="secondary" style={{ flex: 1 }} onPress={() => setSettings({ strayNote: false })} />
+      </View>
+    </View>
+  );
+}
+
 export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
@@ -256,6 +293,7 @@ export function HomeScreen() {
           <Stat value={stats.trade} label="troca e venda" color={p.dark ? '#FF7A8A' : '#D4283C'} view="trade" />
         </View>
         <CollectionValue />
+        <StrayNote />
 
         {stats.total === 0 ? (
           <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 16, gap: 14 }}>

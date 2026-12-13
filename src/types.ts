@@ -143,6 +143,8 @@ export type Settings = {
   proxyLang?: string;
   proxyGray?: boolean;
   proxyGap?: number;
+  /** Shows on the home screen the cards that have a quote but are not in the collection (after a lost save). */
+  strayNote?: boolean;
 };
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';

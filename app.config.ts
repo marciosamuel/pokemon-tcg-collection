@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { withGradleProperties } from 'expo/config-plugins';
 import pkg from './package.json';
 
 // The app version drives both the GitHub release tag and the in-app updater.
@@ -60,4 +61,11 @@ const config: ExpoConfig = {
   ],
 };
 
-export default config;
+// AsyncStorage on Android is a database that refuses to grow past 6 MB unless told otherwise. It
+// holds the cache of the card searches, which passed that in a few days of use.
+export default withGradleProperties(config, (cfg) => {
+  const key = 'AsyncStorage_db_size_in_MB';
+  cfg.modResults = cfg.modResults.filter((item) => !(item.type === 'property' && item.key === key));
+  cfg.modResults.push({ type: 'property', key, value: '64' });
+  return cfg;
+});
