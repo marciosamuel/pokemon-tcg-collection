@@ -17,7 +17,7 @@ import { HEADING, usePalette } from '../theme';
 import type { Card, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
 import { shareCardPhoto } from '../utils/sharePhoto';
-import { cardCode, conditionLegend, count, fmtBRL, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
+import { cardCode, conditionLegend, count, fmtBRL, isPromoSet, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -204,20 +204,21 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   };
 
   // Set sizes, for the "(092/101)" that the shopping list of Liga Pokémon asks for.
-  const [sizes, setSizes] = useState<Record<string, number>>({});
+  // A set of promos has no size: its numbering goes as "(118/∞)".
+  const [sizes, setSizes] = useState<Record<string, { official?: number; promo: boolean }>>({});
   useEffect(() => {
     let alive = true;
     listSets()
-      .then((sets) => alive && setSizes(Object.fromEntries(sets.filter((s) => s.cardCount?.official).map((s) => [s.id, s.cardCount!.official!]))))
+      .then((sets) => alive && setSizes(Object.fromEntries(sets.map((s) => [s.id, { official: s.cardCount?.official, promo: isPromoSet(s) }]))))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
   }, []);
   const copyForLiga = async () => {
-    const rows = entries.map((e) => ({ qty: e.qty, name: local.name(e.card), number: e.card.number, official: e.card.db ? undefined : sizes[e.card.setId] }));
+    const rows = entries.map((e) => ({ qty: e.qty, name: local.name(e.card), number: e.card.number, ...(e.card.db ? undefined : sizes[e.card.setId]) }));
     await Clipboard.setStringAsync(ligaShoppingList(rows));
-    const bare = rows.filter((r) => !r.official || !/^\d+$/.test(r.number)).length;
+    const bare = rows.filter((r) => !(r.official || r.promo) || !/^\d+$/.test(r.number)).length;
     toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Lista de Compras da Liga.', true);
   };
 

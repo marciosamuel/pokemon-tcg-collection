@@ -150,6 +150,8 @@ export type Settings = {
   proxyGap?: number;
   /** Shows on the home screen the cards that have a quote but are not in the collection (after a lost save). */
   strayNote?: boolean;
+  /** Set once the numberings an older version left on the wrong cards were taken off (see utils/prints). */
+  printsChecked?: boolean;
 };
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';

@@ -28,6 +28,7 @@ import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
 import { movedFromOldStorage, onSaveError } from './src/store/storage';
+import { strayPrints } from './src/utils/prints';
 import { exportBackupZip } from './src/utils/backup';
 import { strayIds } from './src/utils/recover';
 import { usePalette } from './src/theme';
@@ -131,6 +132,10 @@ export default function App() {
     const run = () => {
       if (!useStore.persist.hasHydrated() || !useQuotes.persist.hasHydrated()) return;
       if (movedFromOldStorage(useQuotes.persist.getOptions().name ?? '')) useQuotes.setState({});
+      if (!useStore.getState().settings.printsChecked) {
+        for (const id of strayPrints(useQuotes.getState().prints, useStore.getState().owned)) useQuotes.getState().setPrint(id);
+        useStore.getState().setSettings({ printsChecked: true });
+      }
       if (!movedFromOldStorage(useStore.persist.getOptions().name ?? '')) return;
       useStore.getState().setSettings(strayIds().length ? { strayNote: true } : {});
     };

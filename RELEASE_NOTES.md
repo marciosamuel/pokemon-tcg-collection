@@ -1,7 +1,9 @@
-Conserto: o app fechava ao importar uma lista longa.
+Liga com o número certo de cada carta, promos e nomes em português.
 
-- Ao terminar de procurar uma lista grande (um fichário inteiro, por exemplo), o app fechava. O gradiente dos cards, que chegou na 1.25.0, não cabia na memória quando o card ficava muito alto. Agora o gradiente só é pintado em cards de altura normal
-- A lista de cartas encontradas mostra as 12 primeiras, com o botão "Ver todas"
-- Importar um arquivo sobre um fichário que já tem cartas ("Substituir pelo arquivo") ficou mais rápido: o fichário é atualizado de uma vez
+- A Liga abria com o mesmo número em cartas diferentes: a numeração digitada numa busca ficava guardada em toda carta aberta depois. Agora ela vai só para a carta escolhida, e some da tela em seguida
+- Ao abrir esta versão, as numerações que ficaram em cartas erradas são apagadas. Continuam as das cartas que você tem em chinês, japonês ou coreano
+- Carta promocional abre na Liga do jeito que a Liga escreve: "Nome (118/∞)". Vale também para a Lista de Compras
+- A mesma carta com o mesmo nome em todo lugar: se uma expansão não tem o nome em português, o app usa o nome das outras impressões ("Murkrow da Equipe Rocket" em vez de "Team Rocket's Murkrow")
+- Buscar pelo nome em português acha também as impressões das expansões sem tradução
 
-Da 1.26.0, para quem pulou: carta oficial e carta temporária em cada bolso do fichário, e "(por enquanto: Nome COD 12)" na lista para importar.
+Da 1.26.1, para quem pulou: o app não fecha mais ao importar uma lista longa.

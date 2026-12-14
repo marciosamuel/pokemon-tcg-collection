@@ -308,9 +308,15 @@ export function ExploreScreen() {
   };
   // The numbering typed for an Asian print goes with the international card that stands for it,
   // whatever the tab: it is what the stores are asked for. The last one typed wins.
+  // One numbering is of one copy. After a search by the numbering it goes with the cards that stand
+  // for that print. After a search by name it goes with the first card opened or marked and is not
+  // kept for the next one: any card of any later search would get it. A numbering the screen no
+  // longer shows is kept nowhere.
   const keepPrint = (c: Card) => {
     const hit = found?.[c.id];
-    if (print && !c.db && (!found || hit?.print)) useQuotes.getState().setPrint(c.id, print);
+    if (!printShown || !print || c.db || (found && !hit?.print)) return;
+    useQuotes.getState().setPrint(c.id, print);
+    if (!found) setPrint(undefined);
   };
   // What Liga Pokémon calls the numbering: the international cards of that name stand for the print.
   const onLiga = async (names: string[]) => {
@@ -399,6 +405,8 @@ export function ExploreScreen() {
   const byLiga = (h: PrintHit) => h.source.startsWith('Liga · ');
   const standIns = Array.from(new Set(hits.filter((h) => !byLiga(h)).map((h) => h.standsFor).filter(Boolean)));
   const ligaSays = Array.from(new Set(hits.filter(byLiga).map((h) => h.standsFor)));
+  // The numbering is on the screen, with the note that the card opened next keeps it.
+  const printShown = !!print && !!(markLang || standIns.length || ligaSays.length) && (!onlyNumber || results.length > 0);
   const inBases = hits.filter((h) => !byLiga(h));
   // Where each card came from is only worth a line when the answer mixes databases.
   const mixed = hits.some((h) => h.source !== 'Internacional');
@@ -469,7 +477,7 @@ export function ExploreScreen() {
           Não está na base em {dbLabel}. Estas são as versões internacionais: a que você marcar entra como {markLang}.
         </Muted>
       ) : null}
-      {print && (markLang || standIns.length || ligaSays.length) && (!onlyNumber || results.length > 0) ? (
+      {printShown ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Chip label={`Numeração ${print}  ✕`} color="yellow" active onPress={() => setPrint(undefined)} />
           <Muted style={{ fontSize: 12, flex: 1 }}>{browsing ? 'Agora digite o nome da carta, em português ou inglês.' : 'Fica guardada na carta que você abrir, para a Liga achar essa impressão.'}</Muted>

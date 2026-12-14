@@ -17,7 +17,7 @@ import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
 import { ensureDetails } from '../utils/details';
 import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from '../utils/exportList';
-import { count, ligaShoppingList } from '../utils/format';
+import { count, isPromoSet, ligaShoppingList } from '../utils/format';
 import { needsDetail, sortCards } from '../utils/sort';
 
 const COLS = 3;
@@ -115,8 +115,12 @@ export function CollectionScreen() {
         text: 'Copiar para a Lista de Compras da Liga',
         icon: 'copy',
         onPress: async () => {
-          const sizes = new Map((await listSets().catch(() => [])).map((x) => [x.id, x.cardCount?.official]));
-          copy(ligaShoppingList(rows.map((r) => ({ qty: r.qty, name: r.card.name, number: r.card.number, official: sizes.get(r.card.setId) }))), 'Lista da Liga');
+          const sets = new Map((await listSets().catch(() => [])).map((x) => [x.id, x]));
+          const row = (r: (typeof rows)[number]) => {
+            const set = r.card.db ? undefined : sets.get(r.card.setId);
+            return { qty: r.qty, name: r.card.name, number: r.card.number, official: set?.cardCount?.official, promo: isPromoSet(set) };
+          };
+          copy(ligaShoppingList(rows.map(row)), 'Lista da Liga');
         },
       },
       {

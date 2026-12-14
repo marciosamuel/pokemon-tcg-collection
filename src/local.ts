@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
-import { LOCAL_PRINTS, localSeries, localSet, localSets } from './api/tcgdex';
+import { LOCAL_PRINTS, localNameBook, localSeries, localSet, localSets, normName } from './api/tcgdex';
 import { useStore } from './store';
 import type { Card, Settings } from './types';
 
@@ -21,14 +21,34 @@ type LocalState = {
   sets: Record<string, Record<string, string>>;
   /** Series names by language and series id. */
   series: Record<string, Record<string, string>>;
+  /** Card names by language and English name, for the cards of sets that were not put into the language. */
+  book: Record<string, Record<string, string>>;
 };
 
-export const useLocal = create<LocalState>(() => ({ names: {}, sets: {}, series: {} }));
+export const useLocal = create<LocalState>(() => ({ names: {}, sets: {}, series: {}, book: {} }));
 const asked = new Set<string>();
+
+/** Loads the names by English name, once per language. */
+function ensureBook(lang: string) {
+  const key = `${lang}:book`;
+  if (lang === 'EN' || asked.has(key)) return;
+  asked.add(key);
+  localNameBook(lang)
+    .then((book) => useLocal.setState((s) => ({ book: { ...s.book, [lang]: book } })))
+    .catch(() => asked.delete(key));
+}
+
+/** The name of a card in a language: the one of its own print, or the one its other prints carry. */
+const nameIn = (names: Record<string, string> | undefined, book: Record<string, string> | undefined, card: Named): string | undefined => {
+  const own = names?.[nameId(card)];
+  // A set can be in the language with some names left in English: those go by the other prints too.
+  return own && own !== card.name ? own : (book?.[normName(card.name)] ?? own);
+};
 
 /** Loads the names of the cards of these sets, once per set and language. */
 export function ensureLocalNames(lang: string, setIds: Iterable<string>) {
   if (lang === 'EN') return;
+  ensureBook(lang);
   for (const setId of new Set(setIds)) {
     const key = `${lang}:${setId}`;
     if (asked.has(key)) continue;
@@ -66,7 +86,7 @@ export function localName(card: Named): string {
   const lang = cardLangOf(useStore.getState().settings);
   if (!isLocal(card, lang)) return card.name;
   ensureLocalNames(lang, [card.setId]);
-  return useLocal.getState().names[lang]?.[nameId(card)] ?? card.name;
+  return nameIn(useLocal.getState().names[lang], useLocal.getState().book[lang], card) ?? card.name;
 }
 
 /** Name of the set of a card, or of a set itself, in the language of the screen, outside React. */
@@ -79,7 +99,7 @@ export function localSetName(setId: string, fallback?: string): string | undefin
 export function useLocalName(card: Named): string {
   const lang = useCardLang();
   const on = isLocal(card, lang);
-  const name = useLocal((s) => (on ? s.names[lang]?.[nameId(card)] : undefined));
+  const name = useLocal((s) => (on ? nameIn(s.names[lang], s.book[lang], card) : undefined));
   useEffect(() => {
     if (on) ensureLocalNames(lang, [card.setId]);
   }, [on, lang, card.setId]);
@@ -93,6 +113,7 @@ export function useLocalName(card: Named): string {
 export function useLocalNames(cards?: Named[]) {
   const lang = useCardLang();
   const names = useLocal((s) => s.names[lang]);
+  const book = useLocal((s) => s.book[lang]);
   const sets = useLocal((s) => s.sets[lang]);
   const ids = cards ? Array.from(new Set(cards.filter((c) => !c.db).map((c) => c.setId))).sort().join(',') : '';
   useEffect(() => {
@@ -107,7 +128,7 @@ export function useLocalNames(cards?: Named[]) {
       if (!isLocal(card, lang)) return card.name;
       // Asking is cheap and happens once per set; the answer arrives later and draws the screen again.
       if (!names?.[nameId(card)]) ensureLocalNames(lang, [card.setId]);
-      return names?.[nameId(card)] ?? card.name;
+      return nameIn(names, book, card) ?? card.name;
     },
     setName: (setId: string, fallback?: string) => (lang !== 'EN' ? sets?.[setId] : undefined) ?? fallback,
   };

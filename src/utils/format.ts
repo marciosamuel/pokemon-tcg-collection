@@ -100,26 +100,33 @@ export const ligaCardName = (name: string) =>
 export const ligaUrl = (name: string) =>
   `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(ligaCardName(name))}`;
 
+/** A set of promotional cards, which has no size: Liga Pokémon writes its numbering as "118/∞". */
+export const isPromoSet = (set?: { id: string; name?: string }): boolean =>
+  !!set && (/promo/i.test(set.name ?? '') || /^(basep|np|dpp|hgssp|bwp|xyp|smp|swshp|svp|mep)$/i.test(set.id));
+
+/** "(005/048)" as printed on the card, or "(118/∞)" for a promo. Empty without a plain number or a size. */
+const ligaNumbering = (number: string, official?: number, promo?: boolean): string => {
+  if (!/^\d+$/.test(number)) return '';
+  if (promo) return ` (${number}/∞)`;
+  return official ? ` (${number}/${String(official).padStart(number.length, '0')})` : '';
+};
+
 /**
  * "Pikachu (005/048)": the way Liga Pokémon names one exact print, with the number as it is printed
- * and the size of the set. Undefined when the card has no plain number (promos, galleries).
+ * and the size of the set, or "Pikachu (118/∞)" for a promo. Undefined when the card has no plain
+ * number (galleries, old promos).
  */
-export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number): string | undefined {
-  if (!official || !/^\d+$/.test(card.number)) return undefined;
-  return `${ligaCardName(card.name)} (${card.number}/${String(official).padStart(card.number.length, '0')})`;
+export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number, promo?: boolean): string | undefined {
+  const numbering = ligaNumbering(card.number, official, promo);
+  return numbering ? `${ligaCardName(card.name)}${numbering}` : undefined;
 }
 
 /**
  * Lines for the shopping list of Liga Pokémon, which takes quantity, name and printed number:
  * "1 Caixa Secreta (092/101)". A card without a plain number goes by its name alone.
  */
-export function ligaShoppingList(rows: { qty: number; name: string; number: string; official?: number }[]): string {
-  return rows
-    .map((r) => {
-      const printed = r.official && /^\d+$/.test(r.number) ? ` (${r.number}/${String(r.official).padStart(r.number.length, '0')})` : '';
-      return `${r.qty} ${ligaCardName(r.name)}${printed}`;
-    })
-    .join('\n');
+export function ligaShoppingList(rows: { qty: number; name: string; number: string; official?: number; promo?: boolean }[]): string {
+  return rows.map((r) => `${r.qty} ${ligaCardName(r.name)}${ligaNumbering(r.number, r.official, r.promo)}`).join('\n');
 }
 
 export type PagePrice = { label?: string; cond?: Condition; value: number };

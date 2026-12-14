@@ -53,7 +53,8 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   if (lang === 'pt-br') return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
   if (lang === 'pt') {
     const p = u.pathname.replace('/v2/pt', '');
-    const ptCards = (id) => setCards(id).map((c) => ({ ...c, name: pt[c.name] ?? c.name }));
+    // Delta Reign has one card nobody put into Portuguese: it goes by the name its print of the other set has.
+    const ptCards = (id) => setCards(id).map((c) => ({ ...c, name: id === 'me05' && c.name === "Boss's Orders" ? c.name : pt[c.name] ?? c.name }));
     let body;
     if (p === '/sets') body = sets.map((x) => ({ ...x, name: pt[x.name] ?? x.name }));
     else if (p === '/series') body = seriesOn ? [{ id: 'me', name: 'Megaevolução' }] : null;
@@ -324,8 +325,13 @@ await step('09e-chinese-card', async () => {
   const kept = await page.getByLabel('Numeração da sua impressão').filter({ visible: true }).inputValue();
   if (kept !== '019/208') throw new Error('numbering not kept: ' + kept);
   await shot('09e-chinese-print');
-  await back(); await tapSeen('Numeração 019/208  ✕');
-  await page.getByText('Numeração 019/208  ✕').waitFor({ state: 'detached' });
+  // One numbering is of one copy: it went with the card picked by name, and the next card opened does not get it.
+  await back(); await page.getByText('Numeração 019/208  ✕').waitFor({ state: 'detached' });
+  const others = page.getByText('Absol', { exact: true }).filter({ visible: true });
+  if ((await others.count()) < 2) throw new Error('two cards named Absol were expected: ' + (await others.count()));
+  await others.first().click(); await seen('Cotação').waitFor(); await page.waitForTimeout(500);
+  if (await page.getByText('Na Liga: Absol (019/208)').filter({ visible: true }).count()) throw new Error('the numbering of one card went to the next one opened');
+  await back();
   // A numbering of a simplified Chinese set, which no card database has: the set list of the wiki
   // says which card it is, and the international print of the same rarity stands for it.
   await input.fill('018/208');

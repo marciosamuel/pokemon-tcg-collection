@@ -619,6 +619,52 @@ export const localSeries = (lang: string) => inLocal<{ id: string; name: string 
 /** Full detail (name, attacks, abilities) of one card in a print language. */
 export const localCard = (cardId: string, lang: string) => inLocal<CardDetail>(lang, `/cards/${encodeURIComponent(cardId)}`, 7 * DAY);
 
+/**
+ * Names in a print language by English name, read off every card the two databases share. With it,
+ * a card of a set that was not put into the language still shows the name its other prints have
+ * there ("Team Rocket's Murkrow" of one set and "Murkrow da Equipe Rocket" of another are one name).
+ */
+export async function localNameBook(lang: string): Promise<Record<string, string>> {
+  const key = `tcgdex:names:${lang}`;
+  const hit = mem.get(key);
+  if (hit && Date.now() - hit.at < 7 * DAY) return hit.data as Record<string, string>;
+  let saved: { at: number; data: Record<string, string> } | null = null;
+  try {
+    const raw = await cacheGet(key);
+    saved = raw ? (JSON.parse(raw) as { at: number; data: Record<string, string> }) : null;
+  } catch {
+    // ignore cache errors
+  }
+  if (saved && Date.now() - saved.at < 7 * DAY) {
+    mem.set(key, saved);
+    return saved.data;
+  }
+  try {
+    const local: CardBrief[] = [];
+    for (const folder of LOCAL_PRINTS[lang] ?? []) local.push(...(await fetchJson<CardBrief[]>('/cards', folder).catch(() => [])));
+    if (!local.length) throw new Error(`TCGdex sem cartas em ${lang}`);
+    const english = new Map((await fetchJson<CardBrief[]>('/cards')).map((c) => [c.id, c.name]));
+    // An English name goes by the name most of its prints carry in the language.
+    const votes = new Map<string, Map<string, number>>();
+    for (const c of local) {
+      const name = english.get(c.id);
+      if (!name || !c.name || c.name === name) continue;
+      const k = normName(name);
+      if (!votes.has(k)) votes.set(k, new Map());
+      votes.get(k)!.set(c.name, (votes.get(k)!.get(c.name) ?? 0) + 1);
+    }
+    const data: Record<string, string> = {};
+    for (const [k, v] of votes) data[k] = [...v].sort((a, b) => b[1] - a[1])[0][0];
+    const entry = { at: Date.now(), data };
+    mem.set(key, entry);
+    void cacheSet(key, JSON.stringify(entry));
+    return data;
+  } catch (e) {
+    if (saved) return saved.data;
+    throw e;
+  }
+}
+
 /** Cards whose name in a print language has the text, as English cards. */
 export async function searchByLocalName(query: string, lang: string, limit = 60): Promise<Card[]> {
   const q = query.trim();
@@ -637,6 +683,12 @@ export async function searchByLocalName(query: string, lang: string, limit = 60)
     const set = await getSet(setIdFromCardId(b.id)).catch(() => null);
     const en = set?.cards.find((c) => c.id === b.id);
     if (en && set) out.push(await cardFromBrief(en, set.name));
+  }
+  // The other prints of the same cards, in sets that were not put into the language.
+  for (const name of Array.from(new Set(out.map((c) => c.name))).slice(0, 4)) {
+    for (const b of await searchByName(name, 60).catch(() => [] as CardBrief[])) {
+      if (normName(b.name) === normName(name) && !out.some((c) => c.id === b.id)) out.push(await cardFromBrief(b));
+    }
   }
   return out;
 }
