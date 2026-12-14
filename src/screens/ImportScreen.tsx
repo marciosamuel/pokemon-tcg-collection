@@ -21,6 +21,9 @@ const EXAMPLE = `Pokémon: 7
 Trainer: 4
 4 Ultra Ball MEG 131`;
 
+/** Cards listed before "Ver todas". */
+const PREVIEW = 12;
+
 export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -34,6 +37,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const [deckName, setDeckName] = useState('');
   const [resolved, setResolved] = useState<Resolved[] | null>(null);
   const [progress, setProgress] = useState<[number, number] | null>(null);
+  // A long list shows its first cards; the rest comes when asked for.
+  const [showAll, setShowAll] = useState(false);
 
   // How a list lands in a binder: 'replace' makes the binder equal to the file, 'append' puts it after
   // what is there, 'loose' only adds the cards and leaves the binder's own order alone.
@@ -84,6 +89,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
 
   const run = async () => {
     setResolved(null);
+    setShowAll(false);
     setProgress([0, parsed.lines.length]);
     const out = await resolveAll(parsed.lines, (d, t) => setProgress([d, t]));
     useStore.getState().upsertCards(out.map((r) => r.card).filter((c): c is NonNullable<typeof c> => !!c));
@@ -136,7 +142,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
           return;
         }
         const id = r.card.id;
-        useStore.getState().toggleList(id, listId, true);
+        // A binder made equal to the file gets its cards in one step, below.
+        if (binderMode !== 'replace') useStore.getState().toggleList(id, listId, true);
         seq.push(id);
         if (r.temp && r.temp.id !== id) temps[id] = r.temp.id;
         if (r.line.have) {
@@ -183,7 +190,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
 
   const notFound = resolved?.filter((r) => !r.card && !r.line.blank) ?? [];
   const approx = resolved?.filter((r) => r.card && r.approximate) ?? [];
-  const foundCount = resolved?.filter((r) => r.card).length ?? 0;
+  const foundRows = resolved?.filter((r) => r.card) ?? [];
+  const foundCount = foundRows.length;
+  const shownRows = showAll ? foundRows : foundRows.slice(0, PREVIEW);
 
   return (
     <Screen>
@@ -317,9 +326,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 {approx.length === 1 ? '1 carta foi achada' : `${approx.length} cartas foram achadas`} só pelo nome (marcada com ≈). Confira a versão.
               </Muted>
             ) : null}
-            {resolved
-              .filter((r) => r.card)
-              .map((r, i) => (
+            {shownRows.map((r, i) => (
                 <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <CardImage card={r.card!} style={{ width: 30, borderRadius: 4 }} />
                   <Body style={{ flex: 1 }} numberOfLines={1}>
@@ -332,6 +339,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   </Muted>
                 </View>
               ))}
+            {foundRows.length > shownRows.length ? (
+              <Button small variant="ghost" label={`Ver todas as ${foundRows.length} cartas`} onPress={() => setShowAll(true)} />
+            ) : null}
             <Button label={target === 'deck' ? (sameDeck && !newDeck ? 'Atualizar o deck' : 'Criar deck') : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}

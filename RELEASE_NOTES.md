@@ -1,10 +1,7 @@
-Carta oficial e carta temporária em cada bolso do fichário.
+Conserto: o app fechava ao importar uma lista longa.
 
-- Cada bolso do fichário é de uma carta, a oficial. Enquanto ela não chega, outra carta pode ficar ali: a temporária
-- Segure um bolso e escolha "Pôr uma carta temporária neste bolso". O bolso passa a mostrar a temporária com a etiqueta Temporária, e a oficial continua contando como falta
-- "Ver as oficiais" mostra o fichário como ele vai ficar, com a carta oficial de cada bolso
-- Quando você marca a oficial em Tenho, o bolso passa a mostrar a oficial sozinho
-- No mesmo menu: ver a temporária, trocar, tirar, ou fazer a temporária virar a oficial do bolso
-- Na lista para importar, escreva a temporária depois da oficial: "1 Umbreon ex PRE 161 (por enquanto: Umbreon ex 30C 92)". "Copiar lista do fichário" já sai nesse formato
+- Ao terminar de procurar uma lista grande (um fichário inteiro, por exemplo), o app fechava. O gradiente dos cards, que chegou na 1.25.0, não cabia na memória quando o card ficava muito alto. Agora o gradiente só é pintado em cards de altura normal
+- A lista de cartas encontradas mostra as 12 primeiras, com o botão "Ver todas"
+- Importar um arquivo sobre um fichário que já tem cartas ("Substituir pelo arquivo") ficou mais rápido: o fichário é atualizado de uma vez
 
-Da 1.25.0, para quem pulou: gradiente nas capas, banners e cards, com o padrão de símbolos só no fundo.
+Da 1.26.0, para quem pulou: carta oficial e carta temporária em cada bolso do fichário, e "(por enquanto: Nome COD 12)" na lista para importar.

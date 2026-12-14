@@ -786,6 +786,28 @@ await step('23-binder-temp', async () => {
   if (await page.getByText('1 bolso com temporária').filter({ visible: true }).count()) throw new Error('stand-in still counted');
 });
 
+await step('24-binder-again', async () => {
+  // A file imported over a binder that already has cards makes the binder equal to the file, and a long
+  // list of found cards is cut short and never gets a wash taller than a phone can paint.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  const lines = [...Array(14).keys()].map((i) => `1 Card DLR ${60 + i}`).concat([...Array(13).keys()].map((i) => `1 Card MEG ${60 + i}`));
+  lines[0] += ' (por enquanto: Sableye MEG 73)';
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Reserva\n# Bolsos: 2x2\n' + lines.join('\n'));
+  await page.getByText('27 linhas reconhecidas · 27 cartas').waitFor();
+  if (await page.getByText('Criar fichário Reserva').count()) throw new Error('the binder of step 23 should be there');
+  await tap('Procurar cartas'); await page.getByText('27 de 27 encontradas').waitFor({ timeout: 15000 });
+  const rows = () => page.getByText(/^1x /).filter({ visible: true }).count();
+  if ((await rows()) !== 12) throw new Error('rows before asking for all: ' + (await rows()));
+  await shot('24-import-short');
+  await tap('Ver todas as 27 cartas'); await page.waitForTimeout(400);
+  if ((await rows()) !== 27) throw new Error('rows after asking for all: ' + (await rows()));
+  const tallest = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('svg')].map((x) => x.getBoundingClientRect().height)));
+  if (tallest > 900) throw new Error('a wash ' + tallest + ' px tall was painted');
+  await tap('Atualizar o fichário'); await seen('27 cartas no fichário, 1 bolso com carta temporária', false).waitFor(); await tap('Abrir fichário');
+  await seen('Página 1 de 7').waitFor({ timeout: 8000 }); await seen(/ de 27 cartas$/).waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

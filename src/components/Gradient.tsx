@@ -13,14 +13,31 @@ export function mix(hex: string, to: string, t: number): string {
 let seq = 0;
 
 /**
+ * Tallest wash that is painted, in layout points. On Android react-native-svg paints into a bitmap
+ * as large as its view, and the system closes the app when asked to draw one over 100 MB: a card
+ * holding a list of two hundred rows gets there. Past this height the parent keeps its plain color.
+ */
+const MAX_HEIGHT = 900;
+
+/**
  * Wash of color that fills its parent, from the top left corner to the bottom right one, with a
  * soft light in the top right corner. Covers, banners and cards use it; the pattern of energy
  * glyphs is kept for the background of the screens.
  */
 export const Gradient = React.memo(function Gradient({ colors, glow = 0 }: { colors: string[]; glow?: number }) {
   const id = React.useMemo(() => `wash-${seq++}`, []);
+  const [tall, setTall] = React.useState(false);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setTall(e.nativeEvent.layout.height > MAX_HEIGHT)}>
+      {tall ? null : <Wash id={id} colors={colors} glow={glow} />}
+    </View>
+  );
+});
+
+function Wash({ id, colors, glow }: { id: string; colors: string[]; glow: number }) {
+  return (
+    // The cap holds from the first frame on, before the height of the parent is known.
+    <View style={{ height: '100%', maxHeight: MAX_HEIGHT }}>
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
@@ -38,7 +55,7 @@ export const Gradient = React.memo(function Gradient({ colors, glow = 0 }: { col
       </Svg>
     </View>
   );
-});
+}
 
 /** The wash of a cover or a banner in one color: lighter where the light falls, deeper at the far corner. */
 export function ColorGradient({ color }: { color: string }) {
