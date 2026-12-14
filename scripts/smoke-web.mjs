@@ -218,6 +218,21 @@ await step('06c-sell-share', async () => {
   const msg2 = await page.locator('textarea').last().inputValue();
   if (!/Foil · PT · NM · R\$\s12,50/.test(msg2) || /Total/.test(msg2)) throw new Error('trade message: ' + msg2);
 });
+await step('06c2-share-fields', async () => {
+  // The person picks what goes with each card: the price leaves the image and the text, and comes back.
+  await seen('O que vai de cada carta').waitFor();
+  const priced = () => page.getByText(/^R\$\s/).filter({ visible: true }).count();
+  const message = () => page.locator('textarea').last().inputValue();
+  if (!(await priced()) || !(await message()).includes('R$')) throw new Error('a priced card was expected: ' + (await message()));
+  await tapSeen('Preço'); await page.waitForTimeout(400);
+  if (await priced()) throw new Error('the price stayed in the image');
+  if ((await message()).includes('R$') || !/Foil · PT · NM/.test(await message())) throw new Error('text without the price: ' + (await message()));
+  await tapSeen('Código'); await tapSeen('Estado'); await page.waitForTimeout(400);
+  if (/\(DLR 068\)|NM/.test(await message()) || !/Foil · PT/.test(await message())) throw new Error('text without code and condition: ' + (await message()));
+  await shot('06c2-share-bare');
+  await tapSeen('Preço'); await tapSeen('Código'); await tapSeen('Estado'); await page.waitForTimeout(400);
+  if (!(await priced()) || !/Honchkrow \(DLR 068\)/.test(await message()) || !/Foil · PT · NM · R\$\s12,50/.test(await message())) throw new Error('what was left out did not come back: ' + (await message()));
+});
 await step('06d-share-options', async () => {
   await tap('Simples');
   const simple = await page.locator('textarea').last().inputValue();

@@ -63,10 +63,10 @@ export function offerDetails(e: OfferInfo): string {
  * Text list for a message. Each card takes one line with name, code and set, and offered cards
  * get a second line with rarity, finish, language, condition and price.
  */
-export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[]): string {
+export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[], code = true): string {
   return entries
     .map((e) => {
-      const head = `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${e.card.setName ? ` · ${e.card.setName}` : ''}${e.card.stamp ? ` · ${e.card.stamp}` : ''}`;
+      const head = `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${e.card.setName ? ` · ${e.card.setName}` : ''}${e.card.stamp ? ` · ${e.card.stamp}` : ''}`;
       const isOffer = !!(e.lang || e.condition || e.finish || e.price);
       const details = isOffer ? [rarityLabel(e.card.rarity), offerDetails(e)].filter(Boolean).join(' · ') : '';
       return details ? `${head}\n   ${details}` : head;
@@ -75,8 +75,8 @@ export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[]):
 }
 
 /** One short line per card: quantity, name, code and, when there is one, the price. */
-export function simpleList(entries: ({ card: Card; qty: number } & OfferInfo)[]): string {
-  return entries.map((e) => `• ${e.qty}x ${e.card.name} (${cardCode(e.card)})${e.card.stamp ? ` · ${e.card.stamp}` : ''}${e.price ? ` · ${fmtBRL(e.price)}` : ''}`).join('\n');
+export function simpleList(entries: ({ card: Card; qty: number } & OfferInfo)[], code = true): string {
+  return entries.map((e) => `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${e.card.stamp ? ` · ${e.card.stamp}` : ''}${e.price ? ` · ${fmtBRL(e.price)}` : ''}`).join('\n');
 }
 
 /** "Estado: NM = praticamente nova, SP = pouco jogada" for the conditions that appear in a list. */

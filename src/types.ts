@@ -144,6 +144,8 @@ export type Settings = {
   shareTextMode?: ShareTextMode;
   /** Free text of the "custom" mode, one per kind of share (want, trade, sell). */
   shareCustomText?: Record<string, string>;
+  /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */
+  shareHide?: ShareField[];
   /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */
   proxyLang?: string;
   proxyGray?: boolean;
@@ -155,6 +157,8 @@ export type Settings = {
 };
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';
+/** What a shared list can say about each card, besides its name and quantity. */
+export type ShareField = 'price' | 'condition' | 'lang' | 'finish' | 'code';
 
 /** Built-in filters + user lists. */
 export type ViewKey = 'all' | 'have' | 'want' | 'trade' | `list:${string}`;
