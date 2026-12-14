@@ -17,7 +17,7 @@ import { HEADING, usePalette } from '../theme';
 import type { Card, ShareField, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
 import { shareCardPhoto } from '../utils/sharePhoto';
-import { cardCode, conditionLegend, count, fmtBRL, isPromoSet, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
+import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -237,21 +237,22 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
 
   // Set sizes, for the "(092/101)" that the shopping list of Liga Pokémon asks for.
   // A set of promos has no size: its numbering goes as "(118/∞)".
-  const [sizes, setSizes] = useState<Record<string, { official?: number; promo: boolean }>>({});
+  const [sizes, setSizes] = useState<Record<string, { official?: number; promo: boolean; energies: boolean }>>({});
   useEffect(() => {
     let alive = true;
     listSets()
-      .then((sets) => alive && setSizes(Object.fromEntries(sets.map((s) => [s.id, { official: s.cardCount?.official, promo: isPromoSet(s) }]))))
+      .then((sets) => alive && setSizes(Object.fromEntries(sets.map((s) => [s.id, { official: s.cardCount?.official, promo: isPromoSet(s), energies: isEnergySet(s) }]))))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
   }, []);
   const copyForLiga = async () => {
-    const rows = entries.map((e) => ({ qty: e.qty, name: local.name(e.card), number: e.card.number, ...(e.card.db ? undefined : sizes[e.card.setId]) }));
+    // The store files each card under its English name.
+    const rows = entries.map((e) => ({ qty: e.qty, name: e.card.name, number: e.card.number, ...(e.card.db ? undefined : sizes[e.card.setId]) }));
     await Clipboard.setStringAsync(ligaShoppingList(rows));
     const bare = rows.filter((r) => !(r.official || r.promo) || !/^\d+$/.test(r.number)).length;
-    toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Lista de Compras da Liga.', true);
+    toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Compra por Lista da Liga.', true);
   };
 
   const proxy = () => navigation.navigate('Proxy', { title, items: entries.map((e) => ({ cardId: e.card.id, qty: e.qty })) });
@@ -442,8 +443,8 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
             {kind === 'want' ? (
               <Card_>
                 <H2>Comprar na Liga Pokémon</H2>
-                <Muted>Copia uma carta por linha, com quantidade, nome e numeração, como "1 Honchkrow (068/217)". É só colar na Lista de Compras da Liga.</Muted>
-                <Button label="Copiar para a Lista de Compras da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
+                <Muted>Copia uma carta por linha, como "1 Honchkrow (068/217) [qualidade=nm][idioma=pten]". É só colar na Compra por Lista da Liga.</Muted>
+                <Button label="Copiar para a Compra por Lista da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
               </Card_>
             ) : null}
             {single ? (

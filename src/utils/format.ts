@@ -94,6 +94,8 @@ export function conditionLegend(entries: OfferInfo[]): string {
  */
 export const ligaCardName = (name: string) =>
   name
+    // A basic energy has no "Basic" there: "Water Energy".
+    .replace(/^Basic (?=.+ Energy$)/, '')
     .replace(/[ -](VMAX|VSTAR|V-UNION|V|GX)$/i, (_, s: string) => `-${s.toUpperCase()}`)
     .replace(/[ -]EX$/, '-EX');
 
@@ -104,9 +106,23 @@ export const ligaUrl = (name: string) =>
 export const isPromoSet = (set?: { id: string; name?: string }): boolean =>
   !!set && (/promo/i.test(set.name ?? '') || /^(basep|np|dpp|hgssp|bwp|xyp|smp|swshp|svp|mep)$/i.test(set.id));
 
+/**
+ * The set of basic energies of the Mega Evolution series. Liga Pokémon lists its 16 cards as two
+ * designs of 8: "Water Energy (Mega Evolution) (MEE003/008)" and, from 009 on,
+ * "Water Energy (30th Celebration) (MEE011/008)" (seen at the store on 2026-12-14).
+ */
+export const isEnergySet = (set?: { id: string; name?: string }): boolean => !!set && (/^mee$/i.test(set.id) || /mega evolution energ/i.test(set.name ?? ''));
+
+const ENERGY_SET_SIZE = 8;
+const energyNumber = (number: string) => `MEE${String(parseInt(number, 10)).padStart(3, '0')}`;
+
+/** The number Liga Pokémon files a card under: the printed one, or "MEE011" for those energies. */
+export const ligaNumber = (number: string, energies?: boolean) => (energies && /^\d+$/.test(number) ? energyNumber(number) : number);
+
 /** "(005/048)" as printed on the card, or "(118/∞)" for a promo. Empty without a plain number or a size. */
-const ligaNumbering = (number: string, official?: number, promo?: boolean): string => {
+const ligaNumbering = (number: string, official?: number, promo?: boolean, energies?: boolean): string => {
   if (!/^\d+$/.test(number)) return '';
+  if (energies) return ` (${parseInt(number, 10) > ENERGY_SET_SIZE ? '30th Celebration' : 'Mega Evolution'}) (${energyNumber(number)}/${String(ENERGY_SET_SIZE).padStart(3, '0')})`;
   if (promo) return ` (${number}/∞)`;
   return official ? ` (${number}/${String(official).padStart(number.length, '0')})` : '';
 };
@@ -116,17 +132,21 @@ const ligaNumbering = (number: string, official?: number, promo?: boolean): stri
  * and the size of the set, or "Pikachu (118/∞)" for a promo. Undefined when the card has no plain
  * number (galleries, old promos).
  */
-export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number, promo?: boolean): string | undefined {
-  const numbering = ligaNumbering(card.number, official, promo);
+export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number, promo?: boolean, energies?: boolean): string | undefined {
+  const numbering = ligaNumbering(card.number, official, promo, energies);
   return numbering ? `${ligaCardName(card.name)}${numbering}` : undefined;
 }
 
+/** What Liga Pokémon reads after each line of a list: the condition and the languages that will do. */
+export const LIGA_LIST_TAGS = '[qualidade=nm][idioma=pten]';
+
 /**
- * Lines for the shopping list of Liga Pokémon, which takes quantity, name and printed number:
- * "1 Caixa Secreta (092/101)". A card without a plain number goes by its name alone.
+ * Lines for "Compra por Lista" of Liga Pokémon: quantity, name, printed number and the tags, as in
+ * "1 Larry's Skill (139/131) [qualidade=nm][idioma=pten]" (format given by a buyer on 2026-12-14).
+ * A card without a plain number goes by its name alone.
  */
-export function ligaShoppingList(rows: { qty: number; name: string; number: string; official?: number; promo?: boolean }[]): string {
-  return rows.map((r) => `${r.qty} ${ligaCardName(r.name)}${ligaNumbering(r.number, r.official, r.promo)}`).join('\n');
+export function ligaShoppingList(rows: { qty: number; name: string; number: string; official?: number; promo?: boolean; energies?: boolean }[]): string {
+  return rows.map((r) => `${r.qty} ${ligaCardName(r.name)}${ligaNumbering(r.number, r.official, r.promo, r.energies)} ${LIGA_LIST_TAGS}`).join('\n');
 }
 
 export type PagePrice = { label?: string; cond?: Condition; value: number };

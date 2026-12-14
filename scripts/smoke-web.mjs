@@ -556,10 +556,10 @@ await step('10c-binder-dark', async () => { await page.goto('http://localhost:80
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });
 await step('11-share', async () => {
   await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor();
-  // The same list, in the format of the shopping list of Liga Pokémon: Portuguese name and printed number.
-  await tapSeen('Copiar para a Lista de Compras da Liga'); await seen('Lista copiada. Cole na Lista de Compras da Liga.').waitFor();
+  // The same list, in the format of "Compra por Lista" of Liga Pokémon: English name, printed number and the tags.
+  await tapSeen('Copiar para a Compra por Lista da Liga'); await seen('Lista copiada. Cole na Compra por Lista da Liga.').waitFor();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  for (const line of ['1 Ordens do Chefe (065/217)', '1 Hydreigon (073/217)']) if (!text.split('\n').includes(line)) throw new Error('Liga list without "' + line + '": ' + text);
+  for (const line of ["1 Boss's Orders (065/217) [qualidade=nm][idioma=pten]", '1 Hydreigon (073/217) [qualidade=nm][idioma=pten]']) if (!text.split('\n').includes(line)) throw new Error('Liga list without "' + line + '": ' + text);
 });
 await step('11b-binder-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

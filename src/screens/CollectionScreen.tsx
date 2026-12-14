@@ -17,7 +17,7 @@ import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
 import { ensureDetails } from '../utils/details';
 import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from '../utils/exportList';
-import { count, isPromoSet, ligaShoppingList } from '../utils/format';
+import { count, isEnergySet, isPromoSet, ligaShoppingList } from '../utils/format';
 import { needsDetail, sortCards } from '../utils/sort';
 
 const COLS = 3;
@@ -112,13 +112,13 @@ export function CollectionScreen() {
       { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },
       { text: 'Copiar lista com idioma, estado e preço', icon: 'copy', onPress: () => copy(listDetailed(rows), 'Lista') },
       {
-        text: 'Copiar para a Lista de Compras da Liga',
+        text: 'Copiar para a Compra por Lista da Liga',
         icon: 'copy',
         onPress: async () => {
           const sets = new Map((await listSets().catch(() => [])).map((x) => [x.id, x]));
           const row = (r: (typeof rows)[number]) => {
             const set = r.card.db ? undefined : sets.get(r.card.setId);
-            return { qty: r.qty, name: r.card.name, number: r.card.number, official: set?.cardCount?.official, promo: isPromoSet(set) };
+            return { qty: r.qty, name: r.card.name, number: r.card.number, official: set?.cardCount?.official, promo: isPromoSet(set), energies: isEnergySet(set) };
           };
           copy(ligaShoppingList(rows.map(row)), 'Lista da Liga');
         },

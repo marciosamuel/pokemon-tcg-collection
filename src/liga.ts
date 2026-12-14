@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuotes } from './api/quotes';
 import { englishName, listSets, type CardDb } from './api/tcgdex';
 import type { Card } from './types';
-import { isPromoSet, ligaCardName, ligaCardUrl, ligaName, ligaUrl } from './utils/format';
+import { isEnergySet, isPromoSet, ligaCardName, ligaCardUrl, ligaName, ligaNumber, ligaUrl } from './utils/format';
 
 /** "018/208": a numbering as it is printed in the corner of a card. */
 export const PRINT = /^\s*(\d{1,3})\s*\/\s*(\d{2,3})\s*$/;
@@ -26,7 +26,7 @@ export type LigaPrint = {
 export function useLigaPrint(card?: Card): LigaPrint {
   const print = useQuotes((s) => (card ? s.prints[card.id] : undefined));
   // The size of the set, or that it is a set of promos, which has none.
-  const [size, setSize] = useState<{ official?: number; promo: boolean } | undefined>();
+  const [size, setSize] = useState<{ official?: number; promo: boolean; energies: boolean } | undefined>();
   const [english, setEnglish] = useState<string | undefined>();
   const db = card?.db as CardDb | undefined;
   const setId = card?.setId;
@@ -40,7 +40,7 @@ export function useLigaPrint(card?: Card): LigaPrint {
     listSets(db ?? 'en')
       .then((sets) => {
         const set = sets.find((x) => x.id === setId);
-        if (alive) setSize({ official: set?.cardCount?.official, promo: !db && isPromoSet(set ?? { id: setId }) });
+        if (alive) setSize({ official: set?.cardCount?.official, promo: !db && isPromoSet(set ?? { id: setId }), energies: !db && isEnergySet(set ?? { id: setId }) });
       })
       .catch(() => undefined);
     return () => {
@@ -64,8 +64,8 @@ export function useLigaPrint(card?: Card): LigaPrint {
   const storeName = db ? english : card.name;
   if (!storeName) return { print };
   const typed = print?.match(PRINT);
-  const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size?.official, size?.promo);
-  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : card.number) : undefined, search: ligaUrl(storeName), print };
+  const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size?.official, size?.promo, size?.energies);
+  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : ligaNumber(card.number, size?.energies)) : undefined, search: ligaUrl(storeName), print };
 }
 
 /** The same as `useLigaPrint`, outside a screen: where a card is at Liga Pokémon, asked once. */
@@ -78,10 +78,11 @@ export async function ligaPrintOf(card: Card): Promise<LigaPrint> {
     .then((sets) => sets.find((x) => x.id === card.setId))
     .catch(() => undefined);
   const typed = print?.match(PRINT);
+  const energies = !db && isEnergySet(set ?? { id: card.setId });
   const label = typed
     ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})`
-    : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }));
-  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : card.number) : undefined, search: ligaUrl(storeName), print };
+    : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }), energies);
+  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : ligaNumber(card.number, energies)) : undefined, search: ligaUrl(storeName), print };
 }
 
 /**
