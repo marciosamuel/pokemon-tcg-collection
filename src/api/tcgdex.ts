@@ -199,6 +199,42 @@ export async function listSets(db: CardDb = 'en'): Promise<SetBrief[]> {
   return digital.size ? sets.filter((s) => !digital.has(s.id)) : sets;
 }
 
+/** A series ("Mega Evolution", "Scarlet & Violet") with its sets, newest first. */
+export type Serie = { id: string; name: string; logo?: string; sets: SetBrief[] };
+
+/**
+ * The physical sets of a database grouped by series, the series of the newest set first. A set no
+ * series lists goes into a last group without an id. Throws when the database has no list of series.
+ */
+export async function listSeries(db: CardDb = 'en'): Promise<Serie[]> {
+  const sets = await listSets(db);
+  const briefs = await cachedJson<{ id: string; name: string; logo?: string }[]>('/series', 7 * DAY, db);
+  if (!Array.isArray(briefs) || !briefs.length) throw new Error('no series');
+  // Position in release order, to sort the sets inside a series and the series among themselves.
+  const order = new Map(sets.map((x, i) => [x.id, i]));
+  const byId = new Map(sets.map((x) => [x.id, x]));
+  const placed = new Set<string>();
+  const series = await Promise.all(
+    briefs
+      .filter((b) => !DIGITAL_SERIES.includes(b.id))
+      .map(async (b): Promise<Serie> => {
+        const d = await cachedJson<{ sets?: { id: string }[] }>(`/series/${encodeURIComponent(b.id)}`, 7 * DAY, db).catch(() => null);
+        const own = (d?.sets ?? []).map((x) => byId.get(x.id)).filter((x): x is SetBrief => !!x);
+        return { id: b.id, name: b.name, logo: b.logo, sets: own };
+      }),
+  );
+  for (const g of series) {
+    // A set listed twice stays in the first series that has it.
+    g.sets = g.sets.filter((x) => !placed.has(x.id) && !!placed.add(x.id));
+    g.sets.sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0));
+  }
+  const newest = (g: Serie) => order.get(g.sets[0]?.id ?? '') ?? -1;
+  const out = series.filter((g) => g.sets.length).sort((a, b) => newest(b) - newest(a));
+  const rest = sets.filter((x) => !placed.has(x.id)).reverse();
+  if (rest.length) out.push({ id: '', name: '', sets: rest });
+  return out;
+}
+
 export async function getSet(id: string, db: CardDb = 'en'): Promise<SetDetail> {
   return cachedJson<SetDetail>(`/sets/${encodeURIComponent(id)}`, 3 * DAY, db);
 }
@@ -576,6 +612,9 @@ export const localSet = (setId: string, lang: string) => inLocal<SetDetail>(lang
 
 /** Names of every set in a print language. */
 export const localSets = (lang: string) => inLocal<SetBrief[]>(lang, '/sets', 7 * DAY);
+
+/** Names of every series in a print language. */
+export const localSeries = (lang: string) => inLocal<{ id: string; name: string }[]>(lang, '/series', 7 * DAY);
 
 /** Full detail (name, attacks, abilities) of one card in a print language. */
 export const localCard = (cardId: string, lang: string) => inLocal<CardDetail>(lang, `/cards/${encodeURIComponent(cardId)}`, 7 * DAY);

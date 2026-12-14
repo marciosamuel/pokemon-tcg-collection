@@ -13,23 +13,26 @@ import {
   findInSet,
   getSet,
   langForDb,
+  listSeries,
   listSets,
   normName,
   searchByEnglishName,
   searchByLocalName,
   searchByName,
   type CardDb,
+  type Serie,
   type SetBrief,
 } from '../api/tcgdex';
 import { useQuotes } from '../api/quotes';
 import { findEverywhere, type PrintHit } from '../api/printed';
 import { LigaNames, lastLigaText, ligaPrintSearch } from '../components/LigaAuto';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
+import { SerieTile } from '../components/SerieTile';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
 import { useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
-import { localName, useCardLang, useLocalSetNames } from '../local';
+import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../local';
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
@@ -54,6 +57,11 @@ export function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const [sets, setSets] = useState<SetBrief[]>([]);
   const [openSet, setOpenSet] = useState<SetBrief | null>(null);
+  // The expansions grouped by series: the list starts at the series, and each one opens its expansions.
+  // Null while the database has not told its series, or has none: then every expansion is listed at once.
+  const [series, setSeries] = useState<Serie[] | null>(null);
+  const [openSerie, setOpenSerie] = useState<Serie | null>(null);
+  const serieName = useLocalSerieNames();
   const [own, setOwn] = useState<'all' | 'have' | 'missing'>('all');
   // Quick marking: a tap adds one copy, so a whole expansion can be checked off without opening each card.
   const [quick, setQuick] = useState(false);
@@ -89,8 +97,13 @@ export function ExploreScreen() {
   useEffect(() => {
     let alive = true;
     setSets([]);
+    setSeries(null);
+    setOpenSerie(null);
     listSets(db)
       .then((s) => alive && setSets([...s].reverse()))
+      .catch(() => undefined);
+    listSeries(db)
+      .then((g) => alive && setSeries(g.length > 1 ? g : null))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -100,8 +113,11 @@ export function ExploreScreen() {
   // Opening an expansion from another screen (home progress list).
   const wantedSet = route.params?.setId;
   const wantedAt = route.params?.at;
+  // Each request is answered once: after that the person is free to go back or change database.
+  const answered = useRef('');
   useEffect(() => {
-    if (!wantedSet) return;
+    const request = `${wantedSet}:${wantedAt}`;
+    if (!wantedSet || answered.current === request) return;
     // The card page asks for the expansion of a card, which may be in an Asian database.
     const wantedDb = (CARD_DBS.find((d) => d.id === route.params?.db)?.id ?? 'en') as CardDb;
     if (db !== wantedDb) {
@@ -110,11 +126,19 @@ export function ExploreScreen() {
     }
     const hit = sets.find((s) => s.id === wantedSet);
     if (hit) {
+      answered.current = request;
       setQuery('');
       setOpenSet(hit);
+      // "Back" then shows the other expansions of the same series.
+      setOpenSerie(series?.find((g) => g.sets.some((x) => x.id === hit.id)) ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantedSet, wantedAt, sets]);
+  // The series may arrive after the expansion was opened from another screen.
+  useEffect(() => {
+    if (series && openSet && !openSerie) setOpenSerie(series.find((g) => g.sets.some((x) => x.id === openSet.id)) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [series]);
 
   const changeDb = (next: CardDb) => {
     if (next === db) return;
@@ -137,8 +161,11 @@ export function ExploreScreen() {
   };
 
   // "Back" first undoes what was typed or opened here, and only then leaves the screen.
-  const canReset = !!query || !!openSet;
+  // One level at a time: the search or the expansion first, then the series.
+  const searching = !!query || !!openSet;
+  const canReset = searching || !!openSerie;
   const reset = useCallback(() => {
+    if (!searching) return setOpenSerie(null);
     setQuery('');
     setOpenSet(null);
     if (autoLang.current) {
@@ -146,7 +173,7 @@ export function ExploreScreen() {
       setAsLang(undefined);
       setPrint(undefined);
     }
-  }, []);
+  }, [searching]);
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -372,6 +399,8 @@ export function ExploreScreen() {
   const japanese = hits.some((h) => h.lang === 'JP' && !h.print);
   const standLang = asLang ?? hits.find((h) => h.print)?.lang ?? 'ZH';
 
+  const nameOfSerie = (g: Serie) => (g.id ? (db === 'en' ? serieName(g.id, g.name) : g.name) : 'Outras expansões');
+
   const header = (
     <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -379,8 +408,8 @@ export function ExploreScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Muted>{picker ? (slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
       <Input
@@ -461,13 +490,34 @@ export function ExploreScreen() {
           ) : null}
         </View>
       ) : (
-        <H2>Expansões</H2>
+        <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
       )}
     </View>
   );
 
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
+
+  if (browsing && series && !openSerie) {
+    return (
+      <Screen>
+        {header}
+        <FlatList
+          key="series"
+          style={{ flex: 1 }}
+          contentContainerStyle={pad}
+          data={series}
+          keyExtractor={(g) => g.id || 'rest'}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          renderItem={({ item }) => (
+            <SerieTile serie={item} name={nameOfSerie(item)} started={item.sets.filter((x) => (progress.get(x.id) ?? 0) > 0).length} onPress={() => setOpenSerie(item)} />
+          )}
+        />
+      </Screen>
+    );
+  }
 
   if (browsing) {
     return (
@@ -477,7 +527,7 @@ export function ExploreScreen() {
           key="sets"
           style={{ flex: 1 }}
           contentContainerStyle={pad}
-          data={sets}
+          data={openSerie ? openSerie.sets : sets}
           numColumns={2}
           columnWrapperStyle={{ gap: 12 }}
           keyExtractor={(s) => s.id}

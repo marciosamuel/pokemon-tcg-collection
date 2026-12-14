@@ -32,6 +32,8 @@ const detail = (id) => {
   return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
+// The list of series is only answered from the step that checks it on: until then the expansions come in one list.
+let seriesOn = false;
 const browser = await chromium.launch();
 const T = 6000;
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -54,6 +56,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
     const ptCards = (id) => setCards(id).map((c) => ({ ...c, name: pt[c.name] ?? c.name }));
     let body;
     if (p === '/sets') body = sets.map((x) => ({ ...x, name: pt[x.name] ?? x.name }));
+    else if (p === '/series') body = seriesOn ? [{ id: 'me', name: 'Megaevolução' }] : null;
     else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const x = sets.find((y) => y.id === id); body = x ? { ...x, name: pt[x.name] ?? x.name, cards: ptCards(id) } : null; }
     else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((x) => ptCards(x.id)).filter((c) => c.name.toLowerCase().includes(q)); }
     else if (p.startsWith('/cards/')) { const d = detail(p.split('/')[2]); body = { ...d, name: pt[d.name] ?? d.name, stage: 'Básico', attacks: [{ cost: ['Escuridão', 'Incolor'], name: 'Corte Noturno', damage: 60, effect: 'Troque este Pokémon por 1 dos seus Pokémon no Banco.' }] }; }
@@ -67,7 +70,8 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   if (p === '/sets') body = asian ? [{ id: 'SV9', name: 'Set JA', cardCount: { total: 100, official: 100 } }, ...(lang === 'ja' || lang === 'zh-tw' ? [{ id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 } }] : []), ...(lang === 'ja' ? [{ id: 'SVJ', name: 'Coleção 217', cardCount: { total: 230, official: 217 } }] : [])] : sets;
   else if (p === '/sets/M6a') body = { id: 'M6a', name: '30th Celebration JA', cardCount: { total: 130, official: 103 }, cards: [{ id: 'M6a-121', localId: '121', name: lang === 'zh-tw' ? '百變怪' : 'メタモン' }] };
   else if (p === '/cards' && lang === 'zh-cn') body = [];
-  else if (p.startsWith('/series/')) body = { sets: [] };
+  else if (p === '/series') body = seriesOn && !asian ? [{ id: 'me', name: 'Mega Evolution' }, { id: 'cel', name: 'Celebrations' }] : undefined;
+  else if (p.startsWith('/series/')) body = { sets: seriesOn ? (p.endsWith('/me') ? [sets[0], sets[1]] : p.endsWith('/cel') ? [sets[2]] : []) : [] };
   else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
   else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
@@ -728,6 +732,32 @@ await step('21-quote-all', async () => {
   const after = await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().innerText();
   if (Number(after.match(/: (\d+) de/)[1]) <= had) throw new Error('no new quote: ' + after);
   await shot('21-home');
+});
+await step('22-series', async () => {
+  // The expansions come grouped: a list of series, and each series opens its expansions.
+  seriesOn = true;
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('tcgdex:') && k.includes('/series')) localStorage.removeItem(k); });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Megaevolução').waitFor(); await seen('Celebrations').waitFor();
+  await seen('2 expansões · você tem cartas de', false).waitFor(); await seen('Toque numa série para ver as expansões dela.').waitFor();
+  if (await page.getByText(/· 250 cartas$/).filter({ visible: true }).count()) throw new Error('expansions listed beside the series');
+  // The series of the newest expansion comes first, whatever the order the database lists them in.
+  const rows = await page.getByLabel(/^Abrir a série /).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  if (rows[0] !== 'Abrir a série Celebrations' || rows[1] !== 'Abrir a série Megaevolução' || rows.length !== 2) throw new Error('series order: ' + rows.join(' | '));
+  await shot('22-series-list');
+  await tapSeen('Megaevolução'); await seen(/· 250 cartas$/).waitFor(); await seen('Toque numa expansão para abrir. Segure para mais opções.').waitFor();
+  if (await page.getByText(/· 4 cartas$/).filter({ visible: true }).count()) throw new Error('expansion of another series listed');
+  await shot('22-series-sets');
+  // Back goes one level at a time: expansion, series, list of series.
+  await tapSeen('Delta Reign'); await page.getByText('Hydreigon').first().waitFor();
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Megaevolução').waitFor(); await seen(/· 250 cartas$/).waitFor();
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Celebrations').waitFor(); await seen('Séries').waitFor();
+  await tapSeen('Celebrations'); await seen(/· 4 cartas$/).waitFor(); await tapSeen('30th Celebration: Classic Collection'); await seen('Charizard').first().waitFor();
+  // An expansion opened from the home screen goes back to the other expansions of its series.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Delta Reign').filter({ visible: true }).last().scrollIntoViewIfNeeded(); await page.getByText('Delta Reign').filter({ visible: true }).last().click();
+  await page.getByText('Hydreigon').first().waitFor();
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen(/· 250 cartas$/).waitFor(); await seen('Megaevolução').waitFor();
 });
 
 console.log(steps.join('\n'));

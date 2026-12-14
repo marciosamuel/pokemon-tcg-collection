@@ -1,9 +1,9 @@
-Cotar de uma vez as cartas que faltam.
+Expansões agrupadas por série.
 
-- No Início, em "Valor da coleção", o botão "Cotar as cartas que faltam" busca na Liga Pokémon o preço de cada carta sua que ainda não tem cotação, uma após a outra, e mostra o andamento
-- Dá para pausar, e se você sair no meio o que já foi cotado fica guardado: o botão continua do ponto em que parou
-- Se a Liga pedir a verificação de que é uma pessoa navegando, a cotação para e oferece "Abrir a página da Liga". Você passa pela verificação na página e, ao voltar, a cotação continua sozinha
-- As cartas que ficaram sem preço aparecem numa lista, cada uma com o atalho para a página dela
-- Na página da carta, quando a cotação falha, o botão agora é "Abrir a página da Liga" e o app lê o preço de novo quando você volta da verificação
+- A aba Buscar agora começa pela lista de séries (Megaevolução, Escarlate e Violeta, Espada e Escudo...), com a mais nova primeiro
+- Cada série mostra quantas expansões tem e em quantas delas você já tem cartas. Toque numa série para ver as expansões dela
+- Voltar anda um nível por vez: da carta para a expansão, da expansão para a série, da série para a lista de séries
+- Uma expansão aberta pelo Início ou pela página de uma carta volta para as outras expansões da mesma série
+- Vale também para as bases japonesa e chinesas quando elas informam as séries
 
-Da 1.22.1, para quem pulou: conserto das cartas que sumiam ao fechar o app. A coleção agora é gravada em arquivos próprios, com cópia de segurança e aviso se uma gravação falhar.
+Da 1.23.0, para quem pulou: botão no Início para cotar de uma vez as cartas sem cotação, com a página da Liga aberta para você quando ela pede a verificação.

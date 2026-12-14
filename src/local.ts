@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
-import { LOCAL_PRINTS, localSet, localSets } from './api/tcgdex';
+import { LOCAL_PRINTS, localSeries, localSet, localSets } from './api/tcgdex';
 import { useStore } from './store';
 import type { Card, Settings } from './types';
 
@@ -19,9 +19,11 @@ type LocalState = {
   names: Record<string, Record<string, string>>;
   /** Set names by language and set id. */
   sets: Record<string, Record<string, string>>;
+  /** Series names by language and series id. */
+  series: Record<string, Record<string, string>>;
 };
 
-export const useLocal = create<LocalState>(() => ({ names: {}, sets: {} }));
+export const useLocal = create<LocalState>(() => ({ names: {}, sets: {}, series: {} }));
 const asked = new Set<string>();
 
 /** Loads the names of the cards of these sets, once per set and language. */
@@ -109,6 +111,25 @@ export function useLocalNames(cards?: Named[]) {
     },
     setName: (setId: string, fallback?: string) => (lang !== 'EN' ? sets?.[setId] : undefined) ?? fallback,
   };
+}
+
+/** Names of the series in the language of the screen, for the list of series. */
+export function useLocalSerieNames() {
+  const lang = useCardLang();
+  const series = useLocal((s) => s.series[lang]);
+  useEffect(() => {
+    const key = `${lang}:series`;
+    if (lang === 'EN' || asked.has(key)) return;
+    asked.add(key);
+    localSeries(lang)
+      .then((list) => {
+        if (!Array.isArray(list) || !list.length) return;
+        const add = Object.fromEntries(list.filter((x) => x.name).map((x) => [x.id, x.name]));
+        useLocal.setState((s) => ({ series: { ...s.series, [lang]: add } }));
+      })
+      .catch(() => asked.delete(key));
+  }, [lang]);
+  return useCallback((serieId: string, fallback: string) => (lang !== 'EN' ? series?.[serieId] : undefined) ?? fallback, [lang, series]);
 }
 
 /** Names of the sets in the language of the screen, for lists of sets. */
