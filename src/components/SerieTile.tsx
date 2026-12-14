@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { Serie } from '../api/tcgdex';
 import { HEADING, usePalette } from '../theme';
 import { count } from '../utils/format';
+import { SurfaceGradient } from './Gradient';
 import { Icon } from './Icon';
 
 /** Row for one series of expansions: its logo, its name, how many expansions it has and how many have cards of the collection. */
@@ -16,8 +17,9 @@ export function SerieTile({ serie, name, started, onPress }: { serie: Serie; nam
     <Pressable
       onPress={onPress}
       accessibilityLabel={`Abrir a série ${name}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, padding: 12, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, padding: 12, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
     >
+      <SurfaceGradient />
       <View style={{ width: 104, height: 60, borderRadius: 12, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {logo && !failed ? (
           <Image source={`${logo}.webp`} style={{ width: 88, height: 46 }} contentFit="contain" cachePolicy="disk" transition={150} onError={() => setFailed(true)} />

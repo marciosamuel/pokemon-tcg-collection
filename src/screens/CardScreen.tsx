@@ -8,7 +8,7 @@ import { LigaAuto, lastLigaText, type LigaSummary } from '../components/LigaAuto
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
 import { Icon } from '../components/Icon';
-import { EnergyPattern } from '../components/EnergyPattern';
+import { ColorGradient } from '../components/Gradient';
 import { alert, menu, toast } from '../components/Dialog';
 import { haptic } from '../components/quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../components/ui';
@@ -399,7 +399,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     <View style={{ flex: 1, backgroundColor: p.bg }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
       <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
-        <EnergyPattern color={onTint === '#FFFFFF' ? 'rgba(255,255,255,0.14)' : 'rgba(10,15,31,0.12)'} />
+        <ColorGradient color={tint} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
           {/* Both sides take the same room, so the code stays in the middle. */}
           <View style={{ width: 92 }}>

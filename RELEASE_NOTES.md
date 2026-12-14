@@ -1,9 +1,7 @@
-Expansões agrupadas por série.
+Gradiente nos cards e banners.
 
-- A aba Buscar agora começa pela lista de séries (Megaevolução, Escarlate e Violeta, Espada e Escudo...), com a mais nova primeiro
-- Cada série mostra quantas expansões tem e em quantas delas você já tem cartas. Toque numa série para ver as expansões dela
-- Voltar anda um nível por vez: da carta para a expansão, da expansão para a série, da série para a lista de séries
-- Uma expansão aberta pelo Início ou pela página de uma carta volta para as outras expansões da mesma série
-- Vale também para as bases japonesa e chinesas quando elas informam as séries
+- As capas dos fichários e dos decks, o topo da página da carta e o aviso de atualização agora têm um gradiente na cor de cada um, com um brilho suave no canto
+- Os cards do app (valor da coleção, contadores, decks, expansões, séries, ajustes) ganharam um gradiente discreto nos dois temas
+- O padrão com os símbolos de energia ficou só no fundo das telas
 
-Da 1.23.0, para quem pulou: botão no Início para cotar de uma vez as cartas sem cotação, com a página da Liga aberta para você quando ela pede a verificação.
+Da 1.24.0, para quem pulou: a aba Buscar começa pela lista de séries, e cada série abre as expansões dela.

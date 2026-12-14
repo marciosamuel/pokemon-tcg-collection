@@ -5,6 +5,7 @@ import { cardFromBrief, getSet, imageCandidates, type CardDb, type SetBrief } fr
 import { HEADING, usePalette } from '../theme';
 import { useLocalSetNames } from '../local';
 import { count } from '../utils/format';
+import { SurfaceGradient } from './Gradient';
 import { ProgressBar } from './ui';
 
 type Extra = { code?: string; year?: string; art: string[] };
@@ -71,6 +72,7 @@ export function SetTile({
       delayLongPress={350}
       style={({ pressed }) => ({ width, backgroundColor: p.surface, borderWidth: 1, borderColor: owned ? p.link : p.border, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
     >
+      <SurfaceGradient />
       <View style={{ height: 84, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
         {!logo && art ? (
           <>

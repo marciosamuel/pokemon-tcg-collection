@@ -18,6 +18,8 @@ export type Palette = {
   warnBg: string;
   warnText: string;
   pattern: string;
+  /** Two tones of a card, from its top left corner to its bottom right one. */
+  card: string[];
   dark: boolean;
 };
 
@@ -38,6 +40,7 @@ export const light: Palette = {
   warnBg: '#FFF0C2',
   warnText: '#6B4D00',
   pattern: 'rgba(14,20,48,0.05)',
+  card: ['#FFFFFF', '#EDF1FB'],
   dark: false,
 };
 
@@ -58,6 +61,7 @@ export const dark: Palette = {
   warnBg: '#3A2E0E',
   warnText: '#FFE08A',
   pattern: 'rgba(255,255,255,0.06)',
+  card: ['#1B2542', '#10172A'],
   dark: true,
 };
 

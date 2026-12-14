@@ -19,6 +19,7 @@ import type { Card } from '../types';
 import { cardCode } from '../utils/format';
 import { stampShort } from '../utils/stamps';
 import { EnergyPattern } from './EnergyPattern';
+import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
@@ -264,7 +265,8 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
 export function Card_({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
-    <View style={[{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 14, gap: 10 }, style]}>
+    <View style={[{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 14, gap: 10, overflow: 'hidden' }, style]}>
+      <SurfaceGradient />
       {children}
     </View>
   );

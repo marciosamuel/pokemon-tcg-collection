@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../api/quotes';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
+import { ColorGradient, SurfaceGradient } from '../components/Gradient';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { alert, toast } from '../components/Dialog';
@@ -58,13 +59,14 @@ export function DeckRow({ deck }: { deck: Deck }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        backgroundColor: pressed ? p.surface2 : p.surface,
+        backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden',
         borderWidth: 1,
         borderColor: p.border,
         borderRadius: 20,
         padding: 10,
       })}
     >
+      <SurfaceGradient />
       <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
         <DeckArt card={cover} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
@@ -100,8 +102,9 @@ function Shortcut({ icon, label, hint, onPress }: { icon: IconName; label: strin
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
-      style={({ pressed }) => ({ width, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 })}
+      style={({ pressed }) => ({ width, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 })}
     >
+      <SurfaceGradient />
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={18} color={p.link} />
       </View>
@@ -148,7 +151,8 @@ function CollectionValue() {
   // The newest quote among the cards counted tells how fresh the total is.
   const latest = Math.max(0, ...priced.map((c) => liga[c.id].at));
   return (
-    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 6 }}>
+    <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 6 }}>
+      <SurfaceGradient />
       <Muted style={{ fontSize: 12 }}>Valor da coleção</Muted>
       {priced.length ? <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{`≈ ${fmtBRL(total)}`}</Text> : null}
       <Muted style={{ fontSize: 12 }}>
@@ -192,7 +196,8 @@ function StrayNote() {
     }
   };
   return (
-    <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
+    <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
+      <SurfaceGradient />
       <H2>Cartas que podem ter sumido</H2>
       <Muted>
         {`${count(n, 'carta tem', 'cartas têm')} cotação ou numeração guardada, mas não ${n === 1 ? 'está' : 'estão'} na coleção. Se alguma é das que não foram gravadas, abra e marque de novo. As cotadas por último vêm primeiro.`}
@@ -249,8 +254,9 @@ export function HomeScreen() {
     <Pressable
       onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view, at: Date.now() } })}
       accessibilityLabel={`${value} ${label}`}
-      style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 })}
+      style={({ pressed }) => ({ flex: 1, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 })}
     >
+      <SurfaceGradient />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ fontFamily: HEADING, fontSize: 24, color }}>{value}</Text>
         <Icon name="chevron" size={14} color={p.muted} />
@@ -283,7 +289,8 @@ export function HomeScreen() {
         </View>
 
         {update ? (
-          <View style={{ backgroundColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
+          <View style={{ backgroundColor: p.accent, borderRadius: 18, padding: 14, gap: 10, overflow: 'hidden' }}>
+            <ColorGradient color={p.accent} />
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <Icon name="download" size={20} color={p.onAccent} />
               <Text style={{ flex: 1, color: p.onAccent, fontWeight: '700', fontSize: 15 }}>Versão {update.version} disponível</Text>
@@ -306,7 +313,8 @@ export function HomeScreen() {
         <StrayNote />
 
         {stats.total === 0 ? (
-          <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 16, gap: 14 }}>
+          <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 16, gap: 14 }}>
+            <SurfaceGradient />
             <View>
               <H2>Comece a sua coleção</H2>
               <Muted>Três jeitos de colocar as cartas aqui.</Muted>
@@ -372,7 +380,8 @@ export function HomeScreen() {
                 <Body style={{ color: p.link, fontWeight: '600', fontSize: 13 }}>Ver todas</Body>
               </Pressable>
             </View>
-            <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 14 }}>
+            <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 14, gap: 14 }}>
+              <SurfaceGradient />
               {topSets.map(({ set, owned: have, total }) => (
                 <Pressable
                   key={set.id}

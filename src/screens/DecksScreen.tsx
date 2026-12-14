@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { Button, Empty, Muted, Screen, Title } from '../components/ui';
 import { deckShortfall, useDeckUsage } from '../hooks';
 import { useStore } from '../store';
+import { SurfaceGradient } from '../components/Gradient';
 import { usePalette } from '../theme';
 import { count } from '../utils/format';
 import { DeckRow } from './HomeScreen';
@@ -45,8 +46,9 @@ export function DecksScreen() {
               <Pressable
                 accessibilityLabel="Lista de compras dos decks"
                 onPress={() => nav.navigate('Share', { kind: 'want', title: 'Faltam para os meus decks', items: toBuy })}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 12 })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 12 })}
               >
+                <SurfaceGradient />
                 <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="list" size={18} color={p.link} />
                 </View>

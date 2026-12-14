@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../theme';
 import type { Accessory, Card } from '../types';
-import { EnergyPattern } from './EnergyPattern';
+import { ColorGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
 import { Body, Button, CardImage, H2, Muted } from './ui';
 
@@ -162,7 +162,7 @@ export function CoverTile({
         style,
       ]}
     >
-      <EnergyPattern color={fg === '#FFFFFF' ? 'rgba(255,255,255,0.16)' : 'rgba(10,15,31,0.12)'} />
+      <ColorGradient color={color} />
       <View style={{ alignItems: 'flex-end', paddingTop: 6, paddingRight: 6 }}>
         <FeaturedCard card={card} width={74} sleeve={sleeve} />
       </View>
@@ -229,7 +229,7 @@ export function CoverHeader({
         gap: 12,
       }}
     >
-      <EnergyPattern color={fg === '#FFFFFF' ? 'rgba(255,255,255,0.16)' : 'rgba(10,15,31,0.12)'} />
+      <ColorGradient color={color} />
       <View style={{ position: 'absolute', right: art ? 12 : 22, top: insets.top + 18 }}>
         {art ?? <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />}
       </View>
