@@ -876,6 +876,34 @@ await step('25-deck-swap', async () => {
   const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
   if (!/^2 \S+-070, 1 \S+-071$/.test(cards) || cards.includes('me05')) throw new Error('the deck should list the prints of the collection: ' + cards);
 });
+await step('26-cover-pick', async () => {
+  // The featured card of a binder: first thing of the cover panel, then a search and a grid of all its cards.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Reserva'); await seen('Página 1 de 7').waitFor({ timeout: 8000 });
+  await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
+  await seen('CARTA EM DESTAQUE').waitFor(); await seen('Nenhuma carta na capa').waitFor();
+  // The panel slides in: its places are only right once it has stopped.
+  await page.waitForTimeout(700);
+  const top = async (text) => (await seen(text).boundingBox()).y;
+  if ((await top('CARTA EM DESTAQUE')) > (await top('POR TIPO'))) throw new Error('the featured card should come before the colors');
+  await shot('26-cover-panel');
+  await tapSeen('Escolher a carta');
+  await seen('27 cartas. Toque na que vai na capa.').waitFor();
+  await shot('26-cover-grid');
+  await page.getByPlaceholder('Nome ou código', { exact: false }).fill('hydrei');
+  await seen(/^\d+ de 27 cartas$/).waitFor();
+  const hits = page.getByLabel(/^Hydreigon .* como destaque$/).filter({ visible: true });
+  await hits.first().waitFor();
+  if ((await page.getByLabel(/ como destaque$/).filter({ visible: true }).count()) !== (await hits.count())) throw new Error('the search should leave only Hydreigon');
+  await page.getByPlaceholder('Nome ou código', { exact: false }).fill('dlr 73');
+  await page.getByLabel('Hydreigon DLR 073 como destaque').filter({ visible: true }).click();
+  // Back on the panel, with the card chosen.
+  await seen('Trocar a carta').waitFor(); await seen('DLR 073').waitFor();
+  const cover = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.lists.find((l) => l.name === 'Reserva').coverCardId);
+  if (cover !== 'me05-073') throw new Error('cover card: ' + cover);
+  await tapSeen('Tirar'); await seen('Nenhuma carta na capa').waitFor();
+  await tapSeen('Pronto');
+});
 
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));

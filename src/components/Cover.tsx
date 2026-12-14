@@ -1,12 +1,14 @@
-import React from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalNames } from '../local';
 import { useStore } from '../store';
 import { EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../theme';
 import type { Accessory, Card } from '../types';
 import { ColorGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
-import { Body, Button, CardImage, H2, Muted } from './ui';
+import { cardCode } from '../utils/format';
+import { Body, Button, CardImage, H2, Input, Muted } from './ui';
 
 export const DEFAULT_COVER = '#4C8DFF';
 
@@ -272,6 +274,16 @@ export function CoverPill({ text, color, solid }: { text: string; color: string;
 }
 
 /** Bottom sheet to customize a cover: by type, by color, or with a featured card. */
+/** "Équipe Rocket" and "equipe rocket" are the same search; so are "DLR 63" and "DLR 063". */
+const plain = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b0+(?=\d)/g, '')
+    .trim();
+
 export function CoverPicker({
   visible,
   onClose,
@@ -295,7 +307,28 @@ export function CoverPicker({
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const cards = useStore((s) => s.cards);
-  const options = cardIds.map((id) => cards[id]).filter((c): c is Card => !!c);
+  const options = useMemo(() => Array.from(new Set(cardIds)).map((id) => cards[id]).filter((c): c is Card => !!c), [cardIds.join(','), cards]);
+  const local = useLocalNames(options);
+  const { width } = useWindowDimensions();
+  // The featured card is chosen on a page of its own: a search field and all the cards in a grid.
+  const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    if (!visible) {
+      setPicking(false);
+      setQuery('');
+    }
+  }, [visible]);
+  const COLS = 4;
+  const GAP = 8;
+  const tile = Math.floor((width - 40 - GAP * (COLS - 1)) / COLS);
+  const found = useMemo(() => {
+    const q = plain(query);
+    if (!q) return options;
+    return options.filter((c) => plain(`${local.name(c)} ${c.name} ${cardCode(c)}`).includes(q));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, query, local.names]);
+  const current = coverCardId ? cards[coverCardId] : undefined;
   const Swatch = ({ c, label }: { c: string; label?: string }) => (
     <Pressable accessibilityLabel={label ?? c} onPress={() => onChange({ color: c })} style={{ alignItems: 'center', gap: 4, width: 58 }}>
       <View
@@ -318,9 +351,80 @@ export function CoverPicker({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: '#0008' }} onPress={onClose} />
+      {picking ? (
+        <View style={{ height: '86%', backgroundColor: p.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
+          <View style={{ padding: 20, paddingBottom: 12, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Pressable
+                accessibilityLabel="Voltar para a capa"
+                onPress={() => setPicking(false)}
+                hitSlop={8}
+                style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
+              >
+                <Icon name="back" size={18} color={p.text} />
+              </Pressable>
+              <H2 style={{ flex: 1 }}>Carta em destaque</H2>
+            </View>
+            <Input icon="search" value={query} onChangeText={setQuery} placeholder="Nome ou código (ex.: Umbreon, DLR 63)" autoCorrect={false} autoCapitalize="none" />
+            <Muted style={{ fontSize: 12 }}>{query.trim() ? `${found.length} de ${options.length} cartas` : `${options.length} cartas. Toque na que vai na capa.`}</Muted>
+          </View>
+          <FlatList
+            data={found}
+            key={COLS}
+            numColumns={COLS}
+            keyExtractor={(c) => c.id}
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={20}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: GAP }}
+            columnWrapperStyle={{ gap: GAP }}
+            ListEmptyComponent={<Body style={{ color: p.muted }}>Nenhuma carta daqui com "{query.trim()}".</Body>}
+            renderItem={({ item: c }) => (
+              <Pressable
+                accessibilityLabel={`${local.name(c)} ${cardCode(c)} como destaque`}
+                onPress={() => {
+                  onChange({ coverCardId: c.id });
+                  setPicking(false);
+                  setQuery('');
+                }}
+                style={({ pressed }) => ({ width: tile, opacity: pressed ? 0.8 : 1 })}
+              >
+                <CardImage card={c} label={local.name(c)} style={{ borderRadius: 6, borderWidth: coverCardId === c.id ? 3 : 0, borderColor: p.accent }} />
+              </Pressable>
+            )}
+          />
+        </View>
+      ) : (
       <View style={{ maxHeight: '82%', backgroundColor: p.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
           <H2>Personalizar</H2>
+          <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>CARTA EM DESTAQUE</Muted>
+          {options.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Pressable accessibilityLabel="Escolher a carta em destaque" onPress={() => setPicking(true)}>
+                {current ? (
+                  <CardImage card={current} label={local.name(current)} style={{ width: 64, borderRadius: 6 }} />
+                ) : (
+                  <View style={{ width: 64, aspectRatio: 63 / 88, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.muted, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="image" size={20} color={p.muted} />
+                  </View>
+                )}
+              </Pressable>
+              <View style={{ flex: 1, gap: 8 }}>
+                <View>
+                  <Body numberOfLines={1} style={{ fontWeight: '700' }}>
+                    {current ? local.name(current) : 'Nenhuma carta na capa'}
+                  </Body>
+                  {current ? <Muted style={{ fontSize: 12 }}>{cardCode(current)}</Muted> : null}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  <Button small icon="search" label={current ? 'Trocar a carta' : 'Escolher a carta'} onPress={() => setPicking(true)} />
+                  {current ? <Button small variant="secondary" label="Tirar" onPress={() => onChange({ coverCardId: undefined })} /> : null}
+                </View>
+              </View>
+            </View>
+          ) : (
+            <Body style={{ color: p.muted }}>Adicione cartas para escolher uma como destaque.</Body>
+          )}
           <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>POR TIPO</Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {TYPE_COLORS.map((t) => (
@@ -333,33 +437,6 @@ export function CoverPicker({
               <Swatch key={c} c={c} />
             ))}
           </View>
-          <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>CARTA EM DESTAQUE</Muted>
-          {options.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              <Pressable
-                onPress={() => onChange({ coverCardId: undefined })}
-                style={{
-                  width: 70,
-                  aspectRatio: 63 / 88,
-                  borderRadius: 8,
-                  borderWidth: 1.5,
-                  borderStyle: 'dashed',
-                  borderColor: p.muted,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Muted style={{ fontSize: 11 }}>Nenhuma</Muted>
-              </Pressable>
-              {options.slice(0, 80).map((c) => (
-                <Pressable key={c.id} onPress={() => onChange({ coverCardId: c.id })}>
-                  <CardImage card={c} style={{ width: 70, borderWidth: coverCardId === c.id ? 3 : 0, borderColor: p.accent }} />
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : (
-            <Body style={{ color: p.muted }}>Adicione cartas para escolher uma como destaque.</Body>
-          )}
           {accessories?.map((a) => (
             <View key={a.key} style={{ gap: 8 }}>
               <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>{a.label.toUpperCase()}</Muted>
@@ -403,6 +480,7 @@ export function CoverPicker({
           <Button label="Pronto" onPress={onClose} />
         </ScrollView>
       </View>
+      )}
     </Modal>
   );
 }

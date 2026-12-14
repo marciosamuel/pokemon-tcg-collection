@@ -287,6 +287,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                     ]
                   : [{ text: 'Pôr uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
                 { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
+                ...(list.coverCardId !== card.id
+                  ? [{ text: 'Pôr na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
+                  : []),
                 { text: 'Tirar do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
               ]
             : []),
