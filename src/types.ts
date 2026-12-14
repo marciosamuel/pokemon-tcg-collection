@@ -144,6 +144,8 @@ export type Settings = {
   shareTextMode?: ShareTextMode;
   /** Free text of the "custom" mode, one per kind of share (want, trade, sell). */
   shareCustomText?: Record<string, string>;
+  /** How a deck shows its cards: pictures in a grid, as TCG Live does, or one row per card. Grid when unset. */
+  deckView?: 'grid' | 'list';
   /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */
   shareHide?: ShareField[];
   /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */

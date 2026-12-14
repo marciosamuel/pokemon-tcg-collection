@@ -1,19 +1,21 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
+import { samePrints } from '../api/samePrints';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
-import { cardQuickMenu } from '../components/quickMenu';
+import { Sheet, SheetAction } from '../components/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
-import { useDeckUsage, type DeckUse } from '../hooks';
+import { useDeckUsage, useGridWidth, useOwnedIndex, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
 import { localName, useLocalNames } from '../local';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import type { Card, Category } from '../types';
 import { ensureDetails } from '../utils/details';
+import { freeCopies, planSwaps, type Swap } from '../utils/deckSwap';
 import { cardCode, categoryLabel, count, exportTcgLive } from '../utils/format';
 
 /** `owned` is what this deck can count on; `total` is every copy in the collection. */
@@ -26,7 +28,17 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const cards = useStore((s) => s.cards);
   const usage = useDeckUsage().get(deckId);
-  const { setDeckQty, updateDeck, deleteDeck, addWant, addOwned, createDeck } = useStore.getState();
+  const { setDeckQty, swapInDeck, updateDeck, deleteDeck, addWant, addOwned, createDeck, setSettings } = useStore.getState();
+  const decks = useStore((s) => s.decks);
+  const idx = useOwnedIndex();
+  const view = useStore((s) => s.settings.deckView ?? 'grid');
+  const tileW = useGridWidth(3, 20, 10);
+  // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
+  const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
+  // The card whose panel is open, with what can be done to it in this deck.
+  const [open, setOpen] = useState<string | null>(null);
+  // For each card of the deck, the other prints of it that the person has.
+  const [alts, setAlts] = useState<Record<string, Card[]>>({});
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(deck?.name ?? '');
   const [showCover, setShowCover] = useState(false);
@@ -46,6 +58,33 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     ensureDetails(rows.map((r) => r.card));
   }, [rows]);
 
+  const rowsKey = rows.map((r) => `${r.card.id}:${r.card.category ?? ''}`).join(',');
+  const ownedKey = useMemo(
+    () =>
+      Array.from(idx)
+        .filter(([, o]) => o.qty > 0)
+        .map(([id]) => id)
+        .sort()
+        .join(','),
+    [idx],
+  );
+  useEffect(() => {
+    let alive = true;
+    const known = useStore.getState().cards;
+    // A stamped print already counts as the card it reproduces.
+    const pool = ownedKey
+      .split(',')
+      .map((id) => known[id])
+      .filter((c): c is Card => !!c && !c.origin);
+    Promise.all(rows.map(async (r) => [r.card.id, await samePrints(r.card, pool).catch(() => [] as Card[])] as const)).then((found) => {
+      if (alive) setAlts(Object.fromEntries(found.filter(([, same]) => same.length)));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowsKey, ownedKey]);
+
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
   const color = deck.color || DEFAULT_COVER;
@@ -64,8 +103,31 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
   for (const r of rows) groups[r.card.category ?? 'Pokemon'].push(r);
+  const CATS: Category[] = ['Pokemon', 'Trainer', 'Energy'];
+  const tabs: { id: typeof tab; label: string }[] = [
+    { id: 'all', label: `Todas · ${total}` },
+    ...CATS.filter((c) => groups[c].length).map((c) => ({ id: c, label: `${categoryLabel[c]} · ${groups[c].reduce((a, r) => a + r.qty, 0)}` })),
+    ...(missing.length ? [{ id: 'missing' as const, label: `Faltam · ${total - have}` }] : []),
+  ];
+  // A tab that emptied (the last missing card arrived) gives way to the whole deck.
+  const at = tabs.some((t) => t.id === tab) ? tab : 'all';
+  const shown = (cat: Category) => (at === 'all' || at === 'missing' || at === cat ? groups[cat].filter((r) => at !== 'missing' || r.owned < r.qty) : []);
   // The cards as they are listed below, for the card page to go from one to the next.
-  const around = [...groups.Pokemon, ...groups.Trainer, ...groups.Energy].map((r) => r.card.id);
+  const around = CATS.flatMap(shown).map((r) => r.card.id);
+
+  // Other prints the person has of what the deck misses, and the copies of them no deck counts on.
+  const free = (id: string) => freeCopies(id, deck.id, decks, idx);
+  const plan = planSwaps(
+    missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
+    Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])),
+    free,
+  );
+  const applySwaps = (swaps: Swap[]) => {
+    for (const s of swaps) swapInDeck(deck.id, s.from, s.to, s.qty);
+    const copies = swaps.reduce((a, s) => a + s.qty, 0);
+    toast(swaps.length === 1 ? `${localName(cards[swaps[0].to])}: o deck agora usa ${cardCode(cards[swaps[0].to])}` : `${count(copies, 'cópia trocada', 'cópias trocadas')} pela edição que você tem`, true);
+  };
+  const openRow = rows.find((r) => r.card.id === open);
 
   const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
 
@@ -268,49 +330,114 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {!rows.length ? <Empty icon="decks" title="Deck vazio" text="Adicione cartas pela busca ou importe uma lista." /> : null}
 
-          {(['Pokemon', 'Trainer', 'Energy'] as Category[]).map((cat) =>
-            groups[cat].length ? (
+          {plan.length ? (
+            <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12, gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <Icon name="repeat" size={16} color={p.text} />
+                <Body style={{ flex: 1, fontSize: 14, fontWeight: '700' }}>
+                  {new Set(plan.map((s) => s.from)).size === 1 ? 'Falta 1 carta que você tem em outra edição' : `Faltam ${new Set(plan.map((s) => s.from)).size} cartas que você tem em outra edição`}
+                </Body>
+              </View>
+              {plan.map((s) => (
+                <View key={`${s.from}>${s.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <CardImage card={cards[s.to]} style={{ width: 30, borderRadius: 4 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: p.text }}>
+                      {s.qty}x {local.name(cards[s.to])}
+                    </Text>
+                    <Muted style={{ fontSize: 12 }}>
+                      falta {cardCode(cards[s.from])} · você tem {cardCode(cards[s.to])}
+                    </Muted>
+                  </View>
+                  {plan.length > 1 ? <Button small variant="secondary" label="Trocar" onPress={() => applySwaps([s])} /> : null}
+                </View>
+              ))}
+              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pela edição que eu tenho' : 'Trocar pela edição que eu tenho'} onPress={() => applySwaps(plan)} />
+              <Muted style={{ fontSize: 12 }}>É a mesma carta para jogar. Na lista do deck só muda o código da edição.</Muted>
+            </View>
+          ) : null}
+
+          {rows.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
+                {tabs.map((t) => (
+                  <Chip key={t.id} label={t.label} active={at === t.id} onPress={() => setTab(t.id)} />
+                ))}
+              </ScrollView>
+              <Pressable
+                accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver as figuras'}
+                onPress={() => setSettings({ deckView: view === 'grid' ? 'list' : 'grid' })}
+                style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
+              >
+                <Icon name={view === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {CATS.map((cat) =>
+            shown(cat).length ? (
               <View key={cat} style={{ gap: 8 }}>
-                <Muted style={{ fontWeight: '700', letterSpacing: 0.8, marginTop: 6 }}>
-                  {categoryLabel[cat].toUpperCase()} · {groups[cat].reduce((a, r) => a + r.qty, 0)}
-                </Muted>
-                {groups[cat].map((r) => {
-                  const mark = r.card.regulationMark;
-                  const st = r.owned >= r.qty ? { ...ok, t: 'tenho' } : { ...miss, t: `falta ${r.qty - r.owned}` };
-                  return (
-                    <Pressable
-                      key={r.card.id}
-                      onPress={() => navigation.navigate('Card', { cardId: r.card.id, around })}
-                      onLongPress={() =>
-                        cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }), [
-                          { text: `Tirar do deck (${r.qty})`, icon: 'trash', style: 'destructive', onPress: () => setDeckQty(deck.id, r.card.id, 0) },
-                        ])
-                      }
-                      delayLongPress={350}
-                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 })}
-                    >
-                      <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: p.text }}>
-                          {local.name(r.card)}
-                        </Text>
-                        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>
-                          {r.owned >= r.qty ? (
-                            <Tag bg={st.bg} fg={st.fg} text={st.t} />
-                          ) : (
-                            <Pressable onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
-                              <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
-                            </Pressable>
-                          )}
-                          {r.owned < r.qty && inUse(r) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(r)} /> : null}
-                          {mark && ROTATING_NEXT.includes(mark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${mark}`} /> : null}
+                {at === 'all' || at === 'missing' ? (
+                  <Muted style={{ fontWeight: '700', letterSpacing: 0.8, marginTop: 6 }}>
+                    {categoryLabel[cat].toUpperCase()} · {shown(cat).reduce((a, r) => a + r.qty, 0)}
+                  </Muted>
+                ) : null}
+                {view === 'grid' ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                    {shown(cat).map((r) => (
+                      <Pressable
+                        key={r.card.id}
+                        accessibilityLabel={`${r.card.name} no deck`}
+                        onPress={() => setOpen(r.card.id)}
+                        style={({ pressed }) => ({ width: tileW, gap: 4, opacity: pressed ? 0.8 : 1 })}
+                      >
+                        <View>
+                          <CardImage card={r.card} label={local.name(r.card)} style={{ borderRadius: 6 }} />
+                          <View style={{ position: 'absolute', right: 4, top: 4, minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 999, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={{ fontSize: 13, fontWeight: '800', color: p.onPrimary }}>{r.qty}x</Text>
+                          </View>
                         </View>
-                      </View>
-                      <Stepper value={r.qty} onChange={(v) => setDeckQty(deck.id, r.card.id, v)} />
-                    </Pressable>
-                  );
-                })}
+                        <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                          {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={`falta ${r.qty - r.owned}`} /> : null}
+                          {r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${r.card.regulationMark}`} /> : null}
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  shown(cat).map((r) => {
+                    const mark = r.card.regulationMark;
+                    const st = r.owned >= r.qty ? { ...ok, t: 'tenho' } : { ...miss, t: `falta ${r.qty - r.owned}` };
+                    return (
+                      <Pressable
+                        key={r.card.id}
+                        accessibilityLabel={`${r.card.name} no deck`}
+                        onPress={() => setOpen(r.card.id)}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 })}
+                      >
+                        <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
+                        <View style={{ flex: 1, gap: 3 }}>
+                          <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: p.text }}>
+                            {local.name(r.card)}
+                          </Text>
+                          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>
+                            {r.owned >= r.qty ? (
+                              <Tag bg={st.bg} fg={st.fg} text={st.t} />
+                            ) : (
+                              <Pressable onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
+                                <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
+                              </Pressable>
+                            )}
+                            {r.owned < r.qty && inUse(r) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(r)} /> : null}
+                            {mark && ROTATING_NEXT.includes(mark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${mark}`} /> : null}
+                          </View>
+                        </View>
+                        <Stepper value={r.qty} onChange={(v) => setDeckQty(deck.id, r.card.id, v)} />
+                      </Pressable>
+                    );
+                  })
+                )}
               </View>
             ) : null,
           )}
@@ -348,6 +475,91 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           ) : null}
         </View>
       </ScrollView>
+      <Sheet visible={!!openRow} onClose={() => setOpen(null)}>
+        {openRow ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 10, paddingBottom: 6 }}>
+              <CardImage card={openRow.card} style={{ width: 72, borderRadius: 6 }} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 18, color: p.text }}>
+                  {local.name(openRow.card)}
+                </Text>
+                <Muted style={{ fontSize: 13 }}>{[cardCode(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text="tenho" /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
+                  {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
+                </View>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Body style={{ fontWeight: '600' }}>Cópias no deck</Body>
+              <Stepper value={openRow.qty} min={1} onChange={(v) => setDeckQty(deck.id, openRow.card.id, v)} />
+            </View>
+            {(alts[openRow.card.id] ?? [])
+              .map((card) => ({ card, free: free(card.id) }))
+              .filter((x) => x.free > 0)
+              .map(({ card, free: copies }) => {
+                // What is missing is swapped first; a card the deck already has changes print as a whole.
+                const need = openRow.qty - openRow.owned;
+                const qty = Math.min(need > 0 ? need : openRow.qty, copies);
+                return (
+                  <SheetAction
+                    key={card.id}
+                    icon="repeat"
+                    text={`Trocar ${qty} por ${cardCode(card)}`}
+                    hint={`${[local.setName(card.setId, card.setName), `você tem ${copies} ${copies === 1 ? 'livre' : 'livres'}`].filter(Boolean).join(' · ')}`}
+                    onPress={() => {
+                      setOpen(null);
+                      applySwaps([{ from: openRow.card.id, to: card.id, qty }]);
+                    }}
+                  />
+                );
+              })}
+            {openRow.owned < openRow.qty ? (
+              <>
+                <SheetAction
+                  icon="check"
+                  text={openRow.qty - openRow.owned > 1 ? `Tenho as ${openRow.qty - openRow.owned} que faltam` : 'Já tenho esta carta'}
+                  hint={`Entra em Tenho como ${lang}`}
+                  onPress={() => {
+                    // The notice of what was done shows on the screen, under this panel.
+                    setOpen(null);
+                    markOwned(openRow, openRow.qty - openRow.owned);
+                  }}
+                />
+                <SheetAction
+                  icon="heart"
+                  text="Pôr em Quero"
+                  onPress={() => {
+                    setOpen(null);
+                    const need = openRow.qty - openRow.owned;
+                    const cur = useStore.getState().states[openRow.card.id]?.want ?? 0;
+                    if (cur < need) addWant(openRow.card.id, need - cur);
+                    toast(`${localName(openRow.card)} na lista Quero`);
+                  }}
+                />
+              </>
+            ) : null}
+            <SheetAction
+              icon="info"
+              text="Ver a carta"
+              onPress={() => {
+                setOpen(null);
+                navigation.navigate('Card', { cardId: openRow.card.id, around });
+              }}
+            />
+            <SheetAction
+              icon="trash"
+              destructive
+              text={`Tirar do deck (${openRow.qty})`}
+              onPress={() => {
+                setOpen(null);
+                setDeckQty(deck.id, openRow.card.id, 0);
+              }}
+            />
+          </View>
+        ) : null}
+      </Sheet>
       <CoverPicker
         visible={showCover}
         onClose={() => setShowCover(false)}

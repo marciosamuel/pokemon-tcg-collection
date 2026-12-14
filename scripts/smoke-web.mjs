@@ -444,7 +444,22 @@ await step('10-master', async () => {
   await tap('Novo fichário'); await tap('Master set'); await tapSeen('Delta Reign'); await tap('Criar fichário');
   await page.getByText('Página 1 de 2').waitFor({ timeout: 8000 });
 });
-await step('10b-deck', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor(); });
+await step('10b-deck', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor();
+  // The deck opens with the figures of its cards, one tab per kind of card.
+  await page.getByLabel('Honchkrow no deck').filter({ visible: true }).first().waitFor();
+  await seen('Todas · ', false).waitFor(); await seen('Pokémon · ', false).waitFor();
+  await shot('10b0-deck-grid');
+  // A tap on a card opens what can be done to it in this deck, not the page of the card.
+  await page.getByLabel('Honchkrow no deck').filter({ visible: true }).first().click();
+  await seen('Cópias no deck').waitFor(); await seen('Ver a carta').waitFor(); await seen('Tirar do deck', false).waitFor();
+  await shot('10b0-deck-sheet');
+  await tapSeen('Fechar');
+  await page.getByText('Cópias no deck').waitFor({ state: 'detached' });
+  // The steps below use the list, which keeps the buttons of each card in sight.
+  await page.getByLabel('Ver em lista').filter({ visible: true }).click();
+  await page.getByLabel('Ver as figuras').filter({ visible: true }).waitFor();
+});
 await step('10b1-deck-colors', async () => {
   await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
   await page.getByText('COR DO SHIELD').waitFor();
@@ -827,6 +842,39 @@ await step('24-binder-again', async () => {
   if (tallest > 900) throw new Error('a wash ' + tallest + ' px tall was painted');
   await tap('Atualizar o fichário'); await seen('27 cartas no fichário, 1 bolso com carta temporária', false).waitFor(); await tap('Abrir fichário');
   await seen('Página 1 de 7').waitFor({ timeout: 8000 }); await seen(/ de 27 cartas$/).waitFor();
+});
+await step('25-deck-swap', async () => {
+  const importList = async (text, done) => {
+    await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(text);
+    await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+    await tap(done);
+  };
+  // Two cards of Mega Evolution in the collection, and a deck that lists their prints of Delta Reign.
+  await importList('2 Zorua MEG 70\n1 Zoroark MEG 71', 'Adicionar à coleção');
+  await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await importList('# Deck: Teste troca\n2 Zorua DLR 70\n1 Zoroark DLR 71', 'Criar deck');
+  await page.getByText('Adicionar cartas').waitFor();
+  await seen('Faltam 2 cartas que você tem em outra edição').waitFor();
+  await seen('falta DLR 070 · você tem MEG 070').waitFor();
+  await shot('25-swap-offer');
+  // One of them from the panel of the card.
+  await page.getByLabel('Ver as figuras').filter({ visible: true }).click();
+  await seen('Faltam · 3').waitFor();
+  await page.getByLabel('Zoroark no deck').filter({ visible: true }).first().click();
+  await seen('Trocar 1 por MEG 071').waitFor();
+  await shot('25-swap-sheet');
+  await tapSeen('Trocar 1 por MEG 071');
+  await seen('Falta 1 carta que você tem em outra edição').waitFor();
+  await seen('Faltam · 2').waitFor();
+  // The other from the card above the list.
+  await tapSeen('Trocar pela edição que eu tenho');
+  await page.getByText('que você tem em outra edição', { exact: false }).waitFor({ state: 'detached' });
+  await page.getByText('Faltam · ', { exact: false }).waitFor({ state: 'detached' });
+  await seen('Tenho todas').waitFor();
+  const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
+  if (!/^2 \S+-070, 1 \S+-071$/.test(cards) || cards.includes('me05')) throw new Error('the deck should list the prints of the collection: ' + cards);
 });
 
 console.log(steps.join('\n'));

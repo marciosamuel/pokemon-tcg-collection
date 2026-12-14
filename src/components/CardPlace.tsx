@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { cardFromBrief, cardsNamed, getCardDetail, getSet, listSets, normName, type CardDb, type CardDetail, type SetDetail } from '../api/tcgdex';
+import { sameGame } from '../api/samePrints';
+import { cardFromBrief, cardsNamed, getCardDetail, getSet, listSets, normName, type CardDb, type SetDetail } from '../api/tcgdex';
 import { wikiPrints } from '../api/wiki';
 import { useOwnedIndex } from '../hooks';
 import { useLocalSetNames } from '../local';
@@ -11,9 +12,6 @@ import { cardCode } from '../utils/format';
 import { stampShort, stampedCard, stampedId } from '../utils/stamps';
 import { Icon } from './Icon';
 import { Body, CardImage, Muted } from './ui';
-
-/** What makes two prints the same card to play with: same kind, HP, attacks and abilities. */
-const sameGame = (d: CardDetail) => [d.category, d.hp ?? '', (d.attacks ?? []).map((a) => a.name).join('|'), (d.abilities ?? []).map((a) => a.name).join('|')].join('#');
 
 /** The other sets this same card was printed in. Trainers and Energy go by the name alone. */
 async function otherPrints(card: Card): Promise<Card[]> {

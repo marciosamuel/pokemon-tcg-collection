@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
 import { appStorage } from './storage';
-import type { Card, CardState, Condition, Deck, Finish, Lang, Owned, Settings, UserList } from '../types';
+import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
   'Olá! Estou procurando estas cartas de Pokémon TCG:\n\n{lista}\n\nSe tiver alguma, me chama! 🙏';
@@ -44,6 +44,8 @@ type Actions = {
   updateDeck: (id: string, patch: Partial<Omit<Deck, 'id' | 'createdAt'>>) => void;
   deleteDeck: (id: string) => void;
   setDeckQty: (deckId: string, cardId: string, qty: number) => void;
+  /** In a deck, `qty` copies of the card `from` give their place to the print `to`. */
+  swapInDeck: (deckId: string, from: string, to: string, qty: number) => void;
   setSettings: (patch: Partial<Settings>) => void;
   replaceAll: (data: PersistedData) => void;
 };
@@ -214,6 +216,27 @@ export const useStore = create<Store>()(
               : [...d.cards, { cardId, qty }];
             cards = cards.filter((c) => c.qty > 0);
             return { ...d, cards, updatedAt: Date.now() };
+          }),
+        })),
+
+      swapInDeck: (deckId, from, to, qty) =>
+        set((s) => ({
+          decks: s.decks.map((d) => {
+            const source = d.cards.find((c) => c.cardId === from);
+            if (d.id !== deckId || !source || from === to || qty <= 0) return d;
+            const moved = Math.min(qty, source.qty);
+            const listed = d.cards.some((c) => c.cardId === to);
+            const cards: DeckCard[] = [];
+            for (const c of d.cards) {
+              if (c.cardId === from) {
+                if (c.qty > moved) cards.push({ ...c, qty: c.qty - moved });
+                // The new print takes the place of the one it stands in for.
+                if (!listed) cards.push({ cardId: to, qty: moved });
+              } else if (c.cardId === to) cards.push({ ...c, qty: c.qty + moved });
+              else cards.push(c);
+            }
+            const gone = source.qty === moved;
+            return { ...d, cards, coverCardId: gone && d.coverCardId === from ? to : d.coverCardId, updatedAt: Date.now() };
           }),
         })),
 
