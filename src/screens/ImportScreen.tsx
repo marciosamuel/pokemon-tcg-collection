@@ -126,6 +126,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               .filter(([, st]) => st.lists.includes(listId))
               .map(([id]) => id);
       const seq: string[] = [];
+      // Stand-ins named in the file, by the card of their pocket.
+      const temps: Record<string, string> = {};
       let marked = 0;
       resolved.forEach((r, i) => {
         if (!r.card) {
@@ -136,6 +138,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         const id = r.card.id;
         useStore.getState().toggleList(id, listId, true);
         seq.push(id);
+        if (r.temp && r.temp.id !== id) temps[id] = r.temp.id;
         if (r.line.have) {
           // "[x]" cards count as owned, without duplicating copies that are already in the collection.
           const cur = ownedIndex(useStore.getState().owned).get(id)?.qty ?? 0;
@@ -156,9 +159,14 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         const kept = rest.some((id) => !id.startsWith('blank:')) ? rest : [];
         useStore.getState().updateList(listId, { sort: 'custom', order: [...kept, ...seq], ...(metaBinder ? layout : undefined) });
       }
+      // In a binder made equal to the file the stand-ins are the ones of the file; otherwise they join the others.
+      useStore.getState().upsertCards(resolved.map((r) => r.temp).filter((c): c is NonNullable<typeof c> => !!c));
+      const kept = binderMode === 'replace' ? {} : (useStore.getState().lists.find((x) => x.id === listId)?.temps ?? {});
+      if (Object.keys(temps).length || binderMode === 'replace') useStore.getState().updateList(listId, { temps: { ...kept, ...temps } });
+      const standIns = Object.keys(temps).length;
       alert(
         'Importação concluída',
-        `${count(found.length, 'carta', 'cartas')} no fichário${marked ? `, ${marked === 1 ? '1 marcada' : `${marked} marcadas`} como Tenho` : ''}${notFound.length ? `. ${notFound.length === 1 ? '1 não encontrada ficou' : `${notFound.length} não encontradas ficaram`} como bolso vago` : ''}.`,
+        `${count(found.length, 'carta', 'cartas')} no fichário${standIns ? `, ${count(standIns, 'bolso com carta temporária', 'bolsos com carta temporária')}` : ''}${marked ? `, ${marked === 1 ? '1 marcada' : `${marked} marcadas`} como Tenho` : ''}${notFound.length ? `. ${notFound.length === 1 ? '1 não encontrada ficou' : `${notFound.length} não encontradas ficaram`} como bolso vago` : ''}.`,
         [{ text: 'Abrir fichário', onPress: () => navigation.replace('Binder', { listId }) }],
       );
       return;
@@ -238,7 +246,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   : binderMode === 'append'
                     ? 'As cartas do arquivo entram depois das que já estão no fichário, na ordem da lista.'
                     : 'As cartas entram no fichário e a ordem continua a que o fichário já usa.'}{' '}
-                Linhas "(vago)" viram bolso vazio e linhas com [x] entram em Tenho sem duplicar.
+                Linhas "(vago)" viram bolso vazio e linhas com [x] entram em Tenho sem duplicar. "(por enquanto: Nome COD 12)" depois da carta põe uma temporária no bolso dela.
               </Muted>
             </View>
           ) : null}
@@ -316,6 +324,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   <CardImage card={r.card!} style={{ width: 30, borderRadius: 4 }} />
                   <Body style={{ flex: 1 }} numberOfLines={1}>
                     {r.line.qty}x {r.card!.name}
+                    {r.temp ? ` · por enquanto ${r.temp.name}` : r.line.temp ? ' · temporária não encontrada' : ''}
                   </Body>
                   <Muted>
                     {r.approximate ? '≈ ' : ''}

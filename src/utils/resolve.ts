@@ -10,7 +10,7 @@ import {
 import type { Card } from '../types';
 import type { ParsedLine } from './parseList';
 
-export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean };
+export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The stand-in named on the line, when it was found. */ temp?: Card | null };
 
 const BASIC_ENERGY: Record<string, string> = {
   G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy',
@@ -60,6 +60,8 @@ export async function resolveAll(
       const i = next++;
       try {
         out[i] = await resolveLine(lines[i]);
+        const temp = lines[i].temp;
+        if (temp && out[i].card) out[i].temp = await resolveLine(temp).then((r) => r.card, () => null);
       } catch {
         out[i] = { line: lines[i], card: null, approximate: false };
       }

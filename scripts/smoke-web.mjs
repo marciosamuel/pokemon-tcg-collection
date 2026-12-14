@@ -759,6 +759,32 @@ await step('22-series', async () => {
   await page.getByText('Hydreigon').first().waitFor();
   await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen(/· 250 cartas$/).waitFor(); await seen('Megaevolução').waitFor();
 });
+await step('23-binder-temp', async () => {
+  // A pocket is for one card and, until the person has it, another card sits there.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Reserva\n# Bolsos: 2x2\n1 Zoroark DLR 71 (por enquanto: Inkay DLR 60)\n1 Hydreigon MEG 73');
+  await page.getByText('2 linhas reconhecidas · 2 cartas').waitFor();
+  await tap('Criar fichário Reserva'); await tap('Procurar cartas');
+  await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await seen('· por enquanto Inkay', false).waitFor(); await shot('23-import');
+  await tap('Atualizar o fichário'); await seen('1 bolso com carta temporária', false).waitFor(); await tap('Abrir fichário');
+  await seen('Página 1 de 1').waitFor({ timeout: 8000 });
+  const temp = page.getByLabel('Carta temporária no bolso de Zoroark').filter({ visible: true });
+  await temp.waitFor(); await seen('TEMPORÁRIA').waitFor(); await seen('1 bolso com temporária').waitFor(); await seen('0 de 2 cartas').waitFor();
+  await shot('23-binder-today');
+  // The binder as it is meant to be: each pocket shows its own card.
+  await tapSeen('Ver as oficiais'); await temp.waitFor({ state: 'detached' }); await seen('Você está vendo a carta oficial de cada bolso.', false).waitFor(); await shot('23-binder-official');
+  await tapSeen('Ver as oficiais'); await temp.waitFor();
+  // The stand-in goes out with the list and comes back with it.
+  await tap('Copiar lista do fichário'); await seen('Lista do fichário copiada').waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  if (!text.split('\n').includes('[ ] 1 Zoroark DLR 71 (por enquanto: Inkay DLR 60)')) throw new Error('exported binder: ' + JSON.stringify(text));
+  // Holding the pocket shows the card it is for, with the lines of the stand-in.
+  const b = await temp.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await seen('Ver a temporária: Inkay').waitFor(); await seen('A temporária vira a oficial deste bolso').waitFor(); await shot('23-menu');
+  await tapSeen('Tirar a carta temporária'); await temp.waitFor({ state: 'detached' });
+  if (await page.getByText('1 bolso com temporária').filter({ visible: true }).count()) throw new Error('stand-in still counted');
+});
 
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));

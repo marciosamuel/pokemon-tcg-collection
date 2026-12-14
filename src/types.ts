@@ -103,6 +103,11 @@ export type UserList = {
   columns?: number; // columns per page
   sort?: SortKey;
   order?: string[]; // manual order of card ids (sort = 'custom')
+  /**
+   * Stand-ins: the card of a pocket (key) is the one the binder is meant to hold, and until the
+   * person has it another card (value) sits in that pocket.
+   */
+  temps?: Record<string, string>;
 };
 
 export type DeckCard = { cardId: string; qty: number };

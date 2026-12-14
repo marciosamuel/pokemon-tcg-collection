@@ -7,7 +7,7 @@ import { cardQuickMenu, haptic } from '../components/quickMenu';
 import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from '../components/Cover';
 import { Icon, type IconName } from '../components/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
-import { binderLabel, useBinderItems, type BinderItem } from '../hooks';
+import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
 import { count, tcgLiveLine } from '../utils/format';
 import { localName } from '../local';
@@ -15,7 +15,8 @@ import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import { SORT_LABELS } from '../utils/sort';
 
-type Slot = { id: string; item?: BinderItem };
+/** `temp`: the card that sits in the pocket until the person has the one the pocket is for. */
+type Slot = { id: string; item?: BinderItem; temp?: BinderItem };
 
 export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const p = usePalette();
@@ -30,6 +31,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // Position (in `slots`) of the pocket picked to be moved.
   const [picked, setPicked] = useState<number | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
+  // The binder as it is meant to be: every pocket shows its own card, whatever sits in it today.
+  const [official, setOfficial] = useState(false);
+  const idx = useOwnedIndex();
   // What a tap on a second pocket does while organizing.
   const [mode, setMode] = useState<'move' | 'swap'>('move');
   const insets = useSafeAreaInsets();
@@ -60,6 +64,21 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     for (const item of items) if (!used.has(item.card.id)) out.push({ id: item.card.id, item });
     return out;
   }, [items, manual, onlyMissing]);
+  // The stand-in of each pocket that has one, with how many copies of it the person has.
+  const temps = useMemo(() => {
+    const out = new Map<string, BinderItem>();
+    for (const [id, tempId] of Object.entries(list?.temps ?? {})) {
+      const card = cards[tempId];
+      if (card) out.set(id, { card, owned: idx.get(tempId)?.qty ?? 0, want: 0 });
+    }
+    return out;
+  }, [list?.temps, cards, idx]);
+  /** What a pocket shows: its own card, or the stand-in while the person has that one and not the other. */
+  const shownIn = (slot: Slot): { item: BinderItem; temp: boolean } | undefined => {
+    if (!slot.item) return undefined;
+    const temp = temps.get(slot.id);
+    return !official && !onlyMissing && temp && temp.owned > 0 && !slot.item.owned ? { item: temp, temp: true } : { item: slot.item, temp: false };
+  };
   const pages = useMemo(() => {
     const out: { slot: Slot; index: number }[][] = [];
     const all = slots.map((slot, index) => ({ slot, index }));
@@ -133,6 +152,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const sort = list.sort ?? (master ? 'number' : 'pokedex');
   const ok = chip('green', p);
   const miss = chip('blue', p);
+  const hold_ = chip('orange', p);
+  // Pockets where a stand-in is sitting today.
+  const standing = items.filter((i) => !i.owned && (temps.get(i.card.id)?.owned ?? 0) > 0).length;
 
   // A press that travelled sideways was a page being turned, not a tap on the pocket.
   const pressIn = (e: GestureResponderEvent) => {
@@ -149,7 +171,10 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
 
   const tap = (slot: Slot, index: number) => {
     if (!organize) {
-      if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id, around: around() });
+      const shown = shownIn(slot);
+      // A stand-in is not one of the cards of the binder, so its page opens alone.
+      if (shown?.temp) navigation.navigate('Card', { cardId: shown.item.card.id });
+      else if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id, around: around() });
       // An empty pocket asks for a card.
       else if (!master) placeCard(index);
       return;
@@ -209,7 +234,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     const out = [`# Fichário: ${list.name}`, `# Bolsos: ${cols}x${rows}`];
     slots.forEach((sl, i) => {
       if (i % pockets === 0) out.push('', `# Página ${i / pockets + 1}`);
-      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${tcgLiveLine(1, sl.item.card)}` : '(vago)');
+      const temp = temps.get(sl.id);
+      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${tcgLiveLine(1, sl.item.card)}${temp ? ` (por enquanto: ${tcgLiveLine(1, temp.card).replace(/^1 /, '')})` : ''}` : '(vago)');
     });
     return out.join('\n');
   };
@@ -237,10 +263,29 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       ]);
     }
     const card = slot.item.card;
+    const temp = temps.get(slot.id);
+    const pickTemp = () => navigation.navigate('Search', { listId: list.id, tempFor: card.id });
+    // The shortcuts are of the card the pocket is for; the stand-in has its own lines.
     cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id, around: around() }), pocket
       ? [
           ...(!master
             ? [
+                ...(temp
+                  ? [
+                      { text: `Ver a temporária: ${localName(temp.card)}`, icon: 'info' as const, onPress: () => navigation.navigate('Card', { cardId: temp.card.id }) },
+                      { text: 'Trocar a carta temporária', icon: 'repeat' as const, onPress: pickTemp },
+                      { text: 'Tirar a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária tirada do bolso'); } },
+                      {
+                        text: 'A temporária vira a oficial deste bolso',
+                        icon: 'check' as const,
+                        onPress: () => {
+                          useStore.getState().setTemp(list.id, card.id);
+                          saveOrder(ids().map((id) => (id === card.id ? temp.card.id : id)));
+                          toast(`${localName(temp.card)} agora é a carta oficial do bolso`, true);
+                        },
+                      },
+                    ]
+                  : [{ text: 'Pôr uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
                 { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
                 { text: 'Tirar do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
               ]
@@ -348,9 +393,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
+          {standing ? <Chip label="Ver as oficiais" active={official} onPress={() => setOfficial(!official)} /> : null}
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
         </View>
-        {!organize && pages.length ? <Muted style={{ fontSize: 12 }}>Toque abre a carta. Segure um bolso para os atalhos.</Muted> : null}
+        {!organize && pages.length ? (
+          <Muted style={{ fontSize: 12 }}>
+            Toque abre a carta. Segure um bolso para os atalhos.
+            {standing ? (official ? ' Você está vendo a carta oficial de cada bolso.' : ' A etiqueta Temporária marca o bolso que guarda outra carta até a oficial chegar.') : ''}
+          </Muted>
+        ) : null}
         {organize ? (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -393,6 +444,11 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) : '✓ Completo'}
             </Text>
           </View>
+          {standing ? (
+            <View style={{ marginLeft: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: hold_.bg }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: hold_.fg }}>{count(standing, 'bolso com temporária', 'bolsos com temporária')}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {missing.length ? (
@@ -498,6 +554,21 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                           >
                             {!master && !organize ? <Icon name="plus" size={14} color={p.muted} /> : null}
                             <Text style={{ fontSize: 9, color: p.muted }}>vago</Text>
+                          </Pressable>
+                        );
+                      }
+                      const shown = shownIn(slot)!;
+                      if (shown.temp) {
+                        return (
+                          <Pressable key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                            <CardImage card={shown.item.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
+                            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
+                              <View style={{ backgroundColor: hold_.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: hold_.fg }}>
+                                <Text numberOfLines={1} style={{ fontSize: 8.5, fontWeight: '700', color: hold_.fg }}>
+                                  TEMPORÁRIA
+                                </Text>
+                              </View>
+                            </View>
                           </Pressable>
                         );
                       }

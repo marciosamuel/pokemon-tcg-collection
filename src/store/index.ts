@@ -35,6 +35,8 @@ type Actions = {
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
   /** Save the pockets of a binder in this exact order; in a custom binder the cards left out leave it and new ones join. */
   arrangeList: (listId: string, order: string[]) => void;
+  /** The card that sits in the pocket of `cardId` until the person has it; none takes it away. */
+  setTemp: (listId: string, cardId: string, tempId?: string) => void;
   createList: (list: Omit<UserList, 'id'>) => string;
   updateList: (id: string, patch: Partial<Omit<UserList, 'id'>>) => void;
   deleteList: (id: string) => void;
@@ -135,9 +137,12 @@ export const useStore = create<Store>()(
           const want = on ?? !has;
           const lists = want ? (has ? st.lists : [...st.lists, listId]) : st.lists.filter((l) => l !== listId);
           const userLists = s.lists.map((l) => {
-            if (l.id !== listId || !l.order) return l;
+            if (l.id !== listId) return l;
+            // A card that leaves the binder takes its stand-in with it.
+            const temps = !want && l.temps?.[cardId] ? withoutKey(l.temps, cardId) : l.temps;
+            if (!l.order) return temps === l.temps ? l : { ...l, temps };
             const order = want ? (l.order.includes(cardId) ? l.order : [...l.order, cardId]) : l.order.filter((x) => x !== cardId);
-            return { ...l, order };
+            return { ...l, order, temps };
           });
           return { states: { ...s.states, [cardId]: { ...st, lists } }, lists: userLists };
         }),
@@ -146,10 +151,12 @@ export const useStore = create<Store>()(
         set((s) => {
           const list = s.lists.find((l) => l.id === listId);
           if (!list) return s;
-          const lists = s.lists.map((l) => (l.id === listId ? { ...l, sort: 'custom' as const, order } : l));
+          const keep = new Set(order.filter((id) => !id.startsWith('blank:')));
+          // The stand-ins of the pockets that are gone go with them.
+          const temps = list.temps && list.kind !== 'master' ? Object.fromEntries(Object.entries(list.temps).filter(([id]) => keep.has(id))) : list.temps;
+          const lists = s.lists.map((l) => (l.id === listId ? { ...l, sort: 'custom' as const, order, temps } : l));
           // A master set always shows the whole expansion: only the order changes.
           if (list.kind === 'master') return { lists };
-          const keep = new Set(order.filter((id) => !id.startsWith('blank:')));
           const states = { ...s.states };
           for (const [id, st] of Object.entries(states)) {
             if (st.lists.includes(listId) && !keep.has(id)) states[id] = { ...st, lists: st.lists.filter((l) => l !== listId) };
@@ -160,6 +167,15 @@ export const useStore = create<Store>()(
           }
           return { lists, states };
         }),
+
+      setTemp: (listId, cardId, tempId) =>
+        set((s) => ({
+          lists: s.lists.map((l) => {
+            if (l.id !== listId) return l;
+            const temps = tempId && tempId !== cardId ? { ...l.temps, [cardId]: tempId } : withoutKey(l.temps ?? {}, cardId);
+            return { ...l, temps };
+          }),
+        })),
 
       createList: (list) => {
         const id = uid();
@@ -234,6 +250,7 @@ export function keptCards(s: PersistedData): Record<string, Card> {
   }
   for (const l of s.lists) {
     for (const id of l.order ?? []) ids.add(id);
+    for (const id of Object.values(l.temps ?? {})) ids.add(id);
     if (l.coverCardId) ids.add(l.coverCardId);
   }
   const out: Record<string, Card> = {};
@@ -245,6 +262,12 @@ export function keptCards(s: PersistedData): Record<string, Card> {
     const origin = card.origin ? s.cards[card.origin] : undefined;
     if (origin) out[origin.id] = origin;
   }
+  return out;
+}
+
+function withoutKey<T>(o: Record<string, T>, key: string): Record<string, T> {
+  const out = { ...o };
+  delete out[key];
   return out;
 }
 

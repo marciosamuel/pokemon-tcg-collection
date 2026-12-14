@@ -14,11 +14,15 @@ export type ParsedLine = {
   have?: number;
   /** An empty binder pocket ("(vago)"), kept so the page layout stays aligned. */
   blank?: boolean;
+  /** The card that sits in the pocket for now, from "(por enquanto: Name COD 12)" after the card of the pocket. */
+  temp?: ParsedLine;
 };
 
 /** Destination written in the file itself: "# Deck: Name" or "# Fichário: Name". */
 export type ListMeta = { deck?: string; binder?: string; columns?: number; rows?: number };
 
+// "Umbreon VMAX EVS 215 (por enquanto: Umbreon MEG 63)": the second card holds the pocket until the first one arrives.
+const TEMP = /\s*\(\s*(?:por enquanto|tempor[aá]ri[ao]|temp)\s*:\s*(.+)\)\s*$/i;
 const BLANK = /^\(?\s*(?:bolso\s+)?(?:vago|vazio|blank|empty)\s*\)?$/i;
 
 const HEADER =
@@ -47,10 +51,19 @@ export function parseList(text: string): { lines: ParsedLine[]; skipped: string[
   const meta: ListMeta = {};
   const rows = text.split(/\r?\n/);
   let csvCols: string[] | null = null;
+  // Stand-ins read on a row, by the position the card of that row takes in `lines`.
+  const temps: { at: number; raw: string; temp: ParsedLine }[] = [];
 
   for (const rowRaw of rows) {
     let row = rowRaw.replace(/^[\s•\-*·]+/, '').trim();
     if (!row) continue;
+    const tm = /^#|^\/\//.test(row) ? null : row.match(TEMP);
+    if (tm) {
+      const temp = parseList(tm[1]).lines[0];
+      if (temp && !temp.blank) temps.push({ at: lines.length, raw: rowRaw, temp });
+      row = row.slice(0, tm.index).trim();
+      if (!row) continue;
+    }
     // Comment lines; two of them name where the list should go.
     const mm = row.match(/^#+\s*(deck|fich[aá]rio|binder)\s*:\s*(.+)$/i);
     if (mm) {
@@ -143,5 +156,6 @@ export function parseList(text: string): { lines: ParsedLine[]; skipped: string[
     }
     skipped.push(rowRaw);
   }
+  for (const t of temps) if (lines[t.at]?.raw === t.raw && !lines[t.at].blank) lines[t.at].temp = t.temp;
   return { lines, skipped, meta };
 }

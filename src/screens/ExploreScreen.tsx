@@ -50,6 +50,7 @@ export function ExploreScreen() {
   const deckId = route.params?.deckId;
   const listId = route.params?.listId;
   const slot = route.params?.slot;
+  const tempFor = route.params?.tempFor;
   const picker = !!deckId || !!listId;
   const [query, setQuery] = useState(route.params?.initial ?? '');
   const [results, setResults] = useState<Card[]>([]);
@@ -339,6 +340,13 @@ export function ExploreScreen() {
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
       useStore.getState().setDeckQty(deckId, c.id, cur + 1);
       toast(`${localName(c)}: ${cur + 1} no deck`);
+    } else if (listId && tempFor) {
+      // Chosen to hold a pocket until its own card arrives.
+      if (c.id === tempFor) return toast('Esta já é a carta oficial do bolso');
+      useStore.getState().upsertCards([c]);
+      useStore.getState().setTemp(listId, tempFor, c.id);
+      toast(`${localName(c)} fica no bolso por enquanto`);
+      nav.goBack();
     } else if (listId && slot !== undefined) {
       // Chosen for one pocket of the binder: it takes that place and the search closes.
       const order = [...(useStore.getState().lists.find((l) => l.id === listId)?.order ?? [])];
@@ -408,8 +416,8 @@ export function ExploreScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
       <Input
