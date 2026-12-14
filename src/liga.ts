@@ -63,3 +63,26 @@ export function useLigaPrint(card?: Card): LigaPrint {
   const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size);
   return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : card.number) : undefined, search: ligaUrl(storeName), print };
 }
+
+/** The same as `useLigaPrint`, outside a screen: where a card is at Liga Pokémon, asked once. */
+export async function ligaPrintOf(card: Card): Promise<LigaPrint> {
+  const print = useQuotes.getState().prints[card.id];
+  const db = card.db as CardDb | undefined;
+  const storeName = db ? await englishName({ name: card.name, dexId: card.dexId?.[0] ? [card.dexId[0]] : undefined, db }).catch(() => undefined) : card.name;
+  if (!storeName) return { print };
+  const size = await listSets(db ?? 'en')
+    .then((sets) => sets.find((x) => x.id === card.setId)?.cardCount?.official)
+    .catch(() => undefined);
+  const typed = print?.match(PRINT);
+  const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size);
+  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : card.number) : undefined, search: ligaUrl(storeName), print };
+}
+
+/**
+ * True when what the store answered is its check that a person is browsing, not the page asked
+ * for. The app never answers that check: it shows the page so the person can.
+ */
+export const isHumanCheck = (text: string): boolean =>
+  /just a moment|verif(y|ying) you are human|verifique se voc[êe] [ée] humano|confirme que voc[êe] [ée] humano|verificando se voc[êe] [ée] humano|checking your browser|needs to review the security of your connection|precisa (analisar|verificar) a seguran[çc]a da sua conex[ãa]o|cf-turnstile|attention required/i.test(
+    text,
+  );

@@ -39,7 +39,8 @@ const page = await ctx.newPage(); page.setDefaultTimeout(6000);
 // What the embedded browser would read on a card page of Liga Pokémon (see src/native/webview.web.tsx).
 await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40 Ninho Negro NM 4 unid. R$ 3,80'; });
 // The search of Liga Pokémon by a numbering: it knows a Chinese print no database has.
-await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : undefined); });
+// With `smoke-block` set, the store answers its check that a person is browsing instead of the page of a card.
+await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : localStorage.getItem('smoke-block') && uri.includes('view=cards/card') ? 'Just a moment...\nVerifying you are human. This may take a few seconds.\nligapokemon.com.br needs to review the security of your connection before proceeding.' : undefined); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 6).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
@@ -706,6 +707,27 @@ await step('20-stray-note', async () => {
   // Only the cards of the collection are written to the phone, not every card that passed on the screen.
   const kept = await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state; return { cards: Object.keys(st.cards).length, states: Object.keys(st.states).length, missing: Object.values(st.owned).filter((o) => !st.cards[o.cardId]).length }; });
   if (kept.missing || kept.cards > kept.states + 5 || !kept.cards) throw new Error('saved cards: ' + JSON.stringify(kept));
+});
+await step('21-quote-all', async () => {
+  // The home screen quotes, one after the other, the owned cards that have no quote.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  const before = await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().innerText();
+  const [, had, all] = before.match(/: (\d+) de (\d+) /).map(Number);
+  if (had >= all) throw new Error('nothing left to quote: ' + before);
+  // The store answers with its check: the queue stops and offers the page, for the person to answer it.
+  await page.evaluate(() => localStorage.setItem('smoke-block', '1'));
+  await page.getByText(/^Cotar \d+ cartas? que faltam?$/).filter({ visible: true }).click();
+  await seen('Cotar as que faltam').waitFor(); await seen(`Carta 1 de ${all - had}`).waitFor(); await shot('21-quoting');
+  await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
+  await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
+  // Answered: back on the queue, it goes on by itself from the same card.
+  await page.evaluate(() => localStorage.removeItem('smoke-block'));
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await seen('Terminei').waitFor({ timeout: 25000 }); await seen(/^\d+ cartas? cotadas? agora$/).waitFor(); await shot('21-done');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  const after = await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().innerText();
+  if (Number(after.match(/: (\d+) de/)[1]) <= had) throw new Error('no new quote: ' + after);
+  await shot('21-home');
 });
 
 console.log(steps.join('\n'));

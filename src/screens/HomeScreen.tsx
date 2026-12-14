@@ -137,6 +137,7 @@ function Step({ n, icon, title, text, onPress }: { n: number; icon: IconName; ti
 /** What the collection is worth in reais, by the prices the person kept from Liga Pokémon. */
 function CollectionValue() {
   const p = usePalette();
+  const nav = useNavigation();
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   const liga = useQuotes((s) => s.liga);
@@ -153,8 +154,17 @@ function CollectionValue() {
       <Muted style={{ fontSize: 12 }}>
         {priced.length
           ? `Pelas suas cotações da Liga: ${priced.length} de ${count(mine.length, 'carta cotada', 'cartas cotadas')}. Última atualização: ${stamp(latest)}.`
-          : 'Abra uma carta e toque em "Cotar na Liga Pokémon". O valor das cartas cotadas aparece aqui.'}
+          : 'O valor das cartas cotadas na Liga Pokémon aparece aqui.'}
       </Muted>
+      {priced.length < mine.length ? (
+        <Button
+          small
+          variant="secondary"
+          icon="search"
+          label={priced.length ? `Cotar ${count(mine.length - priced.length, 'carta que falta', 'cartas que faltam')}` : `Cotar ${count(mine.length, 'carta', 'cartas')} na Liga`}
+          onPress={() => nav.navigate('QuoteAll')}
+        />
+      ) : null}
     </View>
   );
 }

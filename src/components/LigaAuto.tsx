@@ -44,20 +44,23 @@ export let lastLigaText = '';
  * Reads the price of a card at Liga Pokémon without showing the page: the page loads in a browser
  * of the phone kept out of sight, and `onDone` gets the prices, or null after `timeout` ms without them.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000 }: { uri: string; onDone: (found: LigaSummary | null) => void; timeout?: number }) {
+export function LigaAuto({ uri, onDone, timeout = 15000 }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
+  // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
+  const seen = useRef('');
   // A range without the list of stores: kept while the list may still arrive.
   const range = useRef<LigaSummary | null>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const finish = (found: LigaSummary | null) => {
     if (done.current) return;
     done.current = true;
-    onDone(found);
+    onDone(found, seen.current);
   };
   useEffect(() => {
     done.current = false;
     range.current = null;
+    seen.current = '';
     lastLigaText = '';
     const t = setTimeout(() => finish(range.current), timeout);
     return () => {
@@ -72,7 +75,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000 }: { uri: string; onDone
     try {
       const { text } = JSON.parse(e.nativeEvent.data) as { text?: string };
       if (!text) return;
-      lastLigaText = text.slice(0, 6000);
+      lastLigaText = seen.current = text.slice(0, 6000);
       const found = ligaSummary(text);
       if (!found) return;
       // The offers, which say the condition of each copy, come a little after the rest of the page.

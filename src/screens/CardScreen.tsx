@@ -13,7 +13,7 @@ import { alert, menu, toast } from '../components/Dialog';
 import { haptic } from '../components/quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../components/ui';
 import type { ShareKind, StackProps } from '../navigation';
-import { PRINT, useLigaPrint } from '../liga';
+import { isHumanCheck, PRINT, useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
@@ -216,6 +216,19 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     tried.current = true;
     if (!useQuotes.getState().liga[cardId]) setLigaState('reading');
   }, [ligaPage, cardId]);
+  // Back from the page opened after a failed reading, where the person may have answered the
+  // check of the store: the price is read again, unless it was picked there.
+  const retry = useRef(false);
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        if (!retry.current) return;
+        retry.current = false;
+        if (!useQuotes.getState().liga[cardId]) setLigaState('reading');
+        else setLigaState('idle');
+      }),
+    [navigation, cardId],
+  );
   const quoteAtLiga = () => {
     if (ligaPage) setLigaState('reading');
     else navigation.navigate('LigaQuote', { cardId });
@@ -679,8 +692,20 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         />
         {ligaState === 'failed' ? (
           <>
-            <Muted style={{ fontSize: 12 }}>Não consegui ler o preço na página da Liga. Escolha o preço olhando a página:</Muted>
-            <Button small icon="search" label="Cotar olhando a página" onPress={() => navigation.navigate('LigaQuote', { cardId })} />
+            <Muted style={{ fontSize: 12 }}>
+              {isHumanCheck(lastLigaText)
+                ? 'A Liga pediu a verificação de que é uma pessoa navegando. Abra a página e passe pela verificação: o preço aparece lá para você tocar, ou volte e eu leio de novo.'
+                : 'Não consegui ler o preço na página da Liga. Abra a página e escolha o preço olhando:'}
+            </Muted>
+            <Button
+              small
+              icon="search"
+              label="Abrir a página da Liga"
+              onPress={() => {
+                retry.current = isHumanCheck(lastLigaText);
+                navigation.navigate('LigaQuote', { cardId });
+              }}
+            />
             {lastLigaText ? (
               <Pressable
                 accessibilityLabel="Copiar o que a Liga mostrou"

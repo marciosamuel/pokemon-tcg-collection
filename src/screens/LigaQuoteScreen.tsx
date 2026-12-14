@@ -86,7 +86,9 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
             </ScrollView>
           </>
         ) : (
-          <Muted style={{ fontSize: 12 }}>Veja o preço na página abaixo e digite aqui. Se a página mostrar os preços, eles aparecem como botões.</Muted>
+          <Muted style={{ fontSize: 12 }}>
+            Veja o preço na página abaixo e digite aqui. Se a página mostrar os preços, eles aparecem como botões. Se ela pedir uma verificação, passe por ela ali mesmo.
+          </Muted>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingHorizontal: 12 }}>

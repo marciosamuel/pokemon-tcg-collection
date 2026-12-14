@@ -12,7 +12,10 @@ export const WebView = React.forwardRef<unknown, Props>(function WebView({ sourc
     // `__PAGE_TEXT_FOR__` answers by address, for the pages that are not the one of a card.
     const g = globalThis as { __PAGE_TEXT__?: string; __PAGE_TEXT_FOR__?: (uri: string) => string | undefined };
     const text = g.__PAGE_TEXT_FOR__?.(source.uri) ?? g.__PAGE_TEXT__;
-    if (text) onMessage?.({ nativeEvent: { data: JSON.stringify({ text, url: source.uri }) } });
+    if (!text) return;
+    // A moment later, as a real page would: after whoever shows this one is ready to listen.
+    const t = setTimeout(() => onMessage?.({ nativeEvent: { data: JSON.stringify({ text, url: source.uri }) } }), 30);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.uri]);
   return (

@@ -22,6 +22,7 @@ import { ImportScreen } from './src/screens/ImportScreen';
 import { ListEditScreen, ListsScreen } from './src/screens/ListsScreen';
 import { ScanScreen } from './src/screens/ScanScreen';
 import { LigaQuoteScreen } from './src/screens/LigaQuoteScreen';
+import { QuoteAllScreen } from './src/screens/QuoteAllScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
@@ -159,6 +160,7 @@ export default function App() {
           <Stack.Screen name="Binder" component={BinderScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="LigaQuote" component={LigaQuoteScreen} />
+          <Stack.Screen name="QuoteAll" component={QuoteAllScreen} />
         </Stack.Navigator>
       </NavigationContainer>
       <DialogHost />
