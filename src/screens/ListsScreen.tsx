@@ -14,6 +14,7 @@ import { useStore } from '../store';
 import { HEADING, TYPE_COLORS, usePalette } from '../theme';
 import type { ListKind, SortKey, UserList } from '../types';
 import { SORT_LABELS } from '../utils/sort';
+import { hasText } from '../utils/text';
 
 function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: () => void; onEdit: () => void; onHold: () => void }) {
   const p = usePalette();
@@ -114,8 +115,8 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
   }, [kind, sets.length]);
 
   const filteredSets = useMemo(() => {
-    const q = setQuery.trim().toLowerCase();
-    return sets.filter((s) => !q || s.name.toLowerCase().includes(q) || localSet(s.id, s.name).toLowerCase().includes(q)).slice(0, 30);
+    const q = setQuery.trim();
+    return sets.filter((s) => !q || hasText(s.name, q) || hasText(localSet(s.id, s.name), q)).slice(0, 30);
   }, [sets, setQuery, localSet]);
 
   const cardIds = useMemo(

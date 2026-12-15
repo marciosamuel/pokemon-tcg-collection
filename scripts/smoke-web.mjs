@@ -904,6 +904,26 @@ await step('26-cover-pick', async () => {
   await tapSeen('Tirar'); await seen('Nenhuma carta na capa').waitFor();
   await tapSeen('Pronto');
 });
+await step('27-search-accents', async () => {
+  // A name typed without its accents finds the card, in the search of the databases and in the collection.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Darkness Energy MEG 66');
+  await tap('Procurar cartas'); await page.getByText('1 de 1 encontradas').waitFor({ timeout: 10000 });
+  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar');
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  await input.fill('energia de escuridao');
+  await seen('Energia de Escuridão').first().waitFor({ timeout: 10000 }); await shot('27-search-no-accent');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Coleção');
+  const mine = page.getByPlaceholder('Nome ou código (ex.: DLR 69)').filter({ visible: true });
+  await mine.fill('ESCURIDAO');
+  await seen('Energia de Escuridão').first().waitFor(); await shot('27-collection-no-accent');
+  await mine.fill('escuridaox');
+  await page.getByText('Energia de Escuridão').filter({ visible: true }).first().waitFor({ state: 'detached' });
+});
 
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));

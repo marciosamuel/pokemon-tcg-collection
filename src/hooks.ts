@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './local';
-import { cardFromBrief, getSet, listSets, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
+import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, Deck, UserList, ViewKey } from './types';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
+import { fold, hasText } from './utils/text';
 
 export function useGridWidth(columns = 3, padding = 20, gap = 12) {
   const { width } = useWindowDimensions();
@@ -124,9 +125,11 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
   // Names in the language of the screen, so a search in Portuguese finds the card too.
   const lang = useStore((s) => cardLangOf(s.settings));
   const local = useLocal((s) => s.names[lang]);
+  const book = useLocal((s) => s.book[lang]);
   return useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const named = (card: Card) => card.name.toLowerCase().includes(q) || !!local?.[card.id]?.toLowerCase().includes(q);
+    const q = fold(query.trim());
+    // Without accents and capitals: "pocao" finds "Poção", and "pokemon" finds "Pokémon".
+    const named = (card: Card) => fold(card.name).includes(q) || hasText(local?.[card.id], q) || hasText(book?.[normName(card.name)], q);
     const codeQ = q.match(/^([a-z0-9-]{2,6})\s+0*(\w+)$/i);
     const items: ViewItem[] = [];
     const ids = new Set<string>([...Object.keys(states), ...idx.keys()]);
@@ -162,7 +165,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
     }
     items.sort((a, b) => a.card.name.localeCompare(b.card.name) || a.card.setCode.localeCompare(b.card.setCode));
     return items;
-  }, [cards, states, idx, view, query, filters, local]);
+  }, [cards, states, idx, view, query, filters, local, book]);
 }
 
 let cachedOrder: Map<string, number> | null = null;

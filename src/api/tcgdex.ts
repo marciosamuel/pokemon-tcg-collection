@@ -1,6 +1,7 @@
 import { cacheGet, cacheSet } from './cache';
 import type { Card, Category, Lang } from '../types';
 import { CLASSIC_30C, CODE_NAMES, normalizeCode } from './setCodes';
+import { accentedForms, englishAccents } from '../utils/text';
 
 const API = 'https://api.tcgdex.net/v2';
 const DAY = 24 * 60 * 60 * 1000;
@@ -498,10 +499,11 @@ export async function searchByName(query: string, limit = 120, db: CardDb = 'en'
   const q = query.trim();
   // One CJK character is already a meaningful query; one Latin letter is not.
   if (q.length < (db === 'en' ? 2 : 1)) return [];
-  const found = await fetchJson<CardBrief[]>(
-    `/cards?name=like:${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=${limit}`,
-    db,
-  );
+  const named = (text: string) => fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(text)}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
+  // The database only finds the exact letters: "pokemon" is also asked as "pokémon".
+  const accented = db === 'en' ? englishAccents(q) : undefined;
+  const [plain, withAccent] = await Promise.all([named(q), accented ? named(accented).catch(() => [] as CardBrief[]) : Promise.resolve([] as CardBrief[])]);
+  const found = [...withAccent, ...plain.filter((c) => !withAccent.some((x) => x.id === c.id))];
   const order = await setOrder(db).catch(() => new Map<string, number>());
   // Cards from sets we do not list (TCG Pocket) are not part of a physical collection.
   const res = db === 'en' && order.size ? found.filter((c) => order.has(setIdFromCardId(c.id))) : found;
@@ -673,6 +675,17 @@ export async function searchByLocalName(query: string, lang: string, limit = 60)
   for (const folder of LOCAL_PRINTS[lang] ?? []) {
     found = await fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=${limit}`, folder).catch(() => []);
     if (found.length) break;
+  }
+  if (!found.length) {
+    // Typed without the accents ("energia de agua"): the names of the language say how it is written.
+    const book = await localNameBook(lang).catch(() => ({}) as Record<string, string>);
+    for (const form of accentedForms(q, Object.values(book))) {
+      for (const folder of LOCAL_PRINTS[lang] ?? []) {
+        const more = await fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(form)}&pagination:page=1&pagination:itemsPerPage=${limit}`, folder).catch(() => [] as CardBrief[]);
+        found.push(...more.filter((c) => !found.some((x) => x.id === c.id)));
+        if (more.length) break;
+      }
+    }
   }
   const order = await setOrder().catch(() => new Map<string, number>());
   const known = found.filter((c) => order.has(setIdFromCardId(c.id)));
