@@ -17,11 +17,12 @@ import { isHumanCheck, PRINT, useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
-import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Condition, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Finish, type Lang } from '../types';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
-import { restamp } from '../utils/stamps';
-import { CardPlace } from '../components/CardPlace';
+import { restamp, stampShort, stampedCard } from '../utils/stamps';
+import { isBasicEnergy } from '../utils/cardFilters';
+import { CardPlace, prizePacks } from '../components/CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -114,6 +115,9 @@ function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevro
     </Pressable>
   );
 }
+
+// Stamps a card of a set can come with, besides the Prize Pack series the wiki lists for it.
+const STAMPS = ['Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', 'Play! Pokémon', 'Promo'];
 
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
@@ -250,6 +254,27 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
 
   const mine = useMemo(() => Object.values(owned).filter((o) => o.cardId === cardId), [owned, cardId]);
+  // Stamped prints of this card the collection knows: the ones owned, wanted or just marked here.
+  const allCards = useStore((s) => s.cards);
+  const stamped = useMemo(
+    () => Object.values(allCards).filter((c) => c.origin === cardId && (Object.values(owned).some((o) => o.cardId === c.id) || !!useStore.getState().states[c.id])),
+    [allCards, owned, cardId],
+  );
+  // Prize Pack series that reprinted this card, as the wiki lists them.
+  const [packs, setPacks] = useState<string[]>([]);
+  const known = !!card && !card.origin && !card.db;
+  useEffect(() => {
+    let alive = true;
+    setPacks([]);
+    if (known && card)
+      prizePacks(card)
+        .then((found) => alive && setPacks(found))
+        .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId, known]);
   const langsShown = useMemo(() => {
     const set = new Set<Lang>(mine.map((m) => m.lang));
     // A card from an Asian database starts in that language.
@@ -295,6 +320,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const illegal = mark && !LEGAL_MARKS.includes(mark);
   const prices = priceRows(pricing, rates);
   const qtyOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.qty ?? 0;
+  // Foil and reverse foil copies are part of the total; what is left of it is the normal print.
+  const finishOf = (lang: Lang, f: Finish) => {
+    const o = owned[ownedKey(cardId, lang)];
+    const foil = o?.foil ?? 0;
+    const reverse = o?.reverse ?? 0;
+    return f === 'foil' ? foil : f === 'reverse' ? reverse : Math.max(0, (o?.qty ?? 0) - foil - reverse);
+  };
   const tradeOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.trade ?? 0;
 
   const addToDeck = () => {
@@ -320,6 +352,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const onTint = onColor(tint);
   const heroW = Math.min(Math.round(width * 0.52), 300);
   const totalOwned = mine.reduce((a, o) => a + o.qty, 0);
+  const endless = isBasicEnergy(card);
   // Decks that use this card; built ones add up, since each needs its own copies.
   const inDecks = decks
     .map((d) => ({ id: d.id, name: d.name, built: d.built !== false, qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
@@ -333,8 +366,17 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const bumpOwned = (d: number) => {
     const from = d > 0 ? undefined : mine.find((o) => o.lang === mainLang && o.qty > 0) ?? mine.find((o) => o.qty > 0);
     if (d < 0 && !from) return;
-    addOwned(cardId, from?.lang ?? mainLang, d);
-    toast(`Tenho ${totalOwned + d}`);
+    // Normal basic Energy is not counted, so the quick mark of one is a foil copy.
+    addOwned(cardId, from?.lang ?? mainLang, d, endless && d > 0 ? 'foil' : 'normal');
+    toast(endless ? `${totalOwned + d} foil` : `Tenho ${totalOwned + d}`);
+  };
+  const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
+  const bumpStamped = (print: Card, d: number) => {
+    const from = d > 0 ? undefined : Object.values(owned).find((o) => o.cardId === print.id && o.qty > 0);
+    if (d < 0 && !from) return;
+    upsertCards([print]);
+    addOwned(print.id, from?.lang ?? mainLang, d);
+    if (d > 0) toast(`${stampShort(print.stamp ?? '')}: tenho ${stampedQty(print.id) + d}`);
   };
   const bumpTrade = (d: number) => {
     const from = d > 0 ? mine.find((o) => o.qty > o.trade) : mine.find((o) => o.trade > 0);
@@ -471,7 +513,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {(
               [
-                ['Tenho', totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
+                ['Tenho', endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
                 ['Troca', totalTrade, '#FF9F43', bumpTrade],
                 ['Quero', st?.want ?? 0, '#4C8DFF', bumpWant],
               ] as const
@@ -501,15 +543,26 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               </Pressable>
             ))}
           </View>
-          <Muted style={{ fontSize: 11, textAlign: 'center' }}>Toque num quadro para somar 1{askedLang ? ` em ${askedLang}` : ''}. Segure para tirar 1.</Muted>
+          <Muted style={{ fontSize: 11, textAlign: 'center' }}>
+            {endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O quadro Tenho soma as foil. ' : ''}Toque num quadro para somar 1{askedLang ? ` em ${askedLang}` : ''}. Segure para tirar 1.
+          </Muted>
         </View>
 
       <Card_>
         <H2>Tenho</H2>
         {shownLangs.map((lang) => (
-          <View key={lang} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Body style={{ fontWeight: '600', width: 70 }}>{lang}</Body>
-            <Stepper value={qtyOf(lang)} onChange={(v) => addOwned(cardId, lang, v - qtyOf(lang))} />
+          <View key={lang} style={{ gap: 8 }}>
+            {FINISHES.map((f, i) => (
+              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Body style={{ fontWeight: '700', width: 34 }}>{i ? '' : lang}</Body>
+                <Body style={{ flex: 1 }}>{FINISH_LABELS[f]}</Body>
+                {endless && f === 'normal' ? (
+                  <Muted>Sem limite</Muted>
+                ) : (
+                  <Stepper label={`${FINISH_LABELS[f]} ${lang}`} value={finishOf(lang, f)} onChange={(v) => addOwned(cardId, lang, v - finishOf(lang, f), f)} />
+                )}
+              </View>
+            ))}
           </View>
         ))}
         {LANGS.some((l) => !shownLangs.includes(l)) ? (
@@ -524,6 +577,36 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 )
               }
             />
+          </View>
+        ) : null}
+        {!card.origin && !card.db ? (
+          // The same card with a stamp is another print to own: it is counted apart, under its own name.
+          <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: p.border, paddingTop: 12 }}>
+            <Muted style={{ fontWeight: '600', letterSpacing: 0.5 }}>COM SELO: PRIZE PACK E PROMOS</Muted>
+            {stamped.map((sc) => (
+              <View key={sc.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Pressable style={{ flex: 1 }} hitSlop={6} accessibilityLabel={`Abrir a impressão ${sc.stamp}`} onPress={() => navigation.push('Card', { cardId: sc.id, lang: askedLang })}>
+                  <Body style={{ fontWeight: '600', color: p.link }}>{stampShort(sc.stamp ?? '')}</Body>
+                </Pressable>
+                <Stepper label={stampShort(sc.stamp ?? '')} value={stampedQty(sc.id)} onChange={(v) => bumpStamped(sc, v - stampedQty(sc.id))} />
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row' }}>
+              <Chip
+                label="+ Marcar uma com selo"
+                onPress={() =>
+                  menu(
+                    'Qual selo a sua carta tem?',
+                    [...packs.filter((x) => !stamped.some((sc) => sc.stamp === x)), ...STAMPS.filter((x) => !stamped.some((sc) => sc.stamp === x))].map((series) => ({
+                      text: stampShort(series),
+                      icon: 'tag' as const,
+                      onPress: () => bumpStamped(stampedCard(card, series), 1),
+                    })),
+                    packs.length ? 'As séries de Prize Pack que aparecem são as que reimprimiram esta carta.' : 'Entra em Tenho como uma impressão à parte, com quantidade e preço próprios.',
+                  )
+                }
+              />
+            </View>
           </View>
         ) : null}
       </Card_>

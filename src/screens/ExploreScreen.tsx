@@ -41,7 +41,7 @@ import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '..
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
-import { countCardFilters, filterParams, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
+import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
 import { ensureDetails, skipDetails } from '../utils/details';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -480,7 +480,8 @@ export function ExploreScreen() {
     toast(`${localName(c)}: tenho ${Math.max(0, (idx.get(c.id)?.qty ?? 1) - 1)}`);
   };
 
-  const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
+  // Normal basic Energy counts as owned without being marked.
+  const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
   const shown = own === 'all' ? listed : listed.filter((c) => (own === 'have' ? has(c) : !has(c)));
   // The card page can go on to the next card of what is listed here.
   const around = shown.map((c) => c.id);
@@ -852,6 +853,7 @@ export function ExploreScreen() {
                 card={item}
                 width={w}
                 owned={idx.get(item.id)?.qty}
+                foil={idx.get(item.id)?.foil}
                 // Inside an expansion, missing cards are faded so the owned ones stand out.
                 dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}

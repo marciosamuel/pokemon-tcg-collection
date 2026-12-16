@@ -71,6 +71,9 @@ export type Owned = {
   cardId: string;
   lang: Lang;
   qty: number;
+  /** How many of the `qty` copies are foil (holo), and how many reverse foil; the rest is the normal print. */
+  foil?: number;
+  reverse?: number;
   /** Copies offered for trade or sale. */
   trade: number;
   /** Condition of the offered copies. */

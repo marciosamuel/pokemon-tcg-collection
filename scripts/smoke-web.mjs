@@ -205,8 +205,8 @@ await step('05c-share-card', async () => {
 });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
-  // Second "Aumentar" pair belongs to the trade/sale stepper of the first language.
-  await page.getByLabel('Aumentar').nth(1).click();
+  // After the three finishes of "Tenho" (normal, foil, reverse) comes the trade/sale stepper of the first language.
+  await page.getByLabel('Aumentar').nth(3).click();
   await page.getByText('NM', { exact: true }).first().click();
   // The quote kept from Liga fills the empty price of the copy just offered, and the field shows it.
   await seen('Preço da carta preenchido com a cotação: R$ 2,40').waitFor();
@@ -220,7 +220,8 @@ await step('06b-offer', async () => {
   if (filled !== '2,40') throw new Error('price field after "Usar a cotação": "' + filled + '"');
   await page.getByPlaceholder('0,00').fill('12,50');
   await page.getByText('Estado: NM, praticamente nova').waitFor();
-  await page.getByText('Foil', { exact: true }).click();
+  // "Foil" is also a row of "Tenho"; the chip of the offer comes after it.
+  await page.getByText('Foil', { exact: true }).last().click();
 });
 await step('06b2-language-menu', async () => {
   await tap('+ Outro idioma'); await seen('Tenho em outro idioma').waitFor(); await tapSeen('Inglês (EN)');
@@ -1039,6 +1040,32 @@ await step('30-scroll-top', async () => {
   await button.first().click();
   await button.first().waitFor({ state: 'detached' });
   await seen('Inkay').first().waitFor();
+});
+await step('31-finishes', async () => {
+  // Copies are marked by finish, a stamped print is marked from the page of its card, and normal basic Energy is never counted.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Toque numa', false).waitFor();
+  if (await seen('Séries').count()) await tapSeen('Megaevolução');
+  await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
+  const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
+  await tapSeen('Sableye'); await seen('Para troca ou venda').waitFor();
+  await label('Aumentar Foil PT').click(); await label('Aumentar Foil PT').click(); await label('Aumentar Normal PT').click();
+  await page.getByLabel('Tenho: 3. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  // Taking a normal copy leaves the two foil ones.
+  await label('Diminuir Normal PT').click();
+  await page.getByLabel('Tenho: 2. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  await shot('31-finishes-card');
+  // A stamped print, counted apart from the card.
+  await tapSeen('+ Marcar uma com selo'); await seen('Qual selo a sua carta tem?').waitFor(); await shot('31-stamp-menu');
+  await tapSeen('Staff'); await label('Aumentar Staff').waitFor();
+  await label('Aumentar Staff').click();
+  await page.getByLabel('Tenho: 2. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  await shot('31-stamped');
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').waitFor();
+  await seen('Foil 2').waitFor(); await seen('Tenho 2').first().waitFor();
+  // Basic Energy: nothing to count for the normal print.
+  await seen('Tenho ∞').waitFor(); await shot('31-energy-tile');
+  await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor(); await shot('31-energy-card');
 });
 
 console.log(steps.join('\n'));

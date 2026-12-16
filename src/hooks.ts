@@ -4,7 +4,7 @@ import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './local';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, Deck, UserList, ViewKey } from './types';
-import { countCardFilters, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
+import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
 import { fold, hasText } from './utils/text';
@@ -23,7 +23,7 @@ export function useOwnedIndex() {
  * What one deck can count on for one card: `avail` copies out of the `owned` ones, after the
  * `trade` copies offered for trade or sale and the `taken` ones held by the `others` built decks.
  */
-export type DeckUse = { avail: number; owned: number; trade: number; taken: number; others: { name: string; qty: number }[] };
+export type DeckUse = { avail: number; owned: number; trade: number; taken: number; others: { name: string; qty: number }[]; /** A basic Energy: never missing, whatever is marked. */ endless?: boolean };
 
 /**
  * Shares the owned copies among the decks. Copies offered for trade or sale are on their way out,
@@ -31,7 +31,7 @@ export type DeckUse = { avail: number; owned: number; trade: number; taken: numb
  * decks that need 2 copies each only come out complete with 4. A deck that is not built neither
  * reserves cards nor loses them to the others.
  */
-export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade: number }>): Map<string, Map<string, DeckUse>> {
+export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade: number }>, endless: (cardId: string) => boolean = () => false): Map<string, Map<string, DeckUse>> {
   const out = new Map<string, Map<string, DeckUse>>();
   const built = decks.filter((d) => d.built !== false).sort((a, b) => a.createdAt - b.createdAt);
   const left = new Map<string, number>();
@@ -41,6 +41,10 @@ export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade
       const o = owned.get(c.cardId);
       const have = o?.qty ?? 0;
       const trade = o?.trade ?? 0;
+      if (endless(c.cardId)) {
+        use.set(c.cardId, { avail: c.qty, owned: have, trade, taken: 0, others: [], endless: true });
+        continue;
+      }
       const pool = Math.max(0, have - trade);
       const free = left.get(c.cardId) ?? pool;
       const avail = Math.min(c.qty, free);
@@ -61,6 +65,7 @@ export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade
           const o = owned.get(c.cardId);
           const have = o?.qty ?? 0;
           const trade = o?.trade ?? 0;
+          if (endless(c.cardId)) return [c.cardId, { avail: c.qty, owned: have, trade, taken: 0, others: [], endless: true }];
           return [c.cardId, { avail: Math.max(0, have - trade), owned: have, trade, taken: 0, others: [] }];
         }),
       ),
@@ -103,7 +108,7 @@ export function useDeckUsage() {
       const base = pool.get(origin);
       pool.set(origin, { qty: (base?.qty ?? 0) + o.qty, trade: (base?.trade ?? 0) + o.trade });
     }
-    return deckUsage(decks, pool);
+    return deckUsage(decks, pool, (id) => isBasicEnergy(cards[id]));
   }, [decks, idx, cards]);
 }
 
@@ -115,7 +120,7 @@ export type Filters = CardFilters & {
 
 export const emptyFilters: Filters = { ...noCardFilters, langs: [], sets: [], marks: [] };
 
-export type ViewItem = { card: Card; owned: number; trade: number; want: number; langs: string[] };
+export type ViewItem = { card: Card; owned: number; foil: number; trade: number; want: number; langs: string[] };
 
 /** Cards for a collection view (all / have / want / trade / user list) with filters and text query. */
 export function useViewItems(view: ViewKey, query: string, filters: Filters): ViewItem[] {
@@ -142,6 +147,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
       const item: ViewItem = {
         card,
         owned: o?.qty ?? 0,
+        foil: o?.foil ?? 0,
         trade: o?.trade ?? 0,
         want: st?.want ?? 0,
         langs: o ? Array.from(o.langs) : [],

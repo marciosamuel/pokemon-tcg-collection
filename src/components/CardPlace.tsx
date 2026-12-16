@@ -31,7 +31,7 @@ async function otherPrints(card: Card): Promise<Card[]> {
 }
 
 /** Prize Pack series that reprinted this card, from the set lists of the wiki, which go by the original numbering. */
-async function prizePacks(card: Card): Promise<string[]> {
+export async function prizePacks(card: Card): Promise<string[]> {
   if (!/^\d+$/.test(card.number)) return [];
   const size = (await listSets()).find((s) => s.id === card.setId)?.cardCount?.official;
   if (!size) return [];

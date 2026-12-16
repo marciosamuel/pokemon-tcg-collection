@@ -1,6 +1,7 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
-import { filterParams, inStandard, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
+import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
+import { withCopies } from '../src/utils/copies';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -56,4 +57,9 @@ check('which filters wait for the card', [readsCards(f({ types: ['Water'], train
 check('rough cuts for the database', filterParams(f({ ability: 'with', hp: ['high'], rarities: ['illustration', 'special'] })), 'category=Pokemon&rarity=illustration%20rare%7Cspecial%20illustration&abilities=notnull%3A&hp=gte%3A121');
 check('retreat and weakness are not asked to the database', filterParams(f({ retreats: [2], weak: ['Fire'], ability: 'without' })), 'category=Pokemon');
 check('Trainer and Energy kinds for the database', [filterParams(f({ trainers: ['item', 'tool'] })), filterParams(f({ energies: ['basic'] })), filterParams(f({ energies: ['basic', 'special'] })), filterParams(f({ hp: ['low'] }))], ['category=Trainer&trainerType=item%7Ctool', 'category=Energy&energyType=not%3Aspecial', 'category=Energy', 'category=Pokemon&hp=lte%3A70']);
+check('basic Energy is never counted', [isBasicEnergy(energy), isBasicEnergy({ name: 'Darkness Energy' }), isBasicEnergy(special), isBasicEnergy({ name: 'Bubbly Water Energy', category: 'Energy', energyType: 'Special' }), isBasicEnergy(hydreigon), isBasicEnergy(undefined)], [true, true, false, false, false, false]);
+check('copies by finish add to the total', [withCopies({ qty: 1 }, 2, 'foil'), withCopies({ qty: 3, foil: 2 }, 1, 'reverse'), withCopies({ qty: 3, foil: 2 }, 1)], [{ qty: 3, foil: 2, reverse: 0 }, { qty: 4, foil: 2, reverse: 1 }, { qty: 4, foil: 2, reverse: 0 }]);
+check('taking a foil copy takes it from the total', [withCopies({ qty: 3, foil: 2 }, -1, 'foil'), withCopies({ qty: 3, foil: 2 }, -5, 'foil')], [{ qty: 2, foil: 1, reverse: 0 }, { qty: 1, foil: 0, reverse: 0 }]);
+check('copies taken with no finish come off the normal ones first, then reverse, then foil', [withCopies({ qty: 4, foil: 1, reverse: 1 }, -1), withCopies({ qty: 4, foil: 1, reverse: 1 }, -3), withCopies({ qty: 4, foil: 1, reverse: 1 }, -9)], [{ qty: 3, foil: 1, reverse: 1 }, { qty: 1, foil: 1, reverse: 0 }, { qty: 0, foil: 0, reverse: 0 }]);
+check('counts saved wrong are brought back inside the total', withCopies({ qty: 1, foil: 3, reverse: 2 }, 0), { qty: 1, foil: 1, reverse: 0 });
 if (failed) process.exit(1);

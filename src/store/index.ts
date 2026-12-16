@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
 import { appStorage } from './storage';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
+import { withCopies } from '../utils/copies';
 
 export const DEFAULT_WANT_TEMPLATE =
   'Olá! Estou procurando estas cartas de Pokémon TCG:\n\n{lista}\n\nSe tiver alguma, me chama! 🙏';
@@ -27,7 +28,8 @@ export type PersistedData = {
 
 type Actions = {
   upsertCards: (cards: Card[]) => void;
-  addOwned: (cardId: string, lang: Lang, delta: number) => void;
+  /** Adds or takes copies. `finish` says which print they are; copies taken with no finish come off the normal ones first. */
+  addOwned: (cardId: string, lang: Lang, delta: number, finish?: Finish) => void;
   addTrade: (cardId: string, lang: Lang, delta: number) => void;
   setOffer: (cardId: string, lang: Lang, patch: { condition?: Condition; finish?: Finish; price?: number }) => void;
   setWant: (cardId: string, want: number) => void;
@@ -88,14 +90,14 @@ export const useStore = create<Store>()(
           return { cards: next };
         }),
 
-      addOwned: (cardId, lang, delta) =>
+      addOwned: (cardId, lang, delta, finish = 'normal') =>
         set((s) => {
           const key = ownedKey(cardId, lang);
           const prev = s.owned[key] ?? { cardId, lang, qty: 0, trade: 0 };
-          const qty = Math.max(0, prev.qty + delta);
+          const { qty, foil, reverse } = withCopies(prev, delta, finish);
           const owned = { ...s.owned };
           if (qty === 0 && prev.trade === 0) delete owned[key];
-          else owned[key] = { ...prev, qty, trade: Math.min(prev.trade, qty) };
+          else owned[key] = { ...prev, qty, foil: foil || undefined, reverse: reverse || undefined, trade: Math.min(prev.trade, qty) };
           const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
           return { owned, states };
         }),
@@ -321,11 +323,13 @@ export function tradeCount(owned: Record<string, Owned>, cardId: string): number
 }
 
 /** Owned copies indexed by card id (sum across languages). */
-export function ownedIndex(owned: Record<string, Owned>): Map<string, { qty: number; trade: number; langs: Set<Lang> }> {
-  const m = new Map<string, { qty: number; trade: number; langs: Set<Lang> }>();
+export function ownedIndex(owned: Record<string, Owned>): Map<string, { qty: number; trade: number; foil: number; langs: Set<Lang> }> {
+  const m = new Map<string, { qty: number; trade: number; foil: number; langs: Set<Lang> }>();
   for (const o of Object.values(owned)) {
-    const cur = m.get(o.cardId) ?? { qty: 0, trade: 0, langs: new Set<Lang>() };
+    const cur = m.get(o.cardId) ?? { qty: 0, trade: 0, foil: 0, langs: new Set<Lang>() };
     cur.qty += o.qty;
+    // Foil of either kind, for the mark on the card.
+    cur.foil += (o.foil ?? 0) + (o.reverse ?? 0);
     cur.trade += o.trade;
     if (o.qty > 0) cur.langs.add(o.lang);
     m.set(o.cardId, cur);

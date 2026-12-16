@@ -169,6 +169,7 @@ export function CollectionScreen() {
           card={it.card}
           width={w}
           owned={it.owned}
+          foil={it.foil}
           trade={it.trade}
           want={it.want}
           dim={!!picked && !on}

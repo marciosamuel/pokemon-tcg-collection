@@ -18,6 +18,7 @@ import { chip, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
 import { stampShort } from '../utils/stamps';
+import { isBasicEnergy } from '../utils/cardFilters';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
@@ -170,7 +171,7 @@ export function Chip({
   );
 }
 
-export function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
+export function Stepper({ value, onChange, min = 0, label }: { value: number; onChange: (v: number) => void; min?: number; /** What is being counted, when a screen has several steppers. */ label?: string }) {
   const p = usePalette();
   // Holding a button keeps counting, so going from 0 to 4 is one gesture.
   const live = useRef({ value, onChange, min });
@@ -204,7 +205,7 @@ export function Stepper({ value, onChange, min = 0 }: { value: number; onChange:
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Pressable
-        accessibilityLabel="Diminuir"
+        accessibilityLabel={label ? `Diminuir ${label}` : 'Diminuir'}
         hitSlop={5}
         style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]}
         onPress={() => step(-1)}
@@ -216,7 +217,7 @@ export function Stepper({ value, onChange, min = 0 }: { value: number; onChange:
       </Pressable>
       <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
       <Pressable
-        accessibilityLabel="Aumentar"
+        accessibilityLabel={label ? `Aumentar ${label}` : 'Aumentar'}
         hitSlop={5}
         style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]}
         onPress={() => step(1)}
@@ -373,7 +374,7 @@ export function ProgressBar({ value, total, label = true }: { value: number; tot
 }
 
 /** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
-function Marker({ label, value, bg, fg }: { label: string; value: number; bg: string; fg: string }) {
+function Marker({ label, value, bg, fg }: { label: string; value: number | string; bg: string; fg: string }) {
   return (
     <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
@@ -386,6 +387,7 @@ function Marker({ label, value, bg, fg }: { label: string; value: number; bg: st
 export function CardTile({
   card,
   owned,
+  foil,
   want,
   trade,
   dim,
@@ -398,6 +400,8 @@ export function CardTile({
   /** One more line under the card, e.g. the database a search result came from. */
   note?: string;
   owned?: number;
+  /** How many of the owned copies are foil or reverse foil. */
+  foil?: number;
   want?: number;
   /** Copies offered for trade or sale. */
   trade?: number;
@@ -409,12 +413,15 @@ export function CardTile({
 }) {
   const p = usePalette();
   const name = useLocalName(card);
+  // Normal basic Energy is never counted: there is always enough of it.
+  const endless = isBasicEnergy(card);
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
-        <CardImage card={card} label={name} style={dim ? { opacity: 0.38 } : undefined} />
+        <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {owned ? <Marker label="Tenho" value={owned} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {endless || owned ? <Marker label="Tenho" value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {foil ? <Marker label="Foil" value={foil} bg="#FFD23F" fg="#0A0F1F" /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>
