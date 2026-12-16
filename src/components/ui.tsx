@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { imageCandidates } from '../api/tcgdex';
 import { useCardLang, useLocalName } from '../local';
-import { chip, usePalette } from '../theme';
+import { chip, onColor, typeColor, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
 import { stampShort } from '../utils/stamps';
@@ -145,8 +145,10 @@ export function Chip({
 }) {
   const p = usePalette();
   const c = chip(color, p);
-  const bg = active ? p.text : c.bg;
-  const fg = active ? p.bg : c.fg;
+  // A chip that carries a color of its own (a type, a binder) is filled with it when chosen.
+  const tinted = !!active && !!dot;
+  const bg = tinted ? dot! : active ? p.text : c.bg;
+  const fg = tinted ? onColor(dot!) : active ? p.bg : c.fg;
   return (
     <Pressable
       onPress={onPress}
@@ -164,7 +166,7 @@ export function Chip({
         opacity: pressed && (onPress || onLongPress) ? 0.65 : 1,
       })}
     >
-      {dot ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} /> : null}
+      {dot && !tinted ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} /> : null}
       <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }}>{label}</Text>
       {count !== undefined ? <Text style={{ color: fg, opacity: 0.7, fontSize: 12 }}>{count}</Text> : null}
     </Pressable>
@@ -415,6 +417,7 @@ export function CardTile({
   const name = useLocalName(card);
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card);
+  const tint = card.category === 'Trainer' || card.category === 'Energy' ? undefined : typeColor(card.types?.[0]);
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
@@ -426,9 +429,13 @@ export function CardTile({
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>
       </View>
-      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
-        {name}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        {/* The type of the Pokémon, in its color, once the card was read. */}
+        {tint ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} /> : null}
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, fontWeight: '600', color: p.text }}>
+          {name}
+        </Text>
+      </View>
       <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
         {cardCode(card)}
         {card.regulationMark ? ` · ${card.regulationMark}` : ''}

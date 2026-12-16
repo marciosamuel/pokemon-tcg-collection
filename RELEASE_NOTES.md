@@ -1,8 +1,9 @@
-Normal e foil em Tenho, Prize Pack e promos com selo, energia básica sem limite.
+Montar deck como no TCG Live, tipos em uma linha e ordem na busca.
 
-- Na página da carta, Tenho agora conta separado: Normal, Foil e Reverse foil, por idioma. As foil aparecem na carta com a marca "Foil"
-- "Marcar uma com selo" na página da carta: Prize Pack (com a série, quando a carta saiu em alguma), Pré-lançamento, Staff, Pokémon Center, Play! Pokémon ou Promo. Cada selo é contado à parte
-- Energia básica normal conta como sem limite: aparece como "Tenho ∞" e nunca falta num deck. Só as foil são marcadas
-- O que você já tinha marcado continua igual, como cópias normais
+- Ao adicionar cartas a um deck, o deck fica à vista embaixo da busca: nome, "N de 60", quantos Pokémon, Treinadores e Energias, e as cartas em fila. Toque numa carta da busca põe 1; toque no "− N" dela ou na carta da fila tira 1; segure para ver a carta
+- O deck não aceita a quinta cópia de um mesmo nome (energia básica não tem limite)
+- Linha de tipos na Buscar e na Coleção: um toque filtra pelo tipo do Pokémon, outro toque solta
+- "Ordem" no resultado da busca: Padrão, Tenho primeiro, Nome ou Número
+- Cores dos tipos: o filtro escolhido fica na cor do tipo, e cada Pokémon ganha um ponto com a cor do tipo ao lado do nome, depois que a carta foi lida
 
-Da 1.31.0, para quem pulou: filtros por habilidade, recuo, PS, fraqueza, Treinador, Energia e raridade, e botão de voltar ao topo.
+Da 1.32.0, para quem pulou: Tenho separado em Normal, Foil e Reverse foil, Prize Pack e promos com selo, energia básica sem limite.

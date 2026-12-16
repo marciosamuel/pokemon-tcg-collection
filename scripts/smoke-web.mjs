@@ -1068,6 +1068,61 @@ await step('31-finishes', async () => {
   await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor(); await shot('31-energy-card');
 });
 
+await step('32-deck-builder', async () => {
+  // Building a deck as in a deck builder: the deck stays in sight under the search, a tap puts one copy in and a tap takes one out.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Montando\n1 Inkay DLR 60\n1 Ultra Ball DLR 64');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Criar deck'); await seen('Adicionar cartas').waitFor(); await tapSeen('Adicionar cartas');
+  const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
+  const tile = (name) => page.getByText(name, { exact: true }).filter({ visible: true }).first();
+  await seen('Montando · 2 de 60').waitFor(); await seen('Pokémon 1 · Treinador 1').waitFor();
+  if (await seen('Séries').count()) await tapSeen('Megaevolução');
+  await tapSeen('Delta Reign'); await seen('Sableye').first().waitFor();
+  for (let n = 3; n <= 6; n++) { await tile('Sableye').click(); await seen(`Montando · ${n} de 60`).waitFor(); }
+  // A fifth copy of a name is refused.
+  await tile('Sableye').click(); await seen('já tem 4 cópias no deck', false).waitFor();
+  await seen('Montando · 6 de 60').waitFor(); await shot('32-deck-tray');
+  // One out from the card of the search, one out from the row of the deck.
+  await label('Tirar 1 Sableye do deck').click(); await seen('Montando · 5 de 60').waitFor();
+  await label('Sableye: 3 no deck. Toque tira 1.').click(); await seen('Montando · 4 de 60').waitFor();
+  await label('Sableye: 2 no deck. Toque tira 1.').waitFor();
+  // Basic Energy has no limit.
+  for (let n = 5; n <= 9; n++) { await tile('Energia de Escuridão').click(); await seen(`Montando · ${n} de 60`).waitFor(); }
+  await seen('Pokémon 3 · Treinador 1 · Energia 5').waitFor(); await shot('32-deck-energy');
+  // The cards of the search in another order.
+  const above = async (a, b) => (await tile(a).boundingBox()).y < (await tile(b).boundingBox()).y;
+  if (await above('Absol', 'Inkay')) throw new Error('the expansion should open in its own order');
+  await label('Ordenar as cartas').click(); await seen('Padrão é a ordem da expansão.').waitFor(); await shot('32-order-menu');
+  await tapSeen('Nome'); await seen('Ordem: Nome').waitFor();
+  if (!(await above('Absol', 'Inkay'))) throw new Error('by name, Absol comes before Inkay');
+  await shot('32-order-name');
+  await tapSeen('Pronto'); await seen('Adicionar cartas').waitFor();
+  const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Montando').cards.map((c) => c.qty).sort().join(','));
+  if (cards !== '1,1,2,5') throw new Error('the deck should hold 1, 1, 2 and 5 copies: ' + cards);
+});
+await step('33-type-bar', async () => {
+  // The types in one row: a tap filters, another lets go.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); const browsing = () => seen('Toque numa', false).waitFor(); await browsing();
+  const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
+  await label('Tipo Dragão').click();
+  await seen('2 cartas').waitFor({ timeout: 10000 }); await seen('Hydreigon').first().waitFor(); await shot('33-type-search');
+  if (await page.getByLabel('Tirar o filtro Dragão', { exact: true }).filter({ visible: true }).count()) throw new Error('the type is already lit in its row');
+  await label('Tipo Dragão').click(); await browsing();
+  // The same row in the collection.
+  await tap('Coleção'); await seen('Absol').first().waitFor();
+  const absols = () => page.getByText('Absol', { exact: true }).filter({ visible: true }).count();
+  // The search stays mounted behind the collection, so the row of the collection is the first of the two.
+  const mine = page.getByLabel('Tipo Dragão', { exact: true }).filter({ visible: true }).first();
+  await mine.click();
+  for (let i = 0; i < 50 && (await absols()) > 0; i++) await page.waitForTimeout(200);
+  if (await absols()) throw new Error('with Dragon chosen, Absol should leave the collection');
+  await shot('33-type-collection');
+  await mine.click(); await seen('Absol').first().waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

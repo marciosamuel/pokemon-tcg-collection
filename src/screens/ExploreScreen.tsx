@@ -28,9 +28,13 @@ import {
 import { useQuotes } from '../api/quotes';
 import { findEverywhere, type PrintHit } from '../api/printed';
 import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../components/CardFilterSheet';
+import { DEFAULT_COVER } from '../components/Cover';
+import { DeckTray } from '../components/DeckTray';
+import { menu } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { LigaNames, lastLigaText, ligaPrintSearch } from '../components/LigaAuto';
 import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
+import { TypeBar } from '../components/TypeBar';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SerieTile } from '../components/SerieTile';
 import { SetTile } from '../components/SetTile';
@@ -42,6 +46,7 @@ import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
 import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
+import { COPY_LIMIT, fitsCopyLimit } from '../utils/deckRules';
 import { ensureDetails, skipDetails } from '../utils/details';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -49,6 +54,15 @@ const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i
 const PRINTED_QUERY = /^(.*?)\s*\(?\s*(\d{1,3})\s*\/\s*(\d{2,3})\s*\)?$/;
 // A list by filters alone can be the whole database: only the newest cards of it are drawn.
 const LIST_CAP = 600;
+
+type Order = 'default' | 'owned' | 'name' | 'number';
+const ORDERS: [Order, string][] = [
+  ['default', 'Padrão'],
+  ['owned', 'Tenho primeiro'],
+  ['name', 'Nome'],
+  ['number', 'Número'],
+];
+const numberOf = (c: Card) => parseInt(c.number.match(/\d+/)?.[0] ?? '9999', 10);
 
 /** Search every card (owned or not). Also works as a picker for a deck or a collection. */
 export function ExploreScreen() {
@@ -73,6 +87,9 @@ export function ExploreScreen() {
   const [openSerie, setOpenSerie] = useState<Serie | null>(null);
   const serieName = useLocalSerieNames();
   const [own, setOwn] = useState<OwnFilter>('all');
+  const [order, setOrder] = useState<Order>('default');
+  // How tall the deck being built stands at the bottom, so nothing is drawn under it.
+  const [trayHeight, setTrayHeight] = useState(0);
   // Filters as in the deck builder of TCG Live: type, energy of the attacks, stage, Mega, ex, Standard.
   const [filters, setFilters] = useState<CardFilters>(noCardFilters);
   const [showFilters, setShowFilters] = useState(false);
@@ -434,9 +451,11 @@ export function ExploreScreen() {
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
+      // As in a deck builder: a tap puts one copy in, up to four of the same name.
+      if (!fitsCopyLimit(deck, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
+      useStore.getState().upsertCards([c]);
       useStore.getState().setDeckQty(deckId, c.id, cur + 1);
-      toast(`${localName(c)}: ${cur + 1} no deck`);
     } else if (listId && tempFor) {
       // Chosen to hold a pocket until its own card arrives.
       if (c.id === tempFor) return toast('Esta já é a carta oficial do bolso');
@@ -482,13 +501,26 @@ export function ExploreScreen() {
 
   // Normal basic Energy counts as owned without being marked.
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
-  const shown = own === 'all' ? listed : listed.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  const kept = own === 'all' ? listed : listed.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  const shown = useMemo(() => {
+    if (order === 'default') return kept;
+    const by: Record<Exclude<Order, 'default'>, (a: Card, b: Card) => number> = {
+      owned: (a, b) => Number(has(b)) - Number(has(a)),
+      name: (a, b) => localName(a).localeCompare(localName(b), 'pt') || numberOf(a) - numberOf(b),
+      number: (a, b) => numberOf(a) - numberOf(b) || a.setId.localeCompare(b.setId),
+    };
+    // Array.prototype.sort is stable, so cards that tie keep the order they came in.
+    return [...kept].sort(by[order]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept.map((c) => c.id).join(','), order, idx]);
   // The card page can go on to the next card of what is listed here.
   const around = shown.map((c) => c.id);
   const haveCount = listed.filter(has).length;
   const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet && !active;
   const chosen = activeCardFilters(f);
+  // The types are already lit in their own row.
+  const chips = chosen.filter((c) => !c.key.startsWith('t:'));
   const dbLabel = (CARD_DBS.find((d) => d.id === db)?.label ?? '').toLowerCase();
   // The international database is where the cards in the language of the screen are, so it carries that name.
   const chipLabel = (d: (typeof CARD_DBS)[number]) => (d.id === 'en' && cardLang !== 'EN' ? `${LANG_NAMES[cardLang as Lang].replace(/\s*\(.*/, '')} · internacional` : d.label);
@@ -518,7 +550,7 @@ export function ExploreScreen() {
         ) : null}
         <View style={{ flex: 1 }}>
           <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para ver a carta.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -544,10 +576,14 @@ export function ExploreScreen() {
           </Pressable>
         ) : null}
       </View>
-      {chosen.length ? (
+      {db === 'en' ? (
+        // The types in one row, as a deck builder has them: a tap looks for the Pokémon of that type.
+        <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
+      ) : null}
+      {chips.length ? (
         // What is switched on stays in sight, and a tap takes one filter away.
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {chosen.map((c) => (
+          {chips.map((c) => (
             <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
           ))}
         </View>
@@ -614,6 +650,25 @@ export function ExploreScreen() {
             <View style={{ flex: 1 }} />
             <Muted>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
           </View>
+          {shown.length > 1 || !picker ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {shown.length > 1 ? (
+                <Chip
+                  compact
+                  label={`Ordem: ${ORDERS.find(([k]) => k === order)?.[1]}`}
+                  accessibilityLabel="Ordenar as cartas"
+                  onPress={() =>
+                    menu(
+                      'Ordenar as cartas',
+                      ORDERS.map(([k, text]) => ({ text: k === order ? `✓ ${text}` : text, onPress: () => setOrder(k) })),
+                      inSet ? 'Padrão é a ordem da expansão.' : 'Padrão é a ordem em que a base responde.',
+                    )
+                  }
+                />
+              ) : null}
+              {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
+            </View>
+          ) : null}
           {unread.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {reading ? <ActivityIndicator size="small" color={p.link} /> : null}
@@ -641,11 +696,6 @@ export function ExploreScreen() {
                 : `Esses filtros acham ${total} cartas. Aqui estão as ${results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.`}
             </Muted>
           ) : null}
-          {!picker ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Chip label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} />
-            </View>
-          ) : null}
         </View>
       ) : (
         <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
@@ -658,7 +708,22 @@ export function ExploreScreen() {
   const top = useScrollTop();
   const resetTop = top.reset;
   useEffect(resetTop, [resetTop, browsing, openSerie, openSet]);
-  const topButton = <ScrollTopButton visible={top.far} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />;
+  const topButton = <ScrollTopButton visible={top.far} bottom={16 + (deckId && deck ? trayHeight : 0)} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />;
+  // The deck being built stays in sight under the search, as in a deck builder.
+  const allCards = useStore((s) => (deckId ? s.cards : null));
+  const tray =
+    deckId && deck ? (
+      <View onLayout={(e) => setTrayHeight(e.nativeEvent.layout.height)}>
+        <DeckTray
+          deck={deck}
+          cards={allCards ?? {}}
+          color={deck.color || DEFAULT_COVER}
+          onRemove={(c, left) => useStore.getState().setDeckQty(deckId, c.id, left)}
+          onOpen={(c) => nav.navigate('Card', { cardId: c.id })}
+          onDone={() => nav.goBack()}
+        />
+      </View>
+    ) : null;
 
   const filterSheet = (
     <CardFilterSheet
@@ -693,6 +758,7 @@ export function ExploreScreen() {
             <SerieTile serie={item} name={nameOfSerie(item)} started={item.sets.filter((x) => (progress.get(x.id) ?? 0) > 0).length} onPress={() => setOpenSerie(item)} />
           )}
         />
+        {tray}
       </Screen>
     );
   }
@@ -740,6 +806,7 @@ export function ExploreScreen() {
           )}
         />
         {topButton}
+        {tray}
       </Screen>
     );
   }
@@ -862,9 +929,21 @@ export function ExploreScreen() {
                 onLongPress={() => onHold(item)}
                 note={mixed ? found?.[item.id]?.source : undefined}
               />
-              {inDeck || inList ? (
+              {inDeck && deckId ? (
+                // How many copies the deck has, on a button that takes one out.
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tirar 1 ${localName(item)} do deck`}
+                  hitSlop={6}
+                  onPress={() => useStore.getState().setDeckQty(deckId, item.id, inDeck - 1)}
+                  style={({ pressed }) => ({ position: 'absolute', left: 4, top: 4, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 9, height: 28, opacity: pressed ? 0.75 : 1 })}
+                >
+                  <Body style={{ fontSize: 16, lineHeight: 18, fontWeight: '800', color: p.onAccent }}>−</Body>
+                  <Body style={{ fontSize: 13, fontWeight: '800', color: p.onAccent }}>{inDeck}</Body>
+                </Pressable>
+              ) : inList ? (
                 <View style={{ position: 'absolute', left: 4, top: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}>
-                  <Body style={{ fontSize: 12, fontWeight: '700', color: p.onAccent }}>{inDeck ? `${inDeck}x` : '✓'}</Body>
+                  <Body style={{ fontSize: 12, fontWeight: '700', color: p.onAccent }}>✓</Body>
                 </View>
               ) : null}
             </View>
@@ -872,6 +951,7 @@ export function ExploreScreen() {
         }}
       />
       {topButton}
+      {tray}
     </Screen>
   );
 }

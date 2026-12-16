@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listSets } from '../api/tcgdex';
 import { alert, menu } from '../components/Dialog';
 import { FilterSheet } from '../components/FilterSheet';
+import { TypeBar } from '../components/TypeBar';
 import { Icon } from '../components/Icon';
 import { cardQuickMenu } from '../components/quickMenu';
 import { Body, Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
@@ -227,6 +228,8 @@ export function CollectionScreen() {
           <Icon name="filter" size={18} color={activeFilters ? p.primary : p.muted} />
         </Pressable>
       </View>
+      {/* The types in one row, as a deck builder has them: a tap keeps only the Pokémon of that type. */}
+      <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip label="Todas" active={view === 'all'} onPress={() => setView('all')} />
         <Chip label="Tenho" color="green" active={view === 'have'} onPress={() => setView('have')} />

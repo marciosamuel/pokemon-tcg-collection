@@ -1,6 +1,8 @@
 // Checks of the swaps a deck is offered: other prints the person has of the cards it misses.
 // Run: npx tsx scripts/deck-test.ts
 import type { Deck } from '../src/types';
+import type { Card } from '../src/types';
+import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/utils/deckRules';
 import { freeCopies, planSwaps } from '../src/utils/deckSwap';
 
 let failed = 0;
@@ -29,5 +31,23 @@ eq('two prints fill one missing card', planSwaps([{ id: 'a', need: 3 }], { a: ['
 eq('a free copy is given once', planSwaps([{ id: 'a', need: 2 }, { id: 'd', need: 2 }], { a: ['b'], d: ['b'] }, free({ b: 3 })), [{ from: 'a', to: 'b', qty: 2 }, { from: 'd', to: 'b', qty: 1 }]);
 eq('nothing to offer', planSwaps([{ id: 'a', need: 2 }], { a: ['b'] }, free({})), []);
 eq('no other print known', planSwaps([{ id: 'a', need: 2 }], {}, free({ b: 3 })), []);
+
+// The rule of four copies of a name, counted over every print of it.
+const card = (id: string, name: string, extra: Partial<Card> = {}): Card => ({ id, name, setId: 'x', setCode: 'X', number: '1', ...extra }) as Card;
+const book: Record<string, Card> = {
+  'zorua-meg': card('zorua-meg', 'Zorua', { category: 'Pokemon' }),
+  'zorua-dlr': card('zorua-dlr', 'Zorua', { category: 'Pokemon' }),
+  'ball-dlr': card('ball-dlr', 'Ultra Ball', { category: 'Trainer' }),
+  dark: card('dark', 'Darkness Energy', { category: 'Energy' }),
+  special: card('special', 'Prism Energy', { category: 'Energy', energyType: 'Special' } as Partial<Card>),
+};
+const full = deck('full', [['zorua-meg', 3], ['zorua-dlr', 1], ['ball-dlr', 3], ['dark', 9], ['special', 4]]);
+eq('copies of a name over two prints', copiesOfName(full, book, book['zorua-dlr']), 4);
+eq('a fifth copy of the name does not fit', fitsCopyLimit(full, book, book['zorua-meg']), false);
+eq('a print not in the deck yet counts the others', fitsCopyLimit(full, book, card('zorua-new', 'Zorua')), false);
+eq('a fourth copy fits', fitsCopyLimit(full, book, book['ball-dlr']), true);
+eq('basic Energy has no limit', fitsCopyLimit(full, book, book.dark), true);
+eq('special Energy follows the rule', fitsCopyLimit(full, book, book.special), false);
+eq('cards in the deck', deckTotal(full), 20);
 
 if (failed) process.exit(1);
