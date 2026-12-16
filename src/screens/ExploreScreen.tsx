@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, Text, View } from 'react-native';
@@ -8,6 +8,7 @@ import {
   CARD_DBS,
   cardFromBrief,
   cardsNamed,
+  filterSet,
   findByCode,
   findByPrinted,
   findInSet,
@@ -17,6 +18,7 @@ import {
   listSets,
   normName,
   searchByEnglishName,
+  searchByFilters,
   searchByLocalName,
   searchByName,
   type CardDb,
@@ -25,6 +27,8 @@ import {
 } from '../api/tcgdex';
 import { useQuotes } from '../api/quotes';
 import { findEverywhere, type PrintHit } from '../api/printed';
+import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../components/CardFilterSheet';
+import { Icon } from '../components/Icon';
 import { LigaNames, lastLigaText, ligaPrintSearch } from '../components/LigaAuto';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SerieTile } from '../components/SerieTile';
@@ -36,10 +40,14 @@ import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '..
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
+import { countCardFilters, filterParams, isEx, isMega, noCardFilters, passes, type CardFilters } from '../utils/cardFilters';
+import { ensureDetails, skipDetails } from '../utils/details';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
 const PRINTED_QUERY = /^(.*?)\s*\(?\s*(\d{1,3})\s*\/\s*(\d{2,3})\s*\)?$/;
+// A list by filters alone can be the whole database: only the newest cards of it are drawn.
+const LIST_CAP = 600;
 
 /** Search every card (owned or not). Also works as a picker for a deck or a collection. */
 export function ExploreScreen() {
@@ -63,7 +71,15 @@ export function ExploreScreen() {
   const [series, setSeries] = useState<Serie[] | null>(null);
   const [openSerie, setOpenSerie] = useState<Serie | null>(null);
   const serieName = useLocalSerieNames();
-  const [own, setOwn] = useState<'all' | 'have' | 'missing'>('all');
+  const [own, setOwn] = useState<OwnFilter>('all');
+  // Filters as in the deck builder of TCG Live: type, energy of the attacks, stage, Mega, ex, Standard.
+  const [filters, setFilters] = useState<CardFilters>(noCardFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  // How the list on the screen was narrowed: by the database ('server'), or still to be checked card
+  // by card as their details are read ('client'). Null for a list the filters do not apply to.
+  const [narrowed, setNarrowed] = useState<'server' | 'client' | null>(null);
+  // How many cards passed the filters, when only the newest of them are listed.
+  const [total, setTotal] = useState(0);
   // Quick marking: a tap adds one copy, so a whole expansion can be checked off without opening each card.
   const [quick, setQuick] = useState(false);
   const defaultLang = useStore((s) => s.settings.defaultLang);
@@ -94,6 +110,12 @@ export function ExploreScreen() {
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const w = useGridWidth(3);
   const seq = useRef(0);
+  // The Asian databases describe their cards in their own words, which the filters do not read.
+  const f = db === 'en' ? filters : noCardFilters;
+  const active = countCardFilters(f) > 0;
+  const fKey = JSON.stringify(f);
+  // Nothing typed and no expansion open: the filters alone ask the whole database.
+  const everywhere = active && !query.trim() && !openSet;
 
   useEffect(() => {
     let alive = true;
@@ -164,9 +186,9 @@ export function ExploreScreen() {
   // "Back" first undoes what was typed or opened here, and only then leaves the screen.
   // One level at a time: the search or the expansion first, then the series.
   const searching = !!query || !!openSet;
-  const canReset = searching || !!openSerie;
+  const canReset = searching || active || !!openSerie;
   const reset = useCallback(() => {
-    if (!searching) return setOpenSerie(null);
+    if (!searching) return active ? setFilters(noCardFilters) : setOpenSerie(null);
     setQuery('');
     setOpenSet(null);
     if (autoLang.current) {
@@ -174,7 +196,7 @@ export function ExploreScreen() {
       setAsLang(undefined);
       setPrint(undefined);
     }
-  }, [searching]);
+  }, [searching, active]);
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -197,18 +219,40 @@ export function ExploreScreen() {
     const q = query.trim();
     const my = ++seq.current;
     setAsk(null);
-    if (!q && !openSet) {
+    if (!q && !openSet && !active) {
       setResults([]);
       setError(null);
+      setNarrowed(null);
       return;
     }
     setLoading(true);
     const t = setTimeout(async () => {
       try {
         let cards: Card[] = [];
-        if (!q && openSet) {
+        let how: 'server' | 'client' | null = null;
+        let all = 0;
+        if (!q && !openSet) {
+          // What can be told from a line of the list is told before the cut, so the cut keeps the right cards.
+          const mine = (id: string) => (idx.get(id)?.qty ?? 0) > 0;
+          const briefs = (await searchByFilters(filterParams(f))).filter((b) => (!f.mega || isMega(b.name)) && (!f.ex || isEx(b.name)) && (own === 'all' || mine(b.id) === (own === 'have')));
+          all = briefs.length;
+          cards = await Promise.all(briefs.slice(0, LIST_CAP).map((b) => cardFromBrief(b)));
+          how = 'server';
+          if (my === seq.current) {
+            setFromJa(false);
+            setIntl(false);
+            setFound(null);
+          }
+        } else if (!q && openSet) {
           const set = await getSet(openSet.id, db);
-          cards = await Promise.all(set.cards.map((b) => cardFromBrief(b, set.name, db)));
+          let briefs = set.cards;
+          if (active) {
+            // The database says which cards of the set pass. If it cannot, each card is read instead.
+            const ids = await filterSet(openSet.id, filterParams(f)).catch(() => null);
+            if (ids?.size) briefs = briefs.filter((b) => ids.has(b.id));
+            how = ids?.size ? 'server' : 'client';
+          }
+          cards = await Promise.all(briefs.map((b) => cardFromBrief(b, set.name, db)));
           // The notes about a search do not belong to the cards of a set.
           if (my === seq.current) {
             setFromJa(false);
@@ -264,12 +308,17 @@ export function ExploreScreen() {
             if (!cards.length && db !== 'en') missed = `${printed[2]}/${printed[3]}`;
           }
           if (!cards.length && name) {
-            let briefs = await searchByName(name, 120, db);
+            let briefs = await searchByName(name, active ? 300 : 120, db, active ? filterParams(f, true) : '');
+            if (active) how = 'server';
             // Asian databases only know local names, so a name typed in English goes through the Pokédex number.
             if (!briefs.length && db !== 'en' && /^[\x20-\x7e]+$/.test(name)) briefs = await searchByEnglishName(name, db);
             cards = await Promise.all(briefs.map((b) => cardFromBrief(b, undefined, db)));
             // A name typed in the language of the screen ("Ordens do Chefe") is looked up in that language.
-            if (!cards.length && db === 'en' && cardLang !== 'EN') cards = await searchByLocalName(name, cardLang);
+            if (!cards.length && db === 'en' && cardLang !== 'EN') {
+              cards = await searchByLocalName(name, cardLang);
+              // The search in Portuguese knows nothing of the filters: these cards are checked one by one.
+              if (active) how = 'client';
+            }
             // Not in the Asian database: the international prints are shown, to be marked in that language.
             if (!cards.length && db !== 'en' && !/[\u3000-\u9fff\uac00-\ud7af]/.test(name)) {
               cards = await Promise.all((await searchByName(name, 120)).map((b) => cardFromBrief(b)));
@@ -287,17 +336,58 @@ export function ExploreScreen() {
         if (my !== seq.current) return;
         useStore.getState().upsertCards(cards);
         setResults(cards);
+        setNarrowed(how);
+        setTotal(all);
         setError(null);
       } catch (e) {
         if (my !== seq.current) return;
         setError((e as Error).message);
         setResults([]);
+        setNarrowed(null);
       } finally {
         if (my === seq.current) setLoading(false);
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [query, openSet, db, cardLang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, openSet, db, cardLang, fKey, everywhere ? own : '']);
+
+  // The details arrive in the store as they are read: the list is judged with what is known now.
+  const known = useStore((s) => (narrowed ? s.cards : null));
+  const { listed, unread } = useMemo(() => {
+    if (!narrowed || !known) return { listed: results, unread: [] as Card[] };
+    const ok: Card[] = [];
+    const wait: Card[] = [];
+    // What the database already narrowed is trusted until the card says otherwise. The energy of
+    // the attacks is the one thing it cannot be asked, so that always waits for the card.
+    const trusted = narrowed === 'server' && !f.costs.length;
+    for (const r of results) {
+      const c = known[r.id] ?? r;
+      const verdict = passes(c, f);
+      if (verdict === true || (verdict === undefined && trusted)) ok.push(c);
+      else if (verdict === undefined) wait.push(c);
+    }
+    return { listed: ok, unread: wait };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, known, narrowed, fKey]);
+  // Each card is asked for once per list; "Tentar de novo" asks again for the ones that failed.
+  const tried = useRef(new Set<string>());
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    const asked = tried.current;
+    return () => {
+      skipDetails(asked);
+      tried.current = new Set();
+    };
+  }, [results]);
+  const readNow = useCallback(() => {
+    const need = unread.filter((c) => !tried.current.has(c.id));
+    if (!need.length) return;
+    for (const c of need) tried.current.add(c.id);
+    setReading(true);
+    ensureDetails(need, () => setReading(false), true);
+  }, [unread]);
+  useEffect(readNow, [readNow]);
 
   // Language a copy of this card gets: the one chosen here, or the one of the database it came from.
   const langOf = (c: Card): Lang | undefined => {
@@ -390,12 +480,13 @@ export function ExploreScreen() {
   };
 
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0;
-  const shown = own === 'all' ? results : results.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  const shown = own === 'all' ? listed : listed.filter((c) => (own === 'have' ? has(c) : !has(c)));
   // The card page can go on to the next card of what is listed here.
   const around = shown.map((c) => c.id);
-  const haveCount = results.filter(has).length;
+  const haveCount = listed.filter(has).length;
   const inSet = !!openSet && !query.trim();
-  const browsing = !query.trim() && !openSet;
+  const browsing = !query.trim() && !openSet && !active;
+  const chosen = activeCardFilters(f);
   const dbLabel = (CARD_DBS.find((d) => d.id === db)?.label ?? '').toLowerCase();
   // The international database is where the cards in the language of the screen are, so it carries that name.
   const chipLabel = (d: (typeof CARD_DBS)[number]) => (d.id === 'en' && cardLang !== 'EN' ? `${LANG_NAMES[cardLang as Lang].replace(/\s*\(.*/, '')} · internacional` : d.label);
@@ -428,15 +519,37 @@ export function ExploreScreen() {
           <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
-      <Input
-        icon="search"
-        placeholder="Nome ou código (ex.: Umbreon, DLR 69)"
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-      />
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <View style={{ flex: 1 }}>
+          <Input
+            icon="search"
+            placeholder="Nome ou código (ex.: Umbreon, DLR 69)"
+            value={query}
+            onChangeText={setQuery}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+          />
+        </View>
+        {db === 'en' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={active ? `Filtros (${chosen.length})` : 'Filtros'}
+            onPress={() => setShowFilters(true)}
+            style={{ width: 46, height: 46, borderRadius: 14, borderWidth: 1, borderColor: active ? p.primary : p.border, backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="filter" size={18} color={active ? p.primary : p.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {chosen.length ? (
+        // What is switched on stays in sight, and a tap takes one filter away.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {chosen.map((c) => (
+            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
+          ))}
+        </View>
+      ) : null}
       {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
       {!inSet ? (
         // Every database stays in sight: a row that scrolled sideways hid the way back to the first one.
@@ -491,7 +604,7 @@ export function ExploreScreen() {
       ) : null}
       {!browsing ? (
         <View style={{ gap: 10 }}>
-          {inSet && !loading && results.length ? <ProgressBar value={haveCount} total={results.length} /> : null}
+          {inSet && !loading && listed.length ? <ProgressBar value={haveCount} total={listed.length} /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
@@ -499,6 +612,31 @@ export function ExploreScreen() {
             <View style={{ flex: 1 }} />
             <Muted>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
           </View>
+          {unread.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {reading ? <ActivityIndicator size="small" color={p.link} /> : null}
+              <Muted style={{ fontSize: 12, flex: 1 }}>
+                {reading
+                  ? `Lendo ${f.costs.length ? 'os ataques' : 'os dados'} das cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
+                  : `Não consegui ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
+              </Muted>
+              {!reading ? (
+                <Chip
+                  compact
+                  label="Tentar de novo"
+                  onPress={() => {
+                    tried.current = new Set();
+                    readNow();
+                  }}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {everywhere && !loading && total > results.length ? (
+            <Muted style={{ fontSize: 12 }}>
+              Esses filtros acham {total} cartas. Aqui estão as {results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.
+            </Muted>
+          ) : null}
           {!picker ? (
             <View style={{ flexDirection: 'row' }}>
               <Chip label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} />
@@ -511,6 +649,18 @@ export function ExploreScreen() {
     </View>
   );
 
+  const filterSheet = (
+    <CardFilterSheet
+      visible={showFilters}
+      onClose={() => setShowFilters(false)}
+      filters={filters}
+      onChange={setFilters}
+      own={own}
+      onOwn={setOwn}
+      ownHint={browsing ? 'Vale para a lista de cartas que estiver aberta: uma expansão, uma busca ou os filtros acima.' : undefined}
+    />
+  );
+
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
@@ -518,6 +668,7 @@ export function ExploreScreen() {
     return (
       <Screen>
         {header}
+        {filterSheet}
         <FlatList
           key="series"
           style={{ flex: 1 }}
@@ -539,6 +690,7 @@ export function ExploreScreen() {
     return (
       <Screen>
         {header}
+        {filterSheet}
         <FlatList
           key="sets"
           style={{ flex: 1 }}
@@ -580,6 +732,7 @@ export function ExploreScreen() {
   return (
     <Screen>
       {header}
+      {filterSheet}
       {ask?.state === 'reading' ? <LigaNames print={ask.print} onDone={onLiga} /> : null}
       <FlatList
         key="results"
@@ -597,6 +750,20 @@ export function ExploreScreen() {
             <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
           ) : error ? (
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
+          ) : unread.length && reading ? (
+            <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
+          ) : narrowed ? (
+            <Empty icon="search" title="Nada com esses filtros" text={own !== 'all' ? `Nenhuma carta que você ${own === 'have' ? 'tem' : 'não tem'} passa nos filtros escolhidos${inSet ? ' nesta expansão' : ''}.` : `Nenhuma carta passa nos filtros escolhidos${inSet ? ' nesta expansão' : query.trim() ? ' com esse nome' : ''}.`}>
+              <Button
+                small
+                variant="secondary"
+                label="Limpar os filtros"
+                onPress={() => {
+                  setFilters(noCardFilters);
+                  setOwn('all');
+                }}
+              />
+            </Empty>
           ) : onlyNumber || (inSet && db !== 'en') ? (
             <Empty
               icon="search"

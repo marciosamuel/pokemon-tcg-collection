@@ -4,6 +4,7 @@ import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './local';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, Deck, UserList, ViewKey } from './types';
+import { countCardFilters, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
 import { fold, hasText } from './utils/text';
@@ -106,14 +107,13 @@ export function useDeckUsage() {
   }, [decks, idx, cards]);
 }
 
-export type Filters = {
+export type Filters = CardFilters & {
   langs: string[];
   sets: string[];
-  categories: string[];
   marks: string[];
 };
 
-export const emptyFilters: Filters = { langs: [], sets: [], categories: [], marks: [] };
+export const emptyFilters: Filters = { ...noCardFilters, langs: [], sets: [], marks: [] };
 
 export type ViewItem = { card: Card; owned: number; trade: number; want: number; langs: string[] };
 
@@ -133,6 +133,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
     const codeQ = q.match(/^([a-z0-9-]{2,6})\s+0*(\w+)$/i);
     const items: ViewItem[] = [];
     const ids = new Set<string>([...Object.keys(states), ...idx.keys()]);
+    const narrowed = countCardFilters(filters) > 0;
     for (const id of ids) {
       const card = cards[id];
       if (!card) continue;
@@ -152,7 +153,8 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
       if (view === 'all' && !item.owned && !item.want && !st?.lists.length) continue;
       if (filters.langs.length && !item.langs.some((l) => filters.langs.includes(l))) continue;
       if (filters.sets.length && !filters.sets.includes(card.setCode)) continue;
-      if (filters.categories.length && !filters.categories.includes(card.category ?? '')) continue;
+      // A card whose details were not read yet waits outside the list until they are.
+      if (narrowed && passes(card, filters) !== true) continue;
       if (filters.marks.length && !filters.marks.includes(card.regulationMark ?? '')) continue;
       if (q) {
         if (codeQ) {

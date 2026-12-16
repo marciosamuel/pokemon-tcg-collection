@@ -29,7 +29,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: ['Darkness'], dexId: [600 + i], hp: 70, stage: 'Basic', illustrator: 'Test', attacks: [{ cost: ['Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: 70, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: 'Grass', value: '×2' }], retreat: 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 // The list of series is only answered from the step that checks it on: until then the expansions come in one list.
@@ -74,7 +74,17 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   else if (p === '/series') body = seriesOn && !asian ? [{ id: 'me', name: 'Mega Evolution' }, { id: 'cel', name: 'Celebrations' }] : undefined;
   else if (p.startsWith('/series/')) body = { sets: seriesOn ? (p.endsWith('/me') ? [sets[0], sets[1]] : p.endsWith('/cel') ? [sets[2]] : []) : [] };
   else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
-  else if (p === '/cards') { const q = (u.searchParams.get('name') ?? '').replace('like:', '').toLowerCase(); body = sets.flatMap((s) => setCards(s.id)).filter((c) => c.name.toLowerCase().includes(q)); }
+  else if (p === '/cards') {
+    // The filters of the database: a contains test without capitals, `|` between the values that will do.
+    const any = (k) => { const v = (u.searchParams.get(k) ?? '').replace(/^(like|eq):/, '').toLowerCase(); return v ? v.split('|') : null; };
+    const [name, cat, types, stage, mark, sid] = ['name', 'category', 'types', 'stage', 'regulationMark', 'set.id'].map(any);
+    const has = (list, value) => !list || list.some((x) => String(value ?? '').toLowerCase().includes(x));
+    body = sets.flatMap((s) => setCards(s.id)).filter((c) => has(name, c.name)).filter((c) => {
+      if (!cat && !types && !stage && !mark && !sid) return true;
+      const d = detail(c.id);
+      return has(cat, d.category) && has(types, d.category === 'Pokemon' ? d.types.join(',') : '') && has(stage, d.category === 'Pokemon' ? d.stage : '') && has(mark, d.regulationMark) && (!sid || sid.includes(d.set.id.toLowerCase()));
+    });
+  }
   else if (p.startsWith('/cards/')) body = detail(p.split('/')[2]);
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
 });
@@ -103,7 +113,9 @@ const seen = (text, exact = true) => page.getByText(text, { exact }).filter({ vi
 const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
 const tapSeen = async (text) => { await seen(text).click(); };
 const steps = [];
-const step = async (name, fn) => { try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
+// A third argument runs only the steps whose name matches it: `node scripts/smoke-web.mjs dark '^28-'`.
+const only = process.argv[3];
+const step = async (name, fn) => { if (only && !new RegExp(only).test(name)) return; try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
 
 await page.goto('http://localhost:8099/');
 await step('01-home', async () => { await page.getByText('Fichários').first().waitFor({ timeout: 8000 }); });
@@ -923,6 +935,61 @@ await step('27-search-accents', async () => {
   await seen('Energia de Escuridão').first().waitFor(); await shot('27-collection-no-accent');
   await mine.fill('escuridaox');
   await page.getByText('Energia de Escuridão').filter({ visible: true }).first().waitFor({ state: 'detached' });
+});
+await step('28-filters', async () => {
+  // Filters as in the deck builder of TCG Live: alone they ask the whole database, and they also narrow an expansion and a name.
+  // Back at the list of series or of expansions, whichever the database gave.
+  const browsing = () => seen('Toque numa', false).waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Hydreigon DLR 73\n1 Inkay DLR 60');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await browsing();
+  const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
+  const gone = (text) => page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor({ state: 'detached' });
+  const count = async (n) => { await seen(n === 1 ? '1 carta' : `${n} cartas`).waitFor({ timeout: 10000 }); };
+  // The type of the Pokémon, asked to the database.
+  await label('Filtros').click(); await seen('Filtrar as cartas').waitFor(); await shot('28-filter-sheet');
+  await label('Pokémon de Dragão').click(); await tapSeen('Fechar');
+  await count(2); await seen('Hydreigon').waitFor(); await gone('Sableye'); await shot('28-filter-type');
+  // With a stage no Dragon has, nothing is left, and the filters can be cleared from there.
+  await label('Filtros (1)').click(); await tapSeen('Estágio 1'); await tapSeen('Fechar');
+  await seen('Nada com esses filtros').waitFor({ timeout: 10000 }); await shot('28-filter-none');
+  await tapSeen('Limpar os filtros'); await browsing();
+  // The energy of the attacks is read from each card.
+  await label('Filtros').click(); await label('Ataque com Psíquico').click(); await tapSeen('Fechar');
+  await count(2); await seen('Hydreigon').waitFor(); await gone('Sableye'); await shot('28-filter-attack');
+  await label('Tirar o filtro Ataque: Psíquico').click(); await browsing();
+  // Mega and ex come from the name.
+  await label('Filtros').click(); await tapSeen('Mega'); await label('Pokémon ex').click(); await tapSeen('Fechar');
+  await count(2); await seen('Mega Malamar ex').waitFor(); await gone('Hydreigon');
+  await label('Tirar o filtro Mega').click(); await label('Tirar o filtro ex').click(); await browsing();
+  // Inside an expansion and with a name typed.
+  await label('Filtros').click(); await tapSeen('Estágio 2'); await tapSeen('Fechar'); await count(2);
+  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  await input.fill('zor'); await seen('Nada com esses filtros').waitFor({ timeout: 10000 });
+  await label('Filtros (1)').click(); await tapSeen('Estágio 2'); await tapSeen('Estágio 1'); await tapSeen('Fechar');
+  await count(2); await seen('Zoroark').waitFor(); await shot('28-filter-name');
+  await input.fill('');
+  await label('Filtros (1)').click(); await tapSeen('Estágio 1'); await tapSeen('Estágio 2'); await label('Só as que tenho').click(); await tapSeen('Fechar');
+  await count(1); await seen('Hydreigon').waitFor(); await shot('28-filter-have');
+  await label('Filtros (1)').click(); await tapSeen('Limpar os filtros'); await tapSeen('Fechar'); await browsing();
+  if (await seen('Séries').count()) await tapSeen('Megaevolução');
+  await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
+  await label('Filtros').click(); await tapSeen('Estágio 2'); await tapSeen('Fechar');
+  await count(1); await seen('Hydreigon').waitFor(); await gone('Sableye'); await shot('28-filter-set');
+  // The collection has the same filters.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Coleção'); await seen('Inkay').waitFor();
+  const inkays = () => page.getByText('Inkay', { exact: true }).filter({ visible: true }).count();
+  const before = await inkays();
+  await label('Ordenar e filtrar').click(); await label('Pokémon de Dragão').click(); await label('Ataque com Psíquico').click(); await tapSeen('Pronto');
+  await seen('Hydreigon').waitFor({ timeout: 10000 });
+  for (let i = 0; i < 20 && (await inkays()) >= before; i++) await page.waitForTimeout(200);
+  if ((await inkays()) >= before) throw new Error('the collection should leave Inkay out');
+  await shot('28-filter-collection');
 });
 
 console.log(steps.join('\n'));

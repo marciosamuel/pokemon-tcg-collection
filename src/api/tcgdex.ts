@@ -416,6 +416,7 @@ export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'
     rarity: d.rarity,
     types: d.types,
     stage: d.stage,
+    costs: toCategory(d.category) === 'Pokemon' ? Array.from(new Set((d.attacks ?? []).flatMap((a) => a.cost ?? []))) : undefined,
     trainerType: d.trainerType,
     energyType: d.energyType,
     dexId: d.dexId,
@@ -495,11 +496,15 @@ export async function findByCode(code: string, number: string): Promise<Card | n
 }
 
 /** Search cards by name across every set. Newest prints first. */
-export async function searchByName(query: string, limit = 120, db: CardDb = 'en'): Promise<CardBrief[]> {
+/**
+ * Cards by a piece of their name. `filters` narrows the list on the side of the database
+ * ("types=Water&stage=Stage2", see `filterParams`).
+ */
+export async function searchByName(query: string, limit = 120, db: CardDb = 'en', filters = ''): Promise<CardBrief[]> {
   const q = query.trim();
   // One CJK character is already a meaningful query; one Latin letter is not.
   if (q.length < (db === 'en' ? 2 : 1)) return [];
-  const named = (text: string) => fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(text)}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
+  const named = (text: string) => fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(text)}${filters ? `&${filters}` : ''}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
   // The database only finds the exact letters: "pokemon" is also asked as "pokémon".
   const accented = db === 'en' ? englishAccents(q) : undefined;
   const [plain, withAccent] = await Promise.all([named(q), accented ? named(accented).catch(() => [] as CardBrief[]) : Promise.resolve([] as CardBrief[])]);
@@ -513,6 +518,41 @@ export async function searchByName(query: string, limit = 120, db: CardDb = 'en'
     if (sa !== sb) return sb - sa;
     return a.localId.localeCompare(b.localId, undefined, { numeric: true });
   });
+}
+
+// The last answers to a list by filters: changing "tenho / não tenho" asks for the same list again.
+const filtered = new Map<string, { at: number; data: CardBrief[] }>();
+
+/**
+ * Every card of the international database that passes these filters ("types=Water&stage=Stage2"),
+ * newest sets first. The database answers with name and number only, so the list is light even
+ * when it is long.
+ */
+export async function searchByFilters(filters: string): Promise<CardBrief[]> {
+  const hit = filtered.get(filters);
+  let found = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.data : undefined;
+  if (!found) {
+    const data = await fetchJson<CardBrief[]>(`/cards?${filters}`);
+    found = Array.isArray(data) ? data : [];
+    if (filtered.size > 8) filtered.clear();
+    filtered.set(filters, { at: Date.now(), data: found });
+  }
+  const order = await setOrder().catch(() => new Map<string, number>());
+  // Cards from sets we do not list (TCG Pocket) are not part of a physical collection.
+  const res = order.size ? found.filter((c) => order.has(setIdFromCardId(c.id))) : found;
+  return [...res].sort((a, b) => {
+    const sa = order.get(setIdFromCardId(a.id)) ?? -1;
+    const sb = order.get(setIdFromCardId(b.id)) ?? -1;
+    if (sa !== sb) return sb - sa;
+    return a.localId.localeCompare(b.localId, undefined, { numeric: true });
+  });
+}
+
+/** Ids of the cards of one set that pass these filters, as the database tells them. */
+export async function filterSet(setId: string, filters: string): Promise<Set<string>> {
+  const data = await fetchJson<CardBrief[]>(`/cards?set.id=${encodeURIComponent(`eq:${setId}`)}&${filters}`);
+  if (!Array.isArray(data)) throw new Error('TCGdex: unexpected answer to a filtered list');
+  return new Set(data.map((c) => c.id));
 }
 
 /**

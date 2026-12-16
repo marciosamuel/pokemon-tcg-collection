@@ -15,6 +15,7 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
+import { countCardFilters } from '../utils/cardFilters';
 import { ensureDetails } from '../utils/details';
 import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from '../utils/exportList';
 import { count, isEnergySet, isPromoSet, ligaShoppingList } from '../utils/format';
@@ -60,7 +61,13 @@ export function CollectionScreen() {
   );
 
   const totalCopies = items.reduce((a, b) => a + (view === 'want' ? b.want : view === 'trade' ? b.trade : b.owned), 0);
-  const activeFilters = filters.langs.length + filters.sets.length + filters.categories.length + filters.marks.length;
+  const cardFilters = countCardFilters(filters);
+  const activeFilters = filters.langs.length + filters.sets.length + filters.marks.length + cardFilters;
+  // The filters read what only the details of a card tell (type, stage, energy of the attacks).
+  const wantCosts = filters.costs.length > 0;
+  useEffect(() => {
+    if (cardFilters) ensureDetails(all.map((i) => i.card), undefined, wantCosts);
+  }, [cardFilters, wantCosts, all]);
   const currentList = view.startsWith('list:') ? lists.find((l) => l.id === view.slice(5)) : undefined;
   const canShare = view !== 'all' && items.length > 0;
 

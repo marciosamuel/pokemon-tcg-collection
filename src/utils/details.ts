@@ -6,9 +6,23 @@ import type { Card } from '../types';
 let running = false;
 const queue = new Map<string, Card>();
 
-/** Fetch full details (category, mark, dex, types) for cards missing them, in the background. */
-export function ensureDetails(cards: Card[], onDone?: () => void) {
-  for (const c of cards) if (!c.detailed) queue.set(c.id, c);
+const waiting: (() => void)[] = [];
+
+/** Give up reading cards nobody is waiting for any more (the list they were in is gone). */
+export function skipDetails(ids: Iterable<string>) {
+  for (const id of ids) queue.delete(id);
+}
+
+/** Cards saved before the app kept the energy of the attacks have their details read once more. */
+export const lacksCosts = (c: Card): boolean => !c.detailed || (c.category === 'Pokemon' && !c.costs);
+
+/**
+ * Fetch full details (category, mark, dex, types, attack costs) for cards missing them, in the
+ * background. With `costs`, a card whose details are known but not the energy of its attacks is read too.
+ */
+export function ensureDetails(cards: Card[], onDone?: () => void, costs = false) {
+  for (const c of cards) if (costs ? lacksCosts(c) : !c.detailed) queue.set(c.id, c);
+  if (onDone) waiting.push(onDone);
   if (running) return;
   running = true;
   (async () => {
@@ -30,6 +44,6 @@ export function ensureDetails(cards: Card[], onDone?: () => void) {
     await Promise.all(workers);
     if (batch.length) useStore.getState().upsertCards(batch);
     running = false;
-    onDone?.();
+    for (const done of waiting.splice(0)) done();
   })();
 }

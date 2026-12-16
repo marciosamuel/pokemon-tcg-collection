@@ -33,6 +33,8 @@ export type Card = {
   rarity?: string;
   types?: string[];
   stage?: string;
+  /** Energy types the attacks of a Pokémon ask for; empty when it has no attack with a cost. */
+  costs?: string[];
   trainerType?: string;
   energyType?: string;
   dexId?: number[];

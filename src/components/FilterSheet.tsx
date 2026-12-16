@@ -1,10 +1,11 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Filters } from '../hooks';
+import { emptyFilters, type Filters } from '../hooks';
 import { usePalette } from '../theme';
 import { LANGS, type SortKey } from '../types';
 import { SORT_LABELS } from '../utils/sort';
+import { CardFilterRows } from './CardFilterSheet';
 import { Body, Button, Chip, H2, Muted } from './ui';
 
 type Props = {
@@ -60,20 +61,7 @@ export function FilterSheet(props: Props) {
               <Chip key={l} label={l} active={filters.langs.includes(l)} onPress={() => setFilters({ ...filters, langs: toggle(filters.langs, l) })} />
             ))}
           </Row>
-          <Row title="Tipo de carta">
-            {[
-              ['Pokemon', 'Pokémon'],
-              ['Trainer', 'Treinador'],
-              ['Energy', 'Energia'],
-            ].map(([k, label]) => (
-              <Chip
-                key={k}
-                label={label}
-                active={filters.categories.includes(k)}
-                onPress={() => setFilters({ ...filters, categories: toggle(filters.categories, k) })}
-              />
-            ))}
-          </Row>
+          <CardFilterRows filters={filters} onChange={(f) => setFilters({ ...filters, ...f })} />
           {props.availableMarks.length ? (
             <Row title="Marca de regulação">
               {props.availableMarks.map((m) => (
@@ -93,7 +81,7 @@ export function FilterSheet(props: Props) {
               label="Limpar"
               variant="secondary"
               style={{ flex: 1 }}
-              onPress={() => setFilters({ langs: [], sets: [], categories: [], marks: [] })}
+              onPress={() => setFilters(emptyFilters)}
             />
             <Button label="Pronto" style={{ flex: 1 }} onPress={props.onClose} />
           </View>
