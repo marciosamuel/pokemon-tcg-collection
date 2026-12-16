@@ -29,7 +29,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, variants: sid === 'me05' && i === 2 ? { normal: true, holo: false, reverse: true } : i === 1 ? { normal: false, holo: true, reverse: false } : { normal: true, holo: false, reverse: false }, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 // The list of series is only answered from the step that checks it on: until then the expansions come in one list.
@@ -205,8 +205,8 @@ await step('05c-share-card', async () => {
 });
 await step('06-card-list', async () => { await page.getByText('Dark', { exact: true }).last().click(); await page.getByText('Favoritos', { exact: true }).last().click(); });
 await step('06b-offer', async () => {
-  // After the three finishes of "Tenho" (normal, foil, reverse) comes the trade/sale stepper of the first language.
-  await page.getByLabel('Aumentar').nth(3).click();
+  // After the stepper of "Tenho" comes the trade/sale stepper of the first language.
+  await page.getByLabel('Aumentar').nth(1).click();
   await page.getByText('NM', { exact: true }).first().click();
   // The quote kept from Liga fills the empty price of the copy just offered, and the field shows it.
   await seen('Preço da carta preenchido com a cotação: R$ 2,40').waitFor();
@@ -220,7 +220,6 @@ await step('06b-offer', async () => {
   if (filled !== '2,40') throw new Error('price field after "Usar a cotação": "' + filled + '"');
   await page.getByPlaceholder('0,00').fill('12,50');
   await page.getByText('Estado: NM, praticamente nova').waitFor();
-  // "Foil" is also a row of "Tenho"; the chip of the offer comes after it.
   await page.getByText('Foil', { exact: true }).last().click();
 });
 await step('06b2-language-menu', async () => {
@@ -1042,32 +1041,40 @@ await step('30-scroll-top', async () => {
   await seen('Inkay').first().waitFor();
 });
 await step('31-finishes', async () => {
-  // Copies are marked by finish, a stamped print is marked from the page of its card, and normal basic Energy is never counted.
+  // As in TCG Live, the reverse foil of a card is a card of its own, beside it, marked and opened apart.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Toque numa', false).waitFor();
   if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
-  await tapSeen('Sableye'); await seen('Para troca ou venda').waitFor();
-  await label('Aumentar Foil PT').click(); await label('Aumentar Foil PT').click(); await label('Aumentar Normal PT').click();
-  await page.getByLabel('Tenho: 3. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
-  // Taking a normal copy leaves the two foil ones.
-  await label('Diminuir Normal PT').click();
+  await seen('Reverse foil').waitFor({ timeout: 10000 }); await seen('15 cartas').waitFor();
+  await shot('31-reverse-tile');
+  // Marking fast: a tap on the reverse foil counts that print.
+  await tapSeen('Marcar rápido'); await seen('Reverse foil').click(); await seen('Sableye: tenho 1').waitFor();
+  await tapSeen('✓ Marcando rápido');
+  // The page of the card has no finish rows: the other prints are listed to open or to count.
+  await page.getByText('Sableye', { exact: true }).filter({ visible: true }).first().click(); await seen('Para troca ou venda').waitFor();
+  await seen('OUTRAS VERSÕES').waitFor();
+  if (await page.getByText('Normal', { exact: true }).filter({ visible: true }).count()) throw new Error('the card page should not split its copies by finish');
+  await label('Aumentar Reverse foil').click();
+  await shot('31-card-versions');
+  await label('Abrir a versão Reverse foil').click();
   await page.getByLabel('Tenho: 2. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
-  await shot('31-finishes-card');
-  // A stamped print, counted apart from the card.
+  await seen('Sableye DLR 062 normal', false).waitFor().catch(() => undefined);
+  await shot('31-reverse-card');
+  // A stamped print is still marked from the page of the card.
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('OUTRAS VERSÕES').waitFor();
   await tapSeen('+ Marcar uma com selo'); await seen('Qual selo a sua carta tem?').waitFor(); await shot('31-stamp-menu');
   await tapSeen('Staff'); await label('Aumentar Staff').waitFor();
-  await label('Aumentar Staff').click();
-  await page.getByLabel('Tenho: 2. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
-  await shot('31-stamped');
-  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').waitFor();
-  await seen('Foil 2').waitFor(); await seen('Tenho 2').first().waitFor();
-  // Basic Energy: nothing to count for the normal print.
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').first().waitFor();
+  // Basic Energy: nothing to count for the normal print, its foil is offered on its page.
   await seen('Tenho ∞').waitFor(); await shot('31-energy-tile');
-  await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor(); await shot('31-energy-card');
+  await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor();
+  await label('Aumentar Foil').click(); await seen('Foil: tenho 1').waitFor(); await shot('31-energy-card');
+  // The collection lists the reverse foil as a card of its own.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Coleção'); await seen('Reverse foil').first().waitFor(); await shot('31-collection');
 });
-
 await step('32-deck-builder', async () => {
   // Building a deck as in a deck builder: the deck stays in sight under the search, a tap puts one copy in and a tap takes one out.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

@@ -1,9 +1,9 @@
-Montar deck como no TCG Live, tipos em uma linha e ordem na busca.
+Foil e reverse foil como cartas separadas, como no TCG Live.
 
-- Ao adicionar cartas a um deck, o deck fica à vista embaixo da busca: nome, "N de 60", quantos Pokémon, Treinadores e Energias, e as cartas em fila. Toque numa carta da busca põe 1; toque no "− N" dela ou na carta da fila tira 1; segure para ver a carta
-- O deck não aceita a quinta cópia de um mesmo nome (energia básica não tem limite)
-- Linha de tipos na Buscar e na Coleção: um toque filtra pelo tipo do Pokémon, outro toque solta
-- "Ordem" no resultado da busca: Padrão, Tenho primeiro, Nome ou Número
-- Cores dos tipos: o filtro escolhido fica na cor do tipo, e cada Pokémon ganha um ponto com a cor do tipo ao lado do nome, depois que a carta foi lida
+- Na expansão, cada carta aparece com as versões em que saiu, lado a lado: a normal, a Foil e a Reverse foil (o app lê da base quais existem). O "Marcar rápido" marca a versão em que você tocar
+- Cada versão tem a sua página, a sua quantidade e o seu preço. A página da carta não tem mais as linhas Normal, Foil e Reverse; em "Outras versões" estão as versões dela, para abrir ou marcar, e o "+ Marcar uma com selo"
+- O que você marcou como foil ou reverse na 1.32.0 passou para a carta dessa versão
+- No deck, qualquer versão conta como a mesma carta
+- Energia básica: a normal continua sem limite; a foil é marcada em "Outras versões" ou tocando em Tenho
 
-Da 1.32.0, para quem pulou: Tenho separado em Normal, Foil e Reverse foil, Prize Pack e promos com selo, energia básica sem limite.
+Da 1.33.0, para quem pulou: montar deck com o deck à vista embaixo da busca, linha de tipos e ordem na busca.

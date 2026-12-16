@@ -17,7 +17,8 @@ import { isHumanCheck, PRINT, useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
-import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Finish, type Lang } from '../types';
+import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../types';
+import { extraFoils, foilCard, foilId, printLabel } from '../utils/finishes';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 import { restamp, stampShort, stampedCard } from '../utils/stamps';
@@ -26,8 +27,11 @@ import { CardPlace, prizePacks } from '../components/CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
-function priceRows(pricing?: Pricing, rates?: { USD: number; EUR: number } | null): { label: string; value: string }[] {
+function priceRows(pricing?: Pricing, rates?: { USD: number; EUR: number } | null, kind?: 'normal' | 'holo' | 'reverse'): { label: string; value: string }[] {
   if (!pricing) return [];
+  // Each finish is its own card, with its own price: only the prices of this finish are shown.
+  const fits = (variant: string) =>
+    !kind ? true : kind === 'reverse' ? /reverse/i.test(variant) : kind === 'holo' ? /holo/i.test(variant) && !/reverse/i.test(variant) : !/holo/i.test(variant);
   // Each price also shows in reais, at the exchange rate of the day.
   const money = (v: number, unit: string) => {
     const rate = unit === 'USD' ? rates?.USD : unit === 'EUR' ? rates?.EUR : undefined;
@@ -38,7 +42,7 @@ function priceRows(pricing?: Pricing, rates?: { USD: number; EUR: number } | nul
   if (tp) {
     const unit = (tp.unit as string) || 'USD';
     for (const [variant, v] of Object.entries(tp)) {
-      if (!v || typeof v !== 'object') continue;
+      if (!v || typeof v !== 'object' || !fits(variant)) continue;
       const o = v as Record<string, number>;
       const price = o.marketPrice ?? o.midPrice ?? o.lowPrice;
       if (price !== undefined) rows.push({ label: `TCGplayer (${variant})`, value: money(price, unit) });
@@ -47,9 +51,11 @@ function priceRows(pricing?: Pricing, rates?: { USD: number; EUR: number } | nul
   const cm = pricing.cardmarket as Record<string, unknown> | undefined;
   if (cm) {
     const unit = (cm.unit as string) || 'EUR';
-    const trend = (cm.trend ?? cm.avg ?? cm.low) as number | undefined;
+    // Cardmarket keeps the reverse foil of a card under "-holo".
+    const at = (k: string) => (kind === 'reverse' ? cm[`${k}-holo`] : cm[k]) as number | undefined;
+    const trend = at('trend') ?? at('avg') ?? at('low');
     if (trend !== undefined) rows.push({ label: 'Cardmarket (tendência)', value: money(trend, unit) });
-    const low = cm.low as number | undefined;
+    const low = at('low');
     if (low !== undefined) rows.push({ label: 'Cardmarket (mínimo)', value: money(low, unit) });
   }
   return rows;
@@ -205,7 +211,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const liga = useLigaPrint(card);
   // The store keeps a stamped print as another edition on the page of the card, so its price is
   // picked by eye there instead of read out of sight, where the app could not tell the editions apart.
-  const ligaPage = card?.stamp ? undefined : liga.page;
+  const ligaPage = card?.stamp || card?.foil ? undefined : liga.page;
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -260,6 +266,14 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     () => Object.values(allCards).filter((c) => c.origin === cardId && (Object.values(owned).some((o) => o.cardId === c.id) || !!useStore.getState().states[c.id])),
     [allCards, owned, cardId],
   );
+  // Foil and reverse foil prints the card came in, then the stamped ones the collection knows.
+  const versions = useMemo(() => {
+    if (!card || card.origin || card.db) return [];
+    // A basic Energy is counted only in foil, so its foil print is offered even before the card was read.
+    const kinds = extraFoils(card).length || !isBasicEnergy(card) ? extraFoils(card) : (['holo'] as const);
+    const out = kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k));
+    return [...out, ...stamped.filter((c) => !out.some((o) => o.id === c.id))];
+  }, [card, allCards, stamped]);
   // Prize Pack series that reprinted this card, as the wiki lists them.
   const [packs, setPacks] = useState<string[]>([]);
   const known = !!card && !card.origin && !card.db;
@@ -318,15 +332,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const mark = card.regulationMark;
   const rotating = mark && ROTATING_NEXT.includes(mark);
   const illegal = mark && !LEGAL_MARKS.includes(mark);
-  const prices = priceRows(pricing, rates);
+  const prices = priceRows(pricing, rates, card.foil ?? (card.variants ? (card.variants.normal ? 'normal' : 'holo') : undefined));
   const qtyOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.qty ?? 0;
-  // Foil and reverse foil copies are part of the total; what is left of it is the normal print.
-  const finishOf = (lang: Lang, f: Finish) => {
-    const o = owned[ownedKey(cardId, lang)];
-    const foil = o?.foil ?? 0;
-    const reverse = o?.reverse ?? 0;
-    return f === 'foil' ? foil : f === 'reverse' ? reverse : Math.max(0, (o?.qty ?? 0) - foil - reverse);
-  };
   const tradeOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.trade ?? 0;
 
   const addToDeck = () => {
@@ -366,9 +373,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const bumpOwned = (d: number) => {
     const from = d > 0 ? undefined : mine.find((o) => o.lang === mainLang && o.qty > 0) ?? mine.find((o) => o.qty > 0);
     if (d < 0 && !from) return;
-    // Normal basic Energy is not counted, so the quick mark of one is a foil copy.
-    addOwned(cardId, from?.lang ?? mainLang, d, endless && d > 0 ? 'foil' : 'normal');
-    toast(endless ? `${totalOwned + d} foil` : `Tenho ${totalOwned + d}`);
+    // Normal basic Energy is not counted: the quick mark of one goes to its foil print.
+    if (endless) return bumpStamped(foilCard(card, 'holo'), d);
+    addOwned(cardId, from?.lang ?? mainLang, d);
+    toast(`Tenho ${totalOwned + d}`);
   };
   const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
   const bumpStamped = (print: Card, d: number) => {
@@ -376,7 +384,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     if (d < 0 && !from) return;
     upsertCards([print]);
     addOwned(print.id, from?.lang ?? mainLang, d);
-    if (d > 0) toast(`${stampShort(print.stamp ?? '')}: tenho ${stampedQty(print.id) + d}`);
+    if (d > 0) toast(`${printLabel(print)}: tenho ${stampedQty(print.id) + d}`);
   };
   const bumpTrade = (d: number) => {
     const from = d > 0 ? mine.find((o) => o.qty > o.trade) : mine.find((o) => o.trade > 0);
@@ -476,9 +484,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <Muted>
             {local.setName(card.setId, card.setName) ?? card.setId} · {cardCode(card)}
           </Muted>
-          {card.stamp ? (
-            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: p.accent }}>
-              <Body style={{ fontSize: 12, fontWeight: '700', color: p.onAccent }}>Selo {card.stamp}</Body>
+          {card.stamp || card.foil ? (
+            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: card.foil ? '#FFD23F' : p.accent }}>
+              <Body style={{ fontSize: 12, fontWeight: '700', color: card.foil ? '#0A0F1F' : p.onAccent }}>{card.foil ? printLabel(card) : `Selo ${card.stamp}`}</Body>
             </View>
           ) : null}
           {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
@@ -552,17 +560,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         <H2>Tenho</H2>
         {shownLangs.map((lang) => (
           <View key={lang} style={{ gap: 8 }}>
-            {FINISHES.map((f, i) => (
-              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Body style={{ fontWeight: '700', width: 34 }}>{i ? '' : lang}</Body>
-                <Body style={{ flex: 1 }}>{FINISH_LABELS[f]}</Body>
-                {endless && f === 'normal' ? (
-                  <Muted>Sem limite</Muted>
-                ) : (
-                  <Stepper label={`${FINISH_LABELS[f]} ${lang}`} value={finishOf(lang, f)} onChange={(v) => addOwned(cardId, lang, v - finishOf(lang, f), f)} />
-                )}
-              </View>
-            ))}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Body style={{ fontWeight: '600', width: 70 }}>{lang}</Body>
+              {endless ? <Muted>Sem limite</Muted> : <Stepper label={lang} value={qtyOf(lang)} onChange={(v) => addOwned(cardId, lang, v - qtyOf(lang))} />}
+            </View>
           </View>
         ))}
         {LANGS.some((l) => !shownLangs.includes(l)) ? (
@@ -580,15 +581,23 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {!card.origin && !card.db ? (
-          // The same card with a stamp is another print to own: it is counted apart, under its own name.
+          // The same card in foil, reverse foil or with a stamp is another print to own: each is a card of its own.
           <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: p.border, paddingTop: 12 }}>
-            <Muted style={{ fontWeight: '600', letterSpacing: 0.5 }}>COM SELO: PRIZE PACK E PROMOS</Muted>
-            {stamped.map((sc) => (
+            <Muted style={{ fontWeight: '600', letterSpacing: 0.5 }}>OUTRAS VERSÕES</Muted>
+            {versions.map((sc) => (
               <View key={sc.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Pressable style={{ flex: 1 }} hitSlop={6} accessibilityLabel={`Abrir a impressão ${sc.stamp}`} onPress={() => navigation.push('Card', { cardId: sc.id, lang: askedLang })}>
-                  <Body style={{ fontWeight: '600', color: p.link }}>{stampShort(sc.stamp ?? '')}</Body>
+                <Pressable
+                  style={{ flex: 1 }}
+                  hitSlop={6}
+                  accessibilityLabel={`Abrir a versão ${printLabel(sc)}`}
+                  onPress={() => {
+                    upsertCards([sc]);
+                    navigation.push('Card', { cardId: sc.id, lang: askedLang });
+                  }}
+                >
+                  <Body style={{ fontWeight: '600', color: p.link }}>{printLabel(sc)}</Body>
                 </Pressable>
-                <Stepper label={stampShort(sc.stamp ?? '')} value={stampedQty(sc.id)} onChange={(v) => bumpStamped(sc, v - stampedQty(sc.id))} />
+                <Stepper label={printLabel(sc)} value={stampedQty(sc.id)} onChange={(v) => bumpStamped(sc, v - stampedQty(sc.id))} />
               </View>
             ))}
             <View style={{ flexDirection: 'row' }}>
@@ -808,6 +817,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </Pressable>
         ) : null}
         {card.stamp ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
+        {card.foil ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a versão {printLabel(card)} para ver o preço dela: foil tem preço próprio.</Muted> : null}
         {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
         {asianCopy ? (
           <View style={{ gap: 6 }}>

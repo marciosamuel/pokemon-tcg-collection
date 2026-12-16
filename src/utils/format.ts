@@ -1,4 +1,5 @@
 import { CONDITION_LABELS, FINISH_LABELS, type Card, type Category, type Condition, type Finish } from '../types';
+import { printName } from './finishes';
 
 export const padNumber = (n: string) => (/^\d+$/.test(n) ? n.padStart(3, '0') : n);
 
@@ -66,7 +67,7 @@ export function offerDetails(e: OfferInfo): string {
 export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[], code = true): string {
   return entries
     .map((e) => {
-      const head = `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${e.card.setName ? ` · ${e.card.setName}` : ''}${e.card.stamp ? ` · ${e.card.stamp}` : ''}`;
+      const head = `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${e.card.setName ? ` · ${e.card.setName}` : ''}${printName(e.card) ? ` · ${printName(e.card)}` : ''}`;
       const isOffer = !!(e.lang || e.condition || e.finish || e.price);
       const details = isOffer ? [rarityLabel(e.card.rarity), offerDetails(e)].filter(Boolean).join(' · ') : '';
       return details ? `${head}\n   ${details}` : head;
@@ -76,7 +77,7 @@ export function plainList(entries: ({ card: Card; qty: number } & OfferInfo)[], 
 
 /** One short line per card: quantity, name, code and, when there is one, the price. */
 export function simpleList(entries: ({ card: Card; qty: number } & OfferInfo)[], code = true): string {
-  return entries.map((e) => `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${e.card.stamp ? ` · ${e.card.stamp}` : ''}${e.price ? ` · ${fmtBRL(e.price)}` : ''}`).join('\n');
+  return entries.map((e) => `• ${e.qty}x ${e.card.name}${code ? ` (${cardCode(e.card)})` : ''}${printName(e.card) ? ` · ${printName(e.card)}` : ''}${e.price ? ` · ${fmtBRL(e.price)}` : ''}`).join('\n');
 }
 
 /** "Estado: NM = praticamente nova, SP = pouco jogada" for the conditions that appear in a list. */

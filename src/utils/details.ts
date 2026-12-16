@@ -23,7 +23,8 @@ export const lacksPlay = (c: Card): boolean => !c.detailed || (c.category === 'P
  * weakness, HP) is read too.
  */
 export function ensureDetails(cards: Card[], onDone?: () => void, play = false) {
-  for (const c of cards) if (play ? lacksPlay(c) : !c.detailed) queue.set(c.id, c);
+  // Cards read before the app kept their finishes are read once more for them.
+  for (const c of cards) if ((play ? lacksPlay(c) : !c.detailed) || (!c.db && !c.origin && !c.variants)) queue.set(c.id, c);
   if (onDone) waiting.push(onDone);
   if (running) return;
   running = true;

@@ -3,6 +3,7 @@ import { imageCandidates } from '../api/tcgdex';
 import RNShare from '../native/share';
 import type { Card } from '../types';
 import { cardCode } from './format';
+import { printName } from './finishes';
 
 /**
  * Shares the picture of a card by itself, as a PNG file: the large picture is downloaded (in the
@@ -22,5 +23,5 @@ export async function shareCardPhoto(card: Card, name: string, lang?: string): P
     }
   }
   if (!uri) throw new Error('Não consegui baixar a figura desta carta. Confira a internet e tente de novo.');
-  await RNShare.open({ url: uri, type: 'image/png', message: `${name} · ${cardCode(card)}${card.stamp ? ` · ${card.stamp}` : ''}`, filename: `${name} ${cardCode(card)}.png`, failOnCancel: false });
+  await RNShare.open({ url: uri, type: 'image/png', message: `${name} · ${cardCode(card)}${printName(card) ? ` · ${printName(card)}` : ''}`, filename: `${name} ${cardCode(card)}.png`, failOnCancel: false });
 }

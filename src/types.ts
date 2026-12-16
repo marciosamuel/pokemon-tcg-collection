@@ -48,6 +48,10 @@ export type Card = {
   origin?: string;
   /** Series of that reprint, e.g. "Prize Pack Series Nine". */
   stamp?: string;
+  /** A foil or reverse foil print kept apart from the card it is a finish of (`origin`). */
+  foil?: 'holo' | 'reverse';
+  /** Finishes the card was printed in, from the card database. */
+  variants?: { normal?: boolean; holo?: boolean; reverse?: boolean };
 };
 
 /** Card condition grades, same scale Brazilian stores use. */
@@ -71,7 +75,7 @@ export type Owned = {
   cardId: string;
   lang: Lang;
   qty: number;
-  /** How many of the `qty` copies are foil (holo), and how many reverse foil; the rest is the normal print. */
+  /** Version 1.32 counted foil and reverse foil copies inside `qty`; they now go to cards of their own (`splitFoilCopies`). */
   foil?: number;
   reverse?: number;
   /** Copies offered for trade or sale. */
@@ -166,6 +170,8 @@ export type Settings = {
   strayNote?: boolean;
   /** Set once the numberings an older version left on the wrong cards were taken off (see utils/prints). */
   printsChecked?: boolean;
+  /** Foil copies counted inside a card were moved to the cards of their finish. */
+  foilsSplit?: boolean;
 };
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';

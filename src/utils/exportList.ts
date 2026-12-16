@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { useStore } from '../store';
 import type { Card, Owned } from '../types';
 import { cardCode, fmtBRL } from './format';
+import { printName } from './finishes';
 
 /** What a list is exported from: the cards picked, each with the number of copies the screen shows. */
 export type ExportRow = { card: Card; qty: number };
@@ -16,7 +17,7 @@ const copiesOf = (cardId: string): Owned[] => Object.values(useStore.getState().
 export function listDetailed(rows: ExportRow[]): string {
   const out: string[] = [];
   for (const r of rows) {
-    const head = `${r.card.name} (${cardCode(r.card)})${r.card.setName ? ` · ${r.card.setName}` : ''}${r.card.stamp ? ` · ${r.card.stamp}` : ''}`;
+    const head = `${r.card.name} (${cardCode(r.card)})${r.card.setName ? ` · ${r.card.setName}` : ''}${printName(r.card) ? ` · ${printName(r.card)}` : ''}`;
     const copies = copiesOf(r.card.id);
     if (!copies.length) out.push(`• ${r.qty}x ${head}`);
     for (const o of copies) {
@@ -34,7 +35,7 @@ export function listCsv(rows: ExportRow[]): string {
   const out = ['qty,name,set,number,lang,trade,want,condition,price,finish,expansion,rarity,stamp,foil,reverse'];
   for (const r of rows) {
     const c = r.card;
-    const tail = [q(c.setName ?? ''), q(c.rarity ?? ''), q(c.stamp ?? '')];
+    const tail = [q(c.setName ?? ''), q(c.rarity ?? ''), q(printName(c) ?? '')];
     const copies = copiesOf(c.id);
     const want = states[c.id]?.want ?? 0;
     if (!copies.length) out.push([0, q(c.name), c.setCode, c.number, '', 0, want, '', '', '', ...tail, 0, 0].join(','));

@@ -161,8 +161,9 @@ const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Dar
  * A basic Energy card. The person does not count the normal ones: there are always enough of
  * them, so a deck never misses one and only the foil ones are worth marking.
  */
-export const isBasicEnergy = (card?: Pick<Card, 'name' | 'category' | 'energyType'>): boolean =>
-  !!card && BASIC_ENERGY.test(card.name) && (card.category ?? 'Energy') === 'Energy' && (card.energyType ?? '').toLowerCase() !== 'special';
+export const isBasicEnergy = (card?: Pick<Card, 'name' | 'category' | 'energyType'> & Partial<Pick<Card, 'foil'>>): boolean =>
+  // A foil print is the one worth counting.
+  !!card && !card.foil && BASIC_ENERGY.test(card.name) && (card.category ?? 'Energy') === 'Energy' && (card.energyType ?? '').toLowerCase() !== 'special';
 
 /** Legal in Standard: a regulation mark of the format, or a basic Energy, which never leaves it. */
 export const inStandard = (card: Card): boolean =>

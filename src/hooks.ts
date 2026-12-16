@@ -120,7 +120,7 @@ export type Filters = CardFilters & {
 
 export const emptyFilters: Filters = { ...noCardFilters, langs: [], sets: [], marks: [] };
 
-export type ViewItem = { card: Card; owned: number; foil: number; trade: number; want: number; langs: string[] };
+export type ViewItem = { card: Card; owned: number; trade: number; want: number; langs: string[] };
 
 /** Cards for a collection view (all / have / want / trade / user list) with filters and text query. */
 export function useViewItems(view: ViewKey, query: string, filters: Filters): ViewItem[] {
@@ -147,7 +147,6 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
       const item: ViewItem = {
         card,
         owned: o?.qty ?? 0,
-        foil: o?.foil ?? 0,
         trade: o?.trade ?? 0,
         want: st?.want ?? 0,
         langs: o ? Array.from(o.langs) : [],

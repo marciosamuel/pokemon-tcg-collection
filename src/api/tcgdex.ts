@@ -70,6 +70,7 @@ export type CardDetail = {
   weaknesses?: { type?: string; value?: string }[];
   resistances?: { type?: string; value?: string }[];
   retreat?: number;
+  variants?: { normal?: boolean; holo?: boolean; reverse?: boolean; firstEdition?: boolean; wPromo?: boolean };
   set: { id: string; name: string };
   legal?: { standard?: boolean; expanded?: boolean };
   pricing?: Pricing;
@@ -429,6 +430,7 @@ export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'
     trainerType: d.trainerType,
     energyType: d.energyType,
     dexId: d.dexId,
+    ...(d.variants ? { variants: { normal: !!d.variants.normal, holo: !!d.variants.holo, reverse: !!d.variants.reverse } } : null),
     detailed: true,
   };
 }

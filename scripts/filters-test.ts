@@ -1,7 +1,7 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
 import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
-import { withCopies } from '../src/utils/copies';
+import { extraFoils, foilCard, splitFoilCopies, withFoils } from '../src/utils/finishes';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -58,8 +58,19 @@ check('rough cuts for the database', filterParams(f({ ability: 'with', hp: ['hig
 check('retreat and weakness are not asked to the database', filterParams(f({ retreats: [2], weak: ['Fire'], ability: 'without' })), 'category=Pokemon');
 check('Trainer and Energy kinds for the database', [filterParams(f({ trainers: ['item', 'tool'] })), filterParams(f({ energies: ['basic'] })), filterParams(f({ energies: ['basic', 'special'] })), filterParams(f({ hp: ['low'] }))], ['category=Trainer&trainerType=item%7Ctool', 'category=Energy&energyType=not%3Aspecial', 'category=Energy', 'category=Pokemon&hp=lte%3A70']);
 check('basic Energy is never counted', [isBasicEnergy(energy), isBasicEnergy({ name: 'Darkness Energy' }), isBasicEnergy(special), isBasicEnergy({ name: 'Bubbly Water Energy', category: 'Energy', energyType: 'Special' }), isBasicEnergy(hydreigon), isBasicEnergy(undefined)], [true, true, false, false, false, false]);
-check('copies by finish add to the total', [withCopies({ qty: 1 }, 2, 'foil'), withCopies({ qty: 3, foil: 2 }, 1, 'reverse'), withCopies({ qty: 3, foil: 2 }, 1)], [{ qty: 3, foil: 2, reverse: 0 }, { qty: 4, foil: 2, reverse: 1 }, { qty: 4, foil: 2, reverse: 0 }]);
-check('taking a foil copy takes it from the total', [withCopies({ qty: 3, foil: 2 }, -1, 'foil'), withCopies({ qty: 3, foil: 2 }, -5, 'foil')], [{ qty: 2, foil: 1, reverse: 0 }, { qty: 1, foil: 0, reverse: 0 }]);
-check('copies taken with no finish come off the normal ones first, then reverse, then foil', [withCopies({ qty: 4, foil: 1, reverse: 1 }, -1), withCopies({ qty: 4, foil: 1, reverse: 1 }, -3), withCopies({ qty: 4, foil: 1, reverse: 1 }, -9)], [{ qty: 3, foil: 1, reverse: 1 }, { qty: 1, foil: 1, reverse: 0 }, { qty: 0, foil: 0, reverse: 0 }]);
-check('counts saved wrong are brought back inside the total', withCopies({ qty: 1, foil: 3, reverse: 2 }, 0), { qty: 1, foil: 1, reverse: 0 });
+// Foil and reverse foil prints are cards of their own.
+const inkay = { id: 'me01-10', name: 'Inkay', setId: 'me01', setCode: 'MEG', number: '10', variants: { normal: true, holo: false, reverse: true } } as Card;
+const exOnly = { id: 'me01-20', name: 'Mega Malamar ex', setId: 'me01', setCode: 'MEG', number: '20', variants: { normal: false, holo: true, reverse: false } } as Card;
+const all3 = { ...inkay, id: 'me01-30', variants: { normal: true, holo: true, reverse: true } } as Card;
+check('finishes beside the card', [extraFoils(inkay), extraFoils(exOnly), extraFoils(all3), extraFoils({ ...inkay, variants: undefined })], [['reverse'], [], ['holo', 'reverse'], []]);
+check('a list with every print', withFoils([inkay, exOnly]).map((c) => c.id), ['me01-10', 'me01-10~reverse', 'me01-20']);
+check('the print points to its card', [foilCard(inkay, 'reverse').origin, foilCard(inkay, 'reverse').foil, extraFoils(foilCard(inkay, 'reverse'))], ['me01-10', 'reverse', []]);
+const moved = splitFoilCopies(
+  { 'me01-10|PT': { cardId: 'me01-10', lang: 'PT', qty: 3, foil: 0, reverse: 1, trade: 2 }, 'me01-20|EN': { cardId: 'me01-20', lang: 'EN', qty: 1, foil: 1, trade: 0 }, 'me01-30|PT': { cardId: 'me01-30', lang: 'PT', qty: 2, foil: 2, trade: 0 } },
+  { 'me01-10': inkay, 'me01-20': exOnly, 'me01-30': all3 },
+);
+check('foil copies of 1.32 go to the card of their finish', moved && Object.values(moved.owned).map((o) => `${o.cardId} ${o.lang} ${o.qty} ${o.trade}${o.foil || o.reverse ? ' left' : ''}`).sort(), ['me01-10 PT 2 2', 'me01-10~reverse PT 1 0', 'me01-20 EN 1 0', 'me01-30~holo PT 2 0']);
+check('nothing to move', splitFoilCopies({ 'a|PT': { cardId: 'a', lang: 'PT', qty: 2, trade: 0 } }, {}), null);
+check('basic Energy in foil is counted', isBasicEnergy(foilCard(energy as Card, 'holo')), false);
+
 if (failed) process.exit(1);

@@ -32,4 +32,5 @@ export function stampedCard(base: Card, series: string): Card {
 }
 
 /** Fresh data of the original card, kept under the identity of its stamped print. */
-export const restamp = (fresh: Card, print: Pick<Card, 'id' | 'origin' | 'stamp'>): Card => (print.origin ? { ...fresh, id: print.id, origin: print.origin, stamp: print.stamp } : fresh);
+export const restamp = (fresh: Card, print: Pick<Card, 'id' | 'origin' | 'stamp' | 'foil'>): Card =>
+  print.origin ? { ...fresh, id: print.id, origin: print.origin, stamp: print.stamp, foil: print.foil } : fresh;

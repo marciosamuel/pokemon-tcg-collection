@@ -116,7 +116,7 @@ export function CardPlace({
   const base = useStore((s) => (card.origin ? s.cards[card.origin] : undefined));
   // Every other print, in one row: the card without the stamp, the other expansions, the stamped ones.
   const others: { id: string; card: Card; label: string; open: () => Card }[] = [
-    ...(card.origin ? [{ id: card.origin, card: base ?? { ...card, id: card.origin, origin: undefined, stamp: undefined }, label: `${cardCode(card)} sem selo`, open: () => base ?? { ...card, id: card.origin!, origin: undefined, stamp: undefined } }] : []),
+    ...(card.origin ? [{ id: card.origin, card: base ?? { ...card, id: card.origin, origin: undefined, stamp: undefined }, label: card.foil ? `${cardCode(card)} normal` : `${cardCode(card)} sem selo`, open: () => base ?? { ...card, id: card.origin!, origin: undefined, stamp: undefined } }] : []),
     ...prints.map((c) => ({ id: c.id, card: c, label: cardCode(c), open: () => c })),
     ...packs.map((series) => ({ id: stampedId(baseId, series), card, label: stampShort(series), open: () => stampedCard(card, series) })),
   ];

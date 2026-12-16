@@ -48,6 +48,7 @@ import { LANG_NAMES, type Card, type Lang } from '../types';
 import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
 import { COPY_LIMIT, fitsCopyLimit } from '../utils/deckRules';
 import { ensureDetails, skipDetails } from '../utils/details';
+import { withFoils } from '../utils/finishes';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -371,9 +372,11 @@ export function ExploreScreen() {
   }, [query, openSet, db, cardLang, fKey, everywhere ? own : '']);
 
   // The details arrive in the store as they are read: the list is judged with what is known now.
-  const known = useStore((s) => (narrowed ? s.cards : null));
+  // Outside a deck the finishes of each card are shown too, and they are known once the card was read.
+  const foils = !deckId;
+  const known = useStore((s) => (narrowed || foils ? s.cards : null));
   const { listed, unread } = useMemo(() => {
-    if (!narrowed || !known) return { listed: results, unread: [] as Card[] };
+    if (!narrowed || !known) return { listed: known ? results.map((r) => (known[r.id]?.variants ? known[r.id] : r)) : results, unread: [] as Card[] };
     const ok: Card[] = [];
     const wait: Card[] = [];
     // What the database already narrowed is trusted until the card says otherwise. What it cannot
@@ -406,6 +409,16 @@ export function ExploreScreen() {
     ensureDetails(need, () => setReading(false), true);
   }, [unread]);
   useEffect(readNow, [readNow]);
+  // Which finishes each card came in is in its details: the cards in sight are read once.
+  const foilsAsked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!foils || loading) return;
+    const need = listed.filter((c) => !c.db && !c.origin && !c.variants && !foilsAsked.current.has(c.id));
+    if (!need.length) return;
+    for (const c of need) foilsAsked.current.add(c.id);
+    ensureDetails(need);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foils, loading, listed.map((c) => c.id).join(',')]);
 
   // Language a copy of this card gets: the one chosen here, or the one of the database it came from.
   const langOf = (c: Card): Lang | undefined => {
@@ -479,10 +492,13 @@ export function ExploreScreen() {
     } else if (quick) {
       const cur = idx.get(c.id)?.qty ?? 0;
       keepPrint(c);
+      if (c.origin) useStore.getState().upsertCards([c]);
       useStore.getState().addOwned(c.id, langOf(c) ?? defaultLang, 1);
       toast(`${localName(c)}: tenho ${cur + 1}${langOf(c) ? ` (${langOf(c)})` : ''}`);
     } else {
       keepPrint(c);
+      // The page of a finish, and the ones the arrows go on to, need the prints in the store.
+      useStore.getState().upsertCards(shown.filter((x) => x.origin));
       nav.navigate('Card', { cardId: c.id, lang: langOf(c), around });
     }
   };
@@ -501,7 +517,9 @@ export function ExploreScreen() {
 
   // Normal basic Energy counts as owned without being marked.
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
-  const kept = own === 'all' ? listed : listed.filter((c) => (own === 'have' ? has(c) : !has(c)));
+  // As in TCG Live, the foil and reverse foil of a card are cards of their own, beside it.
+  const every = useMemo(() => (foils ? withFoils(listed) : listed), [foils, listed]);
+  const kept = own === 'all' ? every : every.filter((c) => (own === 'have' ? has(c) : !has(c)));
   const shown = useMemo(() => {
     if (order === 'default') return kept;
     const by: Record<Exclude<Order, 'default'>, (a: Card, b: Card) => number> = {
@@ -515,7 +533,7 @@ export function ExploreScreen() {
   }, [kept.map((c) => c.id).join(','), order, idx]);
   // The card page can go on to the next card of what is listed here.
   const around = shown.map((c) => c.id);
-  const haveCount = listed.filter(has).length;
+  const haveCount = every.filter(has).length;
   const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet && !active;
   const chosen = activeCardFilters(f);
@@ -642,7 +660,7 @@ export function ExploreScreen() {
       ) : null}
       {!browsing ? (
         <View style={{ gap: 10 }}>
-          {inSet && !loading && listed.length ? <ProgressBar value={haveCount} total={listed.length} /> : null}
+          {inSet && !loading && every.length ? <ProgressBar value={haveCount} total={every.length} /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
@@ -920,7 +938,6 @@ export function ExploreScreen() {
                 card={item}
                 width={w}
                 owned={idx.get(item.id)?.qty}
-                foil={idx.get(item.id)?.foil}
                 // Inside an expansion, missing cards are faded so the owned ones stand out.
                 dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}

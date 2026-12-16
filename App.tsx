@@ -28,6 +28,7 @@ import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
 import { movedFromOldStorage, onSaveError } from './src/store/storage';
+import { splitFoilCopies } from './src/utils/finishes';
 import { strayPrints } from './src/utils/prints';
 import { exportBackupZip } from './src/utils/backup';
 import { strayIds } from './src/utils/recover';
@@ -132,6 +133,18 @@ export default function App() {
     const run = () => {
       if (!useStore.persist.hasHydrated() || !useQuotes.persist.hasHydrated()) return;
       if (movedFromOldStorage(useQuotes.persist.getOptions().name ?? '')) useQuotes.setState({});
+      if (!useStore.getState().settings.foilsSplit) {
+        // Foil copies counted inside a card (version 1.32) become copies of the card of their finish.
+        const split = splitFoilCopies(useStore.getState().owned, useStore.getState().cards);
+        if (split) {
+          useStore.getState().upsertCards(split.cards);
+          useStore.setState((s) => ({
+            owned: split.owned,
+            states: { ...Object.fromEntries(split.cards.map((c) => [c.id, { want: 0, lists: [], addedAt: Date.now() }])), ...s.states },
+          }));
+        }
+        useStore.getState().setSettings({ foilsSplit: true });
+      }
       if (!useStore.getState().settings.printsChecked) {
         for (const id of strayPrints(useQuotes.getState().prints, useStore.getState().owned)) useQuotes.getState().setPrint(id);
         useStore.getState().setSettings({ printsChecked: true });

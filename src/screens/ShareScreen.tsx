@@ -18,6 +18,7 @@ import type { Card, ShareField, ShareTextMode } from '../types';
 import { ensureDetails } from '../utils/details';
 import { shareCardPhoto } from '../utils/sharePhoto';
 import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, offerDetails, plainList, simpleList } from '../utils/format';
+import { printName } from '../utils/finishes';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -309,7 +310,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                       {pages.length > 1
                         ? `Imagem ${pi + 1} de ${pages.length} · ${count(entries.length, 'carta', 'cartas')}`
                         : single
-                          ? [local.setName(entries[0].card.setId, entries[0].card.setName), entries[0].card.stamp].filter(Boolean).join(' · ')
+                          ? [local.setName(entries[0].card.setId, entries[0].card.setName), printName(entries[0].card)].filter(Boolean).join(' · ')
                           : `${entries.reduce((a, e) => a + e.qty, 0)} cartas · ${entries.length} diferentes`}
                     </Text>
                   </View>

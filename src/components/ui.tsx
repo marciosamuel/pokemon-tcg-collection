@@ -17,7 +17,7 @@ import { useCardLang, useLocalName } from '../local';
 import { chip, onColor, typeColor, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
-import { stampShort } from '../utils/stamps';
+import { printLabel } from '../utils/finishes';
 import { isBasicEnergy } from '../utils/cardFilters';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
@@ -389,7 +389,6 @@ function Marker({ label, value, bg, fg }: { label: string; value: number | strin
 export function CardTile({
   card,
   owned,
-  foil,
   want,
   trade,
   dim,
@@ -402,8 +401,6 @@ export function CardTile({
   /** One more line under the card, e.g. the database a search result came from. */
   note?: string;
   owned?: number;
-  /** How many of the owned copies are foil or reverse foil. */
-  foil?: number;
   want?: number;
   /** Copies offered for trade or sale. */
   trade?: number;
@@ -417,6 +414,7 @@ export function CardTile({
   const name = useLocalName(card);
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card);
+  const label = printLabel(card);
   const tint = card.category === 'Trainer' || card.category === 'Energy' ? undefined : typeColor(card.types?.[0]);
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
@@ -424,7 +422,6 @@ export function CardTile({
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {endless || owned ? <Marker label="Tenho" value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
-          {foil ? <Marker label="Foil" value={foil} bg="#FFD23F" fg="#0A0F1F" /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>
@@ -440,10 +437,10 @@ export function CardTile({
         {cardCode(card)}
         {card.regulationMark ? ` · ${card.regulationMark}` : ''}
       </Text>
-      {/* A stamped print looks like its original, so the stamp is written under it. */}
-      {note || card.stamp ? (
-        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '600', color: p.link }}>
-          {note ?? stampShort(card.stamp!)}
+      {/* A foil or stamped print looks like its original, so what sets it apart is written under it. */}
+      {note || label ? (
+        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', color: card.foil && !note ? (p.dark ? '#FFD23F' : '#9A6B00') : p.link }}>
+          {note ?? label}
         </Text>
       ) : null}
     </Pressable>
