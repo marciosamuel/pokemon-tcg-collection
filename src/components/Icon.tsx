@@ -31,6 +31,7 @@ const map = {
   chevron: 'chevron-right',
   chevronLeft: 'chevron-left',
   back: 'arrow-left',
+  up: 'arrow-up',
   tag: 'tag',
   star: 'star',
   dollar: 'dollar-sign',

@@ -1,6 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listSets } from '../api/tcgdex';
@@ -15,7 +15,8 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { usePalette } from '../theme';
 import type { SortKey, ViewKey } from '../types';
-import { countCardFilters } from '../utils/cardFilters';
+import { countCardFilters, readsCards } from '../utils/cardFilters';
+import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { ensureDetails } from '../utils/details';
 import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from '../utils/exportList';
 import { count, isEnergySet, isPromoSet, ligaShoppingList } from '../utils/format';
@@ -40,6 +41,12 @@ export function CollectionScreen() {
   const [sort, setSort] = useState<SortKey>('name');
   const [groupBySet, setGroupBySet] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const gridRef = useRef<FlatList<ViewItem>>(null);
+  const sectionsRef = useRef<SectionList<any, any>>(null);
+  const top = useScrollTop();
+  const resetTop = top.reset;
+  // Grouping swaps the list for another one, which starts at its top.
+  useEffect(resetTop, [resetTop, groupBySet]);
   const order = useSetOrder();
   const allSets = useSets();
   const setTotals = useMemo(() => new Map(allSets.map((s) => [s.id, s.cardCount?.total ?? 0])), [allSets]);
@@ -63,11 +70,11 @@ export function CollectionScreen() {
   const totalCopies = items.reduce((a, b) => a + (view === 'want' ? b.want : view === 'trade' ? b.trade : b.owned), 0);
   const cardFilters = countCardFilters(filters);
   const activeFilters = filters.langs.length + filters.sets.length + filters.marks.length + cardFilters;
-  // The filters read what only the details of a card tell (type, stage, energy of the attacks).
-  const wantCosts = filters.costs.length > 0;
+  // The filters read what only the details of a card tell (type, stage, attacks, Ability, retreat).
+  const wantPlay = readsCards(filters);
   useEffect(() => {
-    if (cardFilters) ensureDetails(all.map((i) => i.card), undefined, wantCosts);
-  }, [cardFilters, wantCosts, all]);
+    if (cardFilters) ensureDetails(all.map((i) => i.card), undefined, wantPlay);
+  }, [cardFilters, wantPlay, all]);
   const currentList = view.startsWith('list:') ? lists.find((l) => l.id === view.slice(5)) : undefined;
   const canShare = view !== 'all' && items.length > 0;
 
@@ -261,12 +268,19 @@ export function CollectionScreen() {
   );
 
   const common = { contentContainerStyle: { padding: 20, paddingTop: insets.top + 16, paddingBottom: 40 } };
+  const toTop = () => {
+    gridRef.current?.scrollToOffset({ offset: 0, animated: true });
+    sectionsRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true });
+  };
 
   return (
     <Screen>
       {groupBySet ? (
         <SectionList
           {...common}
+          ref={sectionsRef}
+          onScroll={top.onScroll}
+          scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           sections={sections}
           keyExtractor={(row) => row.map((r) => r.card.id).join()}
@@ -295,6 +309,9 @@ export function CollectionScreen() {
       ) : (
         <FlatList
           {...common}
+          ref={gridRef}
+          onScroll={top.onScroll}
+          scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           data={items}
           key={`grid-${COLS}`}
@@ -307,6 +324,8 @@ export function CollectionScreen() {
           renderItem={({ item }) => tile(item)}
         />
       )}
+      {/* Over the list, and above the bar of the cards being chosen when it is there. */}
+      <ScrollTopButton visible={top.far} onPress={toTop} bottom={picked ? 84 : 16} />
       {picked ? (
         // While choosing, the bar keeps the count and the way out in reach of the thumb.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderTopColor: p.border, backgroundColor: p.surface }}>

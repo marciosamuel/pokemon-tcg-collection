@@ -35,6 +35,11 @@ export type Card = {
   stage?: string;
   /** Energy types the attacks of a Pokémon ask for; empty when it has no attack with a cost. */
   costs?: string[];
+  /** How a Pokémon plays, kept for the filters: whether it has an Ability, its retreat cost (0 when free), what it is weak to, its HP. */
+  ability?: boolean;
+  retreat?: number;
+  weak?: string[];
+  hp?: number;
   trainerType?: string;
   energyType?: string;
   dexId?: number[];

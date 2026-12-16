@@ -402,6 +402,7 @@ export async function refreshClassicCards(cards: Card[]): Promise<Card[]> {
 }
 
 export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'): Card {
+  const pokemon = toCategory(d.category) === 'Pokemon';
   return {
     ...(db !== 'en' ? { db } : null),
     id: d.id,
@@ -416,7 +417,15 @@ export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'
     rarity: d.rarity,
     types: d.types,
     stage: d.stage,
-    costs: toCategory(d.category) === 'Pokemon' ? Array.from(new Set((d.attacks ?? []).flatMap((a) => a.cost ?? []))) : undefined,
+    ...(pokemon
+      ? {
+          costs: Array.from(new Set((d.attacks ?? []).flatMap((a) => a.cost ?? []))),
+          ability: (d.abilities ?? []).length > 0,
+          retreat: d.retreat ?? 0,
+          weak: (d.weaknesses ?? []).map((w) => w.type).filter((t): t is string => !!t),
+          hp: typeof d.hp === 'number' ? d.hp : parseInt(String(d.hp ?? ''), 10) || undefined,
+        }
+      : null),
     trainerType: d.trainerType,
     energyType: d.energyType,
     dexId: d.dexId,

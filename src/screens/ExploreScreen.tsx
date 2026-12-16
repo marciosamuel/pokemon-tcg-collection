@@ -30,6 +30,7 @@ import { findEverywhere, type PrintHit } from '../api/printed';
 import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../components/CardFilterSheet';
 import { Icon } from '../components/Icon';
 import { LigaNames, lastLigaText, ligaPrintSearch } from '../components/LigaAuto';
+import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SerieTile } from '../components/SerieTile';
 import { SetTile } from '../components/SetTile';
@@ -40,7 +41,7 @@ import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '..
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
-import { countCardFilters, filterParams, isEx, isMega, noCardFilters, passes, type CardFilters } from '../utils/cardFilters';
+import { countCardFilters, filterParams, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
 import { ensureDetails, skipDetails } from '../utils/details';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -358,9 +359,9 @@ export function ExploreScreen() {
     if (!narrowed || !known) return { listed: results, unread: [] as Card[] };
     const ok: Card[] = [];
     const wait: Card[] = [];
-    // What the database already narrowed is trusted until the card says otherwise. The energy of
-    // the attacks is the one thing it cannot be asked, so that always waits for the card.
-    const trusted = narrowed === 'server' && !f.costs.length;
+    // What the database already narrowed is trusted until the card says otherwise. What it cannot
+    // be asked for sure (attacks, Ability, retreat, weakness, HP, rarity) always waits for the card.
+    const trusted = narrowed === 'server' && !readsCards(f);
     for (const r of results) {
       const c = known[r.id] ?? r;
       const verdict = passes(c, f);
@@ -617,7 +618,7 @@ export function ExploreScreen() {
               {reading ? <ActivityIndicator size="small" color={p.link} /> : null}
               <Muted style={{ fontSize: 12, flex: 1 }}>
                 {reading
-                  ? `Lendo ${f.costs.length ? 'os ataques' : 'os dados'} das cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
+                  ? `Lendo as cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
                   : `Não consegui ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
               </Muted>
               {!reading ? (
@@ -634,7 +635,9 @@ export function ExploreScreen() {
           ) : null}
           {everywhere && !loading && total > results.length ? (
             <Muted style={{ fontSize: 12 }}>
-              Esses filtros acham {total} cartas. Aqui estão as {results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.
+              {readsCards(f)
+                ? `Olhei as ${results.length} cartas mais novas de ${total}. Escolha também tipo, estágio ou Standard, ou digite um nome, para chegar nas outras.`
+                : `Esses filtros acham ${total} cartas. Aqui estão as ${results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.`}
             </Muted>
           ) : null}
           {!picker ? (
@@ -648,6 +651,13 @@ export function ExploreScreen() {
       )}
     </View>
   );
+
+  // One list is on the screen at a time (series, expansions or cards): the button serves whichever it is.
+  const listRef = useRef<FlatList<any>>(null);
+  const top = useScrollTop();
+  const resetTop = top.reset;
+  useEffect(resetTop, [resetTop, browsing, openSerie, openSet]);
+  const topButton = <ScrollTopButton visible={top.far} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />;
 
   const filterSheet = (
     <CardFilterSheet
@@ -693,6 +703,9 @@ export function ExploreScreen() {
         {filterSheet}
         <FlatList
           key="sets"
+          ref={listRef}
+          onScroll={top.onScroll}
+          scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
           data={openSerie ? openSerie.sets : sets}
@@ -725,6 +738,7 @@ export function ExploreScreen() {
             />
           )}
         />
+        {topButton}
       </Screen>
     );
   }
@@ -736,6 +750,9 @@ export function ExploreScreen() {
       {ask?.state === 'reading' ? <LigaNames print={ask.print} onDone={onLiga} /> : null}
       <FlatList
         key="results"
+        ref={listRef}
+        onScroll={top.onScroll}
+        scrollEventThrottle={top.scrollEventThrottle}
         style={{ flex: 1 }}
         contentContainerStyle={pad}
         data={shown}
@@ -852,6 +869,7 @@ export function ExploreScreen() {
           );
         }}
       />
+      {topButton}
     </Screen>
   );
 }

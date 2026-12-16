@@ -2,6 +2,7 @@ import { fetchCard, type CardDb } from '../api/tcgdex';
 import { restamp } from './stamps';
 import { useStore } from '../store';
 import type { Card } from '../types';
+import { knowsPlay } from './cardFilters';
 
 let running = false;
 const queue = new Map<string, Card>();
@@ -13,15 +14,16 @@ export function skipDetails(ids: Iterable<string>) {
   for (const id of ids) queue.delete(id);
 }
 
-/** Cards saved before the app kept the energy of the attacks have their details read once more. */
-export const lacksCosts = (c: Card): boolean => !c.detailed || (c.category === 'Pokemon' && !c.costs);
+/** Cards saved before the app kept how a Pokémon plays have their details read once more. */
+export const lacksPlay = (c: Card): boolean => !c.detailed || (c.category === 'Pokemon' && !knowsPlay(c));
 
 /**
  * Fetch full details (category, mark, dex, types, attack costs) for cards missing them, in the
- * background. With `costs`, a card whose details are known but not the energy of its attacks is read too.
+ * background. With `play`, a card whose details are known but not how it plays (attack costs, Ability, retreat,
+ * weakness, HP) is read too.
  */
-export function ensureDetails(cards: Card[], onDone?: () => void, costs = false) {
-  for (const c of cards) if (costs ? lacksCosts(c) : !c.detailed) queue.set(c.id, c);
+export function ensureDetails(cards: Card[], onDone?: () => void, play = false) {
+  for (const c of cards) if (play ? lacksPlay(c) : !c.detailed) queue.set(c.id, c);
   if (onDone) waiting.push(onDone);
   if (running) return;
   running = true;

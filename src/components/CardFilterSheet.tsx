@@ -1,13 +1,17 @@
 import React from 'react';
 import { View } from 'react-native';
 import { TYPE_COLORS } from '../theme';
-import { CATEGORIES, STAGES, countCardFilters, noCardFilters, type CardFilters } from '../utils/cardFilters';
+import { CATEGORIES, ENERGIES, HP_RANGES, RARITIES, STAGES, TRAINERS, countCardFilters, noCardFilters, type CardFilters } from '../utils/cardFilters';
 import { Sheet } from './Sheet';
 import { Button, Chip, H2, Muted } from './ui';
 
 export type OwnFilter = 'all' | 'have' | 'missing';
 
-const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+const toggle = <T,>(arr: T[], v: T): T[] => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+const RETREATS = [0, 1, 2, 3, 4];
+const retreatLabel = (n: number) => (n === 4 ? '4 ou mais' : String(n));
+// What a Pokémon can be weak to.
+const WEAK_TYPES = TYPE_COLORS.filter((t) => t.key !== 'Colorless');
 
 /** One group of choices of a filter panel: what it is about and its chips. */
 export function FilterRow({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -34,17 +38,51 @@ export function CardFilterRows({ filters, onChange }: { filters: CardFilters; on
           <Chip key={t.key} compact label={t.label} dot={t.color} accessibilityLabel={`Pokémon de ${t.label}`} active={filters.types.includes(t.key)} onPress={() => onChange({ ...filters, types: toggle(filters.types, t.key) })} />
         ))}
       </FilterRow>
-      <FilterRow title="Energia que os ataques pedem">
-        {TYPE_COLORS.map((t) => (
-          <Chip key={t.key} compact label={t.label} dot={t.color} accessibilityLabel={`Ataque com ${t.label}`} active={filters.costs.includes(t.key)} onPress={() => onChange({ ...filters, costs: toggle(filters.costs, t.key) })} />
-        ))}
-      </FilterRow>
       <FilterRow title="Estágio">
         {STAGES.map(([k, label]) => (
           <Chip key={k} label={label} active={filters.stages.includes(k)} onPress={() => onChange({ ...filters, stages: toggle(filters.stages, k) })} />
         ))}
         <Chip label="Mega" active={filters.mega} onPress={() => onChange({ ...filters, mega: !filters.mega })} />
         <Chip label="ex" accessibilityLabel="Pokémon ex" active={filters.ex} onPress={() => onChange({ ...filters, ex: !filters.ex })} />
+      </FilterRow>
+      <FilterRow title="Habilidade">
+        <Chip label="Com habilidade" active={filters.ability === 'with'} onPress={() => onChange({ ...filters, ability: filters.ability === 'with' ? '' : 'with' })} />
+        <Chip label="Sem habilidade" active={filters.ability === 'without'} onPress={() => onChange({ ...filters, ability: filters.ability === 'without' ? '' : 'without' })} />
+      </FilterRow>
+      <FilterRow title="Custo de recuo">
+        {RETREATS.map((n) => (
+          <Chip key={n} compact label={retreatLabel(n)} accessibilityLabel={`Recuo ${retreatLabel(n)}`} active={filters.retreats.includes(n)} onPress={() => onChange({ ...filters, retreats: toggle(filters.retreats, n) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="PS">
+        {HP_RANGES.map((r) => (
+          <Chip key={r.key} compact label={r.label} accessibilityLabel={`PS ${r.label}`} active={filters.hp.includes(r.key)} onPress={() => onChange({ ...filters, hp: toggle(filters.hp, r.key) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="Energia que os ataques pedem">
+        {TYPE_COLORS.map((t) => (
+          <Chip key={t.key} compact label={t.label} dot={t.color} accessibilityLabel={`Ataque com ${t.label}`} active={filters.costs.includes(t.key)} onPress={() => onChange({ ...filters, costs: toggle(filters.costs, t.key) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="Fraqueza">
+        {WEAK_TYPES.map((t) => (
+          <Chip key={t.key} compact label={t.label} dot={t.color} accessibilityLabel={`Fraco a ${t.label}`} active={filters.weak.includes(t.key)} onPress={() => onChange({ ...filters, weak: toggle(filters.weak, t.key) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="Treinador">
+        {TRAINERS.map((t) => (
+          <Chip key={t.key} label={t.label} active={filters.trainers.includes(t.key)} onPress={() => onChange({ ...filters, trainers: toggle(filters.trainers, t.key) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="Carta de Energia">
+        {ENERGIES.map(([k, label]) => (
+          <Chip key={k} label={label} accessibilityLabel={`Energia ${label}`} active={filters.energies.includes(k)} onPress={() => onChange({ ...filters, energies: toggle(filters.energies, k) })} />
+        ))}
+      </FilterRow>
+      <FilterRow title="Raridade">
+        {RARITIES.map((r) => (
+          <Chip key={r.key} compact label={r.label} active={filters.rarities.includes(r.key)} onPress={() => onChange({ ...filters, rarities: toggle(filters.rarities, r.key) })} />
+        ))}
       </FilterRow>
       <FilterRow title="Formato">
         <Chip label="Legais no Standard" active={filters.standard} onPress={() => onChange({ ...filters, standard: !filters.standard })} />
@@ -63,6 +101,13 @@ export function activeCardFilters(f: CardFilters): { key: string; label: string;
     ...f.stages.map((k) => ({ key: `s:${k}`, label: STAGES.find(([x]) => x === k)?.[1] ?? k, without: { ...f, stages: f.stages.filter((x) => x !== k) } })),
     ...(f.mega ? [{ key: 'mega', label: 'Mega', without: { ...f, mega: false } }] : []),
     ...(f.ex ? [{ key: 'ex', label: 'ex', without: { ...f, ex: false } }] : []),
+    ...(f.ability ? [{ key: 'ability', label: f.ability === 'with' ? 'Com habilidade' : 'Sem habilidade', without: { ...f, ability: '' as const } }] : []),
+    ...f.retreats.map((n) => ({ key: `r:${n}`, label: `Recuo ${retreatLabel(n)}`, without: { ...f, retreats: f.retreats.filter((x) => x !== n) } })),
+    ...f.hp.map((k) => ({ key: `h:${k}`, label: `PS ${(HP_RANGES.find((r) => r.key === k)?.label ?? k).toLowerCase()}`, without: { ...f, hp: f.hp.filter((x) => x !== k) } })),
+    ...f.weak.map((k) => ({ key: `w:${k}`, label: `Fraco a ${type(k)?.label ?? k}`, dot: type(k)?.color, without: { ...f, weak: f.weak.filter((x) => x !== k) } })),
+    ...f.trainers.map((k) => ({ key: `tr:${k}`, label: TRAINERS.find((t) => t.key === k)?.label ?? k, without: { ...f, trainers: f.trainers.filter((x) => x !== k) } })),
+    ...f.energies.map((k) => ({ key: `e:${k}`, label: `Energia ${(ENERGIES.find(([x]) => x === k)?.[1] ?? k).toLowerCase()}`, without: { ...f, energies: f.energies.filter((x) => x !== k) } })),
+    ...f.rarities.map((k) => ({ key: `ra:${k}`, label: RARITIES.find((r) => r.key === k)?.label ?? k, without: { ...f, rarities: f.rarities.filter((x) => x !== k) } })),
     ...(f.standard ? [{ key: 'std', label: 'Standard', without: { ...f, standard: false } }] : []),
   ];
 }

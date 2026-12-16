@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
 import { samePrints } from '../api/samePrints';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
+import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { Sheet, SheetAction } from '../components/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
 import { useDeckUsage, useGridWidth, useOwnedIndex, type DeckUse } from '../hooks';
@@ -33,6 +34,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const idx = useOwnedIndex();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
   const tileW = useGridWidth(3, 20, 10);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const top = useScrollTop();
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
@@ -251,7 +254,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
           color={color}
           art={<DeckArt card={cover} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
@@ -475,6 +478,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           ) : null}
         </View>
       </ScrollView>
+      <ScrollTopButton visible={top.far} onPress={() => scroller.current?.scrollTo({ y: 0, animated: true })} />
       <Sheet visible={!!openRow} onClose={() => setOpen(null)}>
         {openRow ? (
           <View style={{ gap: 6 }}>

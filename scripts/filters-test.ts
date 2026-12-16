@@ -1,6 +1,6 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
-import { filterParams, inStandard, isEx, isMega, noCardFilters, passes } from '../src/utils/cardFilters';
+import { filterParams, inStandard, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -11,7 +11,7 @@ const check = (name: string, got: unknown, want: unknown) => {
 
 const base = { setId: 'me05', setCode: 'DLR', number: '1' };
 const brief: Card = { ...base, id: 'a', name: 'Hydreigon ex' };
-const hydreigon: Card = { ...brief, category: 'Pokemon', types: ['Dragon'], stage: 'Stage2', costs: ['Psychic', 'Darkness'], regulationMark: 'J', detailed: true };
+const hydreigon: Card = { ...brief, category: 'Pokemon', types: ['Dragon'], stage: 'Stage2', costs: ['Psychic', 'Darkness'], ability: false, retreat: 3, weak: ['Fighting'], hp: 160, regulationMark: 'J', detailed: true };
 const old: Card = { ...hydreigon, costs: undefined };
 const ball: Card = { ...base, id: 'b', name: 'Ultra Ball', category: 'Trainer', regulationMark: 'J', detailed: true };
 const energy: Card = { ...base, id: 'c', name: 'Basic Water Energy', category: 'Energy', energyType: 'Normal', detailed: true };
@@ -38,4 +38,22 @@ check('the energy of the attacks only says "Pokémon"', filterParams(f({ costs: 
 check('Mega as a rough cut of the name', filterParams(f({ mega: true, ex: true })), 'category=Pokemon&name=mega');
 check('with a name typed, the name is left alone', filterParams(f({ ex: true, categories: ['Pokemon'] }), true), 'category=Pokemon');
 check('Standard by the marks', filterParams(f({ standard: true })).startsWith('regulationMark=H%7C'), true);
+const umbreon: Card = { ...base, id: 'u', name: 'Umbreon', category: 'Pokemon', types: ['Darkness'], stage: 'Stage1', costs: ['Darkness'], ability: true, retreat: 0, weak: ['Grass'], hp: 110, rarity: 'Illustration rare', detailed: true };
+const heavy: Card = { ...hydreigon, retreat: 5, rarity: 'Double rare' };
+const before: Card = { ...hydreigon, retreat: undefined };
+check('a card saved without how it plays is read again', [passes(before, f({ ability: 'with' })), passes(before, f({ retreats: [3] })), passes(before, f({ costs: ['Psychic'] }))], [undefined, undefined, undefined]);
+check('ability', [passes(umbreon, f({ ability: 'with' })), passes(umbreon, f({ ability: 'without' })), passes(heavy, f({ ability: 'without' }))], [true, false, true]);
+check('retreat, with "4 or more"', [passes(umbreon, f({ retreats: [0] })), passes(umbreon, f({ retreats: [1, 2] })), passes(heavy, f({ retreats: [4] })), passes(heavy, f({ retreats: [3] }))], [true, false, true, false]);
+check('weakness', [passes(heavy, f({ weak: ['Fighting'] })), passes(umbreon, f({ weak: ['Fighting'] }))], [true, false]);
+check('HP ranges', [passes(umbreon, f({ hp: ['mid'] })), passes(umbreon, f({ hp: ['low', 'top'] })), passes(heavy, f({ hp: ['high'] }))], [true, false, true]);
+check('rarity by group', [rarityOf('Special illustration rare'), rarityOf('Illustration Rare'), rarityOf('Mega Hyper Rare'), rarityOf('Uncommon'), rarityOf('Common'), rarityOf('Rare Holo'), rarityOf('ACE SPEC Rare'), rarityOf('Shiny Ultra Rare'), rarityOf(undefined)], ['special', 'illustration', 'hyper', 'uncommon', 'common', 'rare', 'ace', 'shiny', undefined]);
+check('rarity as a filter', [passes(umbreon, f({ rarities: ['illustration'] })), passes(umbreon, f({ rarities: ['special', 'double'] })), passes(brief, f({ rarities: ['double'] }))], [true, false, undefined]);
+const boss: Card = { ...ball, id: 'e', name: "Boss's Orders", trainerType: 'Supporter' };
+const tool: Card = { ...ball, id: 'g', name: "Hero's Cape", trainerType: 'Tool' };
+check('kind of Trainer', [passes(boss, f({ trainers: ['supporter'] })), passes(boss, f({ trainers: ['item', 'tool'] })), passes(tool, f({ trainers: ['tool'] })), passes(hydreigon, f({ trainers: ['item'] }))], [true, false, true, false]);
+check('kind of Energy', [passes(energy, f({ energies: ['basic'] })), passes(special, f({ energies: ['basic'] })), passes(special, f({ energies: ['special'] })), passes(ball, f({ energies: ['basic'] }))], [true, false, true, false]);
+check('which filters wait for the card', [readsCards(f({ types: ['Water'], trainers: ['item'] })), readsCards(f({ ability: 'with' })), readsCards(f({ rarities: ['rare'] })), readsCards(f({ retreats: [0] }))], [false, true, true, true]);
+check('rough cuts for the database', filterParams(f({ ability: 'with', hp: ['high'], rarities: ['illustration', 'special'] })), 'category=Pokemon&rarity=illustration%20rare%7Cspecial%20illustration&abilities=notnull%3A&hp=gte%3A121');
+check('retreat and weakness are not asked to the database', filterParams(f({ retreats: [2], weak: ['Fire'], ability: 'without' })), 'category=Pokemon');
+check('Trainer and Energy kinds for the database', [filterParams(f({ trainers: ['item', 'tool'] })), filterParams(f({ energies: ['basic'] })), filterParams(f({ energies: ['basic', 'special'] })), filterParams(f({ hp: ['low'] }))], ['category=Trainer&trainerType=item%7Ctool', 'category=Energy&energyType=not%3Aspecial', 'category=Energy', 'category=Pokemon&hp=lte%3A70']);
 if (failed) process.exit(1);

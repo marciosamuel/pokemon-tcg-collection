@@ -1,9 +1,7 @@
-Filtros na busca, como no montador de decks do TCG Live.
+Mais filtros e botão de voltar ao topo.
 
-- Na aba Buscar, o botão ao lado do campo abre os filtros: tipo de carta, tipo do Pokémon, energia que os ataques pedem, Básico, Estágio 1, Estágio 2, Mega, ex, legais no Standard e tenho ou não tenho
-- Os filtros sozinhos procuram na base inteira (por exemplo: Água, Estágio 2, Standard). Também valem dentro de uma expansão e junto com um nome digitado
-- Os filtros ligados ficam à vista embaixo do campo, e um toque tira cada um
-- Na Coleção, "Ordenar e filtrar" ganhou os mesmos filtros
-- O filtro pela energia dos ataques lê carta por carta, então a lista vai enchendo aos poucos na primeira vez
+- Filtros novos na Buscar e na Coleção: com ou sem habilidade, custo de recuo (0 a 4 ou mais), PS, fraqueza, tipo de Treinador (Item, Apoiador, Estádio, Ferramenta), Energia básica ou especial e raridade
+- Habilidade, recuo, PS, fraqueza e raridade são lidos carta por carta, então a lista vai enchendo aos poucos na primeira vez
+- Botão de voltar ao topo nas listas longas da Buscar, da Coleção e do deck: aparece depois de rolar
 
-Da 1.29.3, para quem pulou: a busca acha sem acento ("pocao" acha "Poção").
+Da 1.30.0, para quem pulou: filtros por tipo, energia dos ataques, estágio, Mega, ex, Standard e tenho ou não tenho.
