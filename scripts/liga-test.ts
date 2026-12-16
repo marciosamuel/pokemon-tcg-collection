@@ -3,7 +3,7 @@
 import type { Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/utils/format';
 import { strayPrints } from '../src/utils/prints';
-import { ligaSummary, priceFor } from '../src/utils/ligaPage';
+import { ligaSummary, priceFor, pricesFor } from '../src/utils/ligaPage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -57,6 +57,19 @@ eq('reverse foil copies', ligaSummary(page, 'reverse'), { min: 4, byCond: { NM: 
 const plainPage = 'Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40';
 eq('a page that names no finish is of the card', ligaSummary(plainPage), { min: 1.9, avg: 3.1, max: 9.9, byCond: { SP: 1.9, NM: 2.4 } });
 eq('a reverse foil is not read from such a page', ligaSummary(plainPage, 'reverse'), null);
+// The card page as it was in December 2026: a range per finish, then offers ending in "Comprar",
+// most of them with the price drawn as a picture (no price in the text).
+const offer = (cond: string, finish: string, prices: string[]) =>
+  `R\n#006\nEquilíbrio Perfeito\n${cond}\n${finish ? `${finish}\n` : ''}${prices.length ? prices.map((x) => `R$ ${x}\n`).join('') : 'R$\n \n \n'}de\n \nComprar\n`;
+const cardPage =
+  'Serperior (006/088)\nNM\nLISTA\nDE COMPRAS\nPreço Médio\nVer Mais\nN\nR$ 0,22\nR$ 0,45\nR$ 3,00\nF\nR$ 0,20\nR$ 0,94\nR$ 3,00\n' +
+  'Vendas nos Últimos 3 meses\nVer Mais\nR$ 0,20\nR$ 0,76\nR$ 4,90\nMarketplace\nFiltros\nLojas Vendendo\n' +
+  offer('NM', 'Foil', []) + offer('NM', '', ['0,26', '0,22']) + offer('NM', 'Reverse Foil', []) + offer('NM', 'Foil', ['0,30', '0,26']) +
+  offer('SP', '', ['0,15']) + offer('NM', 'Foil', ['0,35', '0,32']) + 'VER MAIS\nINSTITUCIONAL\n';
+eq('card page, normal copies', ligaSummary(cardPage), { min: 0.22, avg: 0.45, max: 3, byCond: { NM: 0.22, SP: 0.15 } });
+eq('card page, foil copies', ligaSummary(cardPage, 'holo'), { min: 0.2, avg: 0.94, max: 3, byCond: { NM: 0.26 } });
+eq('card page without a reverse foil price', ligaSummary(cardPage, 'reverse'), null);
+eq('card page: only the prices of the finish', pricesFor(cardPage, 'holo').map((x) => `${x.label ?? x.cond} ${x.value}`), ['Menor 0.2', 'Médio 0.94', 'Maior 3', 'NM 0.26', 'NM 0.32']);
 eq('the price of the condition asked for', priceFor({ byCond: { NM: 2.4, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 2.4, cond: 'NM' });
 eq('with no offer in it, a better condition', priceFor({ byCond: { M: 5, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 5, cond: 'M' });
 eq('only worse conditions: the lowest of the page', priceFor({ byCond: { SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 1.9, cond: undefined });
