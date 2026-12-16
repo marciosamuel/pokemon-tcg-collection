@@ -23,12 +23,12 @@ export function stampShort(series: string): string {
   return /^pp\d+$/.test(slug) ? `Prize Pack ${slug.slice(2)}` : series;
 }
 
-export const stampedId = (originId: string, series: string) => `${originId}~${stampSlug(series)}`;
+export const stampedId = (originId: string, series: string, foil = false) => `${originId}~${stampSlug(series)}${foil ? 'f' : ''}`;
 
-/** The stamped print of a card: everything of the card, under its own id. */
-export function stampedCard(base: Card, series: string): Card {
+/** The stamped print of a card: everything of the card, under its own id. A Prize Pack prints some cards both plain and foil. */
+export function stampedCard(base: Card, series: string, foil = false): Card {
   const origin = base.origin ?? base.id;
-  return { ...base, id: stampedId(origin, series), origin, stamp: series };
+  return { ...base, id: stampedId(origin, series, foil), origin, stamp: series, foil: foil ? 'holo' : undefined };
 }
 
 /** Fresh data of the original card, kept under the identity of its stamped print. */

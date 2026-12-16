@@ -100,7 +100,8 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
   const asked = u.searchParams.get('srsearch') ?? '';
   const prize = 'Play! Pokémon Prize Pack Series Nine (TCG)';
   const lists = {
-    [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{setlist/footer}}',
+    [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 062/217|I|{{TCG ID|Delta Reign|Sableye|62}}|Darkness||Common|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolNowhere.png|x18px|link=Nowhere (TCG)]] 001/100|I|{{TCG ID|Nowhere|Missingno|1}}|Colorless||Common|Standard Set}}\n{{setlist/footer}}',
+    'Play! Pokémon Prize Pack Series Eight (TCG)': '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 063/217|H|{{TCG ID|Delta Reign|Umbreon|63}}|Darkness||Rare|Standard Set Foil}}\n{{setlist/footer}}',
     'Terastal Gathering (ATCG)': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}',
   };
   const body = u.searchParams.get('list') === 'search'
@@ -797,7 +798,8 @@ await step('22-series', async () => {
   if (await page.getByText(/· 250 cartas$/).filter({ visible: true }).count()) throw new Error('expansions listed beside the series');
   // The series of the newest expansion comes first, whatever the order the database lists them in.
   const rows = await page.getByLabel(/^Abrir a série /).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  if (rows[0] !== 'Abrir a série Celebrations' || rows[1] !== 'Abrir a série Megaevolução' || rows.length !== 2) throw new Error('series order: ' + rows.join(' | '));
+  // The Prize Packs come after the expansions.
+  if (rows[0] !== 'Abrir a série Celebrations' || rows[1] !== 'Abrir a série Megaevolução' || rows[2] !== 'Abrir a série Play! Pokémon Prize Pack' || rows.length !== 3) throw new Error('series order: ' + rows.join(' | '));
   await shot('22-series-list');
   await tapSeen('Megaevolução'); await seen(/· 250 cartas$/).waitFor(); await seen('Toque numa expansão para abrir. Segure para mais opções.').waitFor();
   if (await page.getByText(/· 4 cartas$/).filter({ visible: true }).count()) throw new Error('expansion of another series listed');
@@ -1128,6 +1130,22 @@ await step('33-type-bar', async () => {
   if (await absols()) throw new Error('with Dragon chosen, Absol should leave the collection');
   await shot('33-type-collection');
   await mine.click(); await seen('Absol').first().waitFor();
+});
+
+await step('34-prize-packs', async () => {
+  // Each Prize Pack series is a collection of its own, with the stamped prints of the cards it reprinted.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Toque numa', false).waitFor();
+  if (await seen('Séries').count()) { await seen('Play! Pokémon Prize Pack').waitFor({ timeout: 10000 }); await shot('34-prize-serie'); await tapSeen('Play! Pokémon Prize Pack'); }
+  await seen('Prize Pack 8').waitFor({ timeout: 10000 });
+  await tapSeen('Prize Pack 9'); await seen('Absol').first().waitFor({ timeout: 10000 });
+  await seen('2 cartas').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
+  await shot('34-prize-cards');
+  await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: tenho 1').waitFor();
+  await tapSeen('✓ Marcando rápido');
+  await page.getByText('Sableye', { exact: true }).filter({ visible: true }).first().click();
+  await seen('Prize Pack 9 · Foil').waitFor(); await page.getByLabel('Tenho: 1. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  await shot('34-prize-card');
 });
 
 console.log(steps.join('\n'));

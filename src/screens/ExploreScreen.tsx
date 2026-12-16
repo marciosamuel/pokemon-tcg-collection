@@ -25,6 +25,7 @@ import {
   type Serie,
   type SetBrief,
 } from '../api/tcgdex';
+import { PRIZE_SERIE, inPrizeSeries, listPrizePacks, prizeNumber, prizePackCards } from '../api/prizePacks';
 import { useQuotes } from '../api/quotes';
 import { findEverywhere, type PrintHit } from '../api/printed';
 import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../components/CardFilterSheet';
@@ -85,6 +86,8 @@ export function ExploreScreen() {
   // The expansions grouped by series: the list starts at the series, and each one opens its expansions.
   // Null while the database has not told its series, or has none: then every expansion is listed at once.
   const [series, setSeries] = useState<Serie[] | null>(null);
+  // The Prize Packs, one collection per series, from the lists of the wiki.
+  const [prize, setPrize] = useState<SetBrief[]>([]);
   const [openSerie, setOpenSerie] = useState<Serie | null>(null);
   const serieName = useLocalSerieNames();
   const [own, setOwn] = useState<OwnFilter>('all');
@@ -147,6 +150,8 @@ export function ExploreScreen() {
     listSeries(db)
       .then((g) => alive && setSeries(g.length > 1 ? g : null))
       .catch(() => undefined);
+    setPrize([]);
+    if (db === 'en') listPrizePacks().then((s) => alive && setPrize(s));
     return () => {
       alive = false;
     };
@@ -177,10 +182,20 @@ export function ExploreScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantedSet, wantedAt, sets]);
   // The series may arrive after the expansion was opened from another screen.
+  // The Prize Packs come after the expansions: they reprint cards of them.
+  const allSeries = useMemo(() => (series && prize.length ? [...series, { id: PRIZE_SERIE, name: 'Play! Pokémon Prize Pack', sets: prize }] : series), [series, prize]);
   useEffect(() => {
-    if (series && openSet && !openSerie) setOpenSerie(series.find((g) => g.sets.some((x) => x.id === openSet.id)) ?? null);
+    if (allSeries && openSet && !openSerie) setOpenSerie(allSeries.find((g) => g.sets.some((x) => x.id === openSet.id)) ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series]);
+  }, [allSeries]);
+  // How many cards of an expansion are owned; for a Prize Pack, its stamped prints.
+  const ownedIn = (setId: string) => {
+    const n = prizeNumber(setId);
+    if (!n) return progress.get(setId) ?? 0;
+    let count = 0;
+    for (const [id, o] of idx) if (o.qty > 0 && inPrizeSeries(id, n)) count++;
+    return count;
+  };
 
   const changeDb = (next: CardDb) => {
     if (next === db) return;
@@ -257,6 +272,15 @@ export function ExploreScreen() {
           all = briefs.length;
           cards = await Promise.all(briefs.slice(0, LIST_CAP).map((b) => cardFromBrief(b)));
           how = 'server';
+          if (my === seq.current) {
+            setFromJa(false);
+            setIntl(false);
+            setFound(null);
+          }
+        } else if (!q && openSet && prizeNumber(openSet.id)) {
+          // A Prize Pack: its cards come from the list of the wiki, as stamped prints of the cards they reproduce.
+          cards = (await prizePackCards(prizeNumber(openSet.id)!)).cards;
+          how = active ? 'client' : null;
           if (my === seq.current) {
             setFromJa(false);
             setIntl(false);
@@ -758,7 +782,7 @@ export function ExploreScreen() {
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
-  if (browsing && series && !openSerie) {
+  if (browsing && allSeries && !openSerie) {
     return (
       <Screen>
         {header}
@@ -767,13 +791,13 @@ export function ExploreScreen() {
           key="series"
           style={{ flex: 1 }}
           contentContainerStyle={pad}
-          data={series}
+          data={allSeries}
           keyExtractor={(g) => g.id || 'rest'}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           renderItem={({ item }) => (
-            <SerieTile serie={item} name={nameOfSerie(item)} started={item.sets.filter((x) => (progress.get(x.id) ?? 0) > 0).length} onPress={() => setOpenSerie(item)} />
+            <SerieTile serie={item} name={item.id === PRIZE_SERIE ? item.name : nameOfSerie(item)} started={item.sets.filter((x) => ownedIn(x.id) > 0).length} onPress={() => setOpenSerie(item)} />
           )}
         />
         {tray}
@@ -793,7 +817,7 @@ export function ExploreScreen() {
           scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
-          data={openSerie ? openSerie.sets : sets}
+          data={openSerie ? openSerie.sets : [...sets, ...prize]}
           numColumns={2}
           columnWrapperStyle={{ gap: 12 }}
           keyExtractor={(s) => s.id}
@@ -805,11 +829,11 @@ export function ExploreScreen() {
             <SetTile
               set={item}
               db={db}
-              owned={progress.get(item.id) ?? 0}
+              owned={ownedIn(item.id)}
               width={setW}
               onPress={() => setOpenSet(item)}
               onLongPress={
-                picker || db !== 'en'
+                picker || db !== 'en' || prizeNumber(item.id)
                   ? undefined
                   : () =>
                       setMenu(item, nav, {

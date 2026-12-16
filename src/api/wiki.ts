@@ -11,7 +11,15 @@ const API = 'https://bulbapedia.bulbagarden.net/w/api.php?format=json&origin=*&'
 const DAY = 24 * 60 * 60 * 1000;
 
 /** One card of a set list: what is printed in the corner, its name in English and its rarity. */
-type Entry = { n: string; t: string; name: string; rarity?: string };
+export type Entry = {
+  n: string;
+  t: string;
+  name: string;
+  rarity?: string;
+  /** In a list of reprints (Prize Packs): the expansion the card first came in, and whether this print is foil. */
+  set?: string;
+  foil?: boolean;
+};
 
 export type WikiPrint = {
   /** Name of the card in English, e.g. "Iron Leaves ex". */
@@ -38,17 +46,19 @@ export function setListEntries(wikitext: string): Entry[] {
     const name = (line.match(/\{\{TCG ID\|[^|{}]*\|([^|{}]+)\|/) ?? line.match(/\[\[([^\]|]+?)\s*\([^()|\]]*\d+\)\s*[|\]]/))?.[1]?.trim();
     if (!name) continue;
     const rarity = line.match(/\|\s*([^|{}\n]*?)\s*\}\}\s*$/)?.[1];
-    out.push({ n: pad(num[1]), t: pad(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined });
+    // The symbol before the numbering links to the expansion: [[Image:SetSymbolX.png|x18px|link=X (TCG)]].
+    const set = row.match(/^\s*\[\[[^\]]*?link=([^|\]]+?)\s*\((?:A?TCG)\)\s*\]\]/)?.[1]?.trim();
+    out.push({ n: pad(num[1]), t: pad(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined, ...(set ? { set, foil: /\bFoil\b/i.test(line) } : null) });
   }
   return out;
 }
 
 const mem = new Map<string, Entry[]>();
 
-async function entriesOf(title: string): Promise<Entry[]> {
+export async function entriesOf(title: string): Promise<Entry[]> {
   const hit = mem.get(title);
   if (hit) return hit;
-  const key = `wiki:set:${title}`;
+  const key = `wiki:set2:${title}`;
   try {
     const raw = await cacheGet(key);
     const saved = raw ? (JSON.parse(raw) as { at: number; entries: Entry[] }) : null;

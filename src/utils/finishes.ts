@@ -40,8 +40,8 @@ export function withFoils(cards: Card[]): Card[] {
 
 /** What tells a print apart from its original card, for the line under it: "Foil", "Prize Pack 9". */
 export function printLabel(card: Pick<Card, 'foil' | 'stamp'>): string | undefined {
-  if (card.foil) return FOIL_LABELS[card.foil];
-  return card.stamp ? stampShort(card.stamp) : undefined;
+  const parts = [card.stamp ? stampShort(card.stamp) : undefined, card.foil ? FOIL_LABELS[card.foil] : undefined].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
 }
 
 /**
@@ -79,4 +79,5 @@ export function splitFoilCopies(owned: Record<string, Owned>, cards: Record<stri
 }
 
 /** The same, in full, for lists and exports: "Reverse foil", "Prize Pack Series Nine". */
-export const printName = (card: Pick<Card, 'foil' | 'stamp'>): string | undefined => (card.foil ? FOIL_LABELS[card.foil] : card.stamp);
+export const printName = (card: Pick<Card, 'foil' | 'stamp'>): string | undefined =>
+  [card.stamp, card.foil ? FOIL_LABELS[card.foil] : undefined].filter(Boolean).join(' · ') || undefined;

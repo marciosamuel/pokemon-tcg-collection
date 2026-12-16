@@ -1,9 +1,9 @@
-Foil e reverse foil como cartas separadas, como no TCG Live.
+Prize Pack como coleção própria, uma por série.
 
-- Na expansão, cada carta aparece com as versões em que saiu, lado a lado: a normal, a Foil e a Reverse foil (o app lê da base quais existem). O "Marcar rápido" marca a versão em que você tocar
-- Cada versão tem a sua página, a sua quantidade e o seu preço. A página da carta não tem mais as linhas Normal, Foil e Reverse; em "Outras versões" estão as versões dela, para abrir ou marcar, e o "+ Marcar uma com selo"
-- O que você marcou como foil ou reverse na 1.32.0 passou para a carta dessa versão
-- No deck, qualquer versão conta como a mesma carta
-- Energia básica: a normal continua sem limite; a foil é marcada em "Outras versões" ou tocando em Tenho
+- Em Buscar, depois das séries, "Play! Pokémon Prize Pack" abre uma coleção para cada série (Prize Pack 1, 2, 3...), com as cartas que ela reimprimiu, na ordem da lista da Bulbapedia
+- Cada carta é a versão com selo daquela série, com quantidade e preço próprios. Quando a série tem a mesma carta normal e foil, as duas aparecem, a foil marcada como "Foil"
+- O "Marcar rápido" funciona dentro da série, e o quadro da série mostra quantas você tem
+- No deck, a carta com selo conta como a carta original
+- Cartas de expansões que a base de cartas não conhece ficam de fora da série
 
-Da 1.33.0, para quem pulou: montar deck com o deck à vista embaixo da busca, linha de tipos e ordem na busca.
+Da 1.34.0, para quem pulou: foil e reverse foil como cartas separadas, lado a lado na expansão, com página e preço próprios.
