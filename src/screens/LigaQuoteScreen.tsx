@@ -13,7 +13,7 @@ import type { StackProps } from '../navigation';
 import { useStore } from '../store';
 import { usePalette } from '../theme';
 import type { Condition } from '../types';
-import { onlyFoil } from '../utils/finishes';
+import { ligaFinish } from '../utils/finishes';
 import { cardCode, fmtBRL, ligaUrl, type PagePrice } from '../utils/format';
 import { pricesFor } from '../utils/ligaPage';
 
@@ -48,7 +48,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
       const { text: page } = JSON.parse(e.nativeEvent.data) as { text?: string };
       if (page) pageText.current = page;
       // Only the prices of this finish: a foil and a normal copy are priced apart.
-      const prices = pricesFor(page ?? '', card.foil ?? (onlyFoil(card) ? 'holo' : 'normal'));
+      const prices = pricesFor(page ?? '', ligaFinish(card));
       // From the cheapest up. An offer that tells its condition stands for the same value without one.
       const list = prices.filter((x) => x.cond || x.label || !prices.some((o) => o !== x && o.value === x.value));
       if (prices.length) setFound(list.sort((a, b) => a.value - b.value).slice(0, 30));

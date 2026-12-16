@@ -152,6 +152,8 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
 
 /** The finish an offer is of: "normal" when its row names none. */
 export type PageFinish = 'normal' | 'holo' | 'reverse';
+/** The finish a card is looked up by at Liga: one of the page's, or "foil", any foil copy and the foil price. */
+export type LigaFinish = PageFinish | 'foil';
 export type PagePrice = { label?: string; cond?: Condition; finish?: PageFinish; value: number };
 
 const finishIn = (row: string): PageFinish => (/reverse/i.test(row) ? 'reverse' : /\b(foil|holo|holofoil)\b/i.test(row) ? 'holo' : 'normal');

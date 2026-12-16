@@ -1,7 +1,7 @@
-Cotação de foil e normal separada de verdade.
+Foil com brilho na imagem e cotação da Liga certa para cada versão.
 
-- A cotação da Liga lê a página da carta do jeito que ela é hoje: o preço médio de cada versão (N para normal, F para foil) e os anúncios com "Foil" ou "Reverse Foil". Antes tudo saía com o mesmo preço
-- Na tela de cotar olhando a página, os botões de preço mostram só os da versão da carta aberta
-- A Liga mostra o preço de muitos anúncios como imagem; esses o app não consegue ler e ficam de fora. Quando a página não tem preço da versão (como o reverse de algumas cartas), o app pede para cotar olhando a página
+- Cartas foil e reverse foil ganharam um brilho sobre a imagem: no foil, na arte; no reverse, na carta inteira. As bases de cartas só têm uma imagem por carta, então é um efeito, não a foto da versão
+- Carta com duas versões (por exemplo foil e reverse, sem normal): a primeira é cotada pelo preço normal da Liga e a segunda pelo preço foil, que é como a Liga guarda
+- Carta com mais de um foil (três versões, ou Poké Ball e Master Ball nos anúncios): o foil fica para cotar olhando a página, onde dá para filtrar. A versão normal continua automática
 
-Da 1.36.0, para quem pulou: NM como padrão, estado considerado na cotação e versões das cartas pela raridade.
+Da 1.36.1, para quem pulou: cotação de foil e normal separada pela página da Liga.

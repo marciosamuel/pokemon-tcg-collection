@@ -1,4 +1,5 @@
 import type { Card, Owned } from '../types';
+import type { LigaFinish } from './format';
 import { stampShort } from './stamps';
 
 /**
@@ -40,6 +41,24 @@ function byRarity(card: Pick<Card, 'setId' | 'rarity'>): Variants | undefined {
 
 /** The finishes a card was printed in: by the rarity where it decides them, by the card database otherwise. */
 export const variantsOf = (card: Card): Variants | undefined => byRarity(card) ?? card.variants;
+
+/**
+ * The finish a card goes by at Liga Pokémon, which keeps two prices, normal (N) and foil (F). A card
+ * printed in two finishes takes one each: with no normal print, Liga's normal is the foil and its foil
+ * is the reverse foil (said by a buyer on 2026-12-16; the page of a Rare showed only N and F), and its
+ * stores mark that reverse either "Foil" or "Reverse Foil". A card printed in three has more than one
+ * foil, which Liga only tells apart by a filter of its page: its foils are priced by hand (undefined),
+ * as the same buyer asked.
+ */
+export function ligaFinish(card: Card): LigaFinish | undefined {
+  const v = variantsOf(card);
+  const kind = card.foil ?? (v && !v.normal && v.holo ? 'holo' : 'normal');
+  if (!v) return kind;
+  const printed = (['normal', 'holo', 'reverse'] as const).filter((k) => v[k]);
+  if (printed.length === 3) return kind === 'normal' ? kind : undefined;
+  const slot = printed.indexOf(kind);
+  return slot === 1 ? 'foil' : 'normal';
+}
 
 /** A card printed only in foil: its own id is the foil print. */
 export const onlyFoil = (card: Card): boolean => {

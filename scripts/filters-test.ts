@@ -1,7 +1,7 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
 import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
-import { extraFoils, foilCard, onlyFoil, splitFoilCopies, withFoils } from '../src/utils/finishes';
+import { extraFoils, foilCard, ligaFinish, onlyFoil, splitFoilCopies, withFoils } from '../src/utils/finishes';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -78,6 +78,11 @@ const rare = { id: 'me03-5', name: 'Serperior', setId: 'me03', setCode: 'POR', n
 check('a Rare of Mega Evolution is foil and reverse foil', [extraFoils(rare), onlyFoil(rare)], [['reverse'], true]);
 check('an Uncommon is normal and reverse foil', extraFoils({ ...rare, rarity: 'Uncommon' }), ['reverse']);
 check('a Double Rare is only foil', [extraFoils({ ...rare, rarity: 'Double rare' }), onlyFoil({ ...rare, rarity: 'Double rare' })], [[], true]);
+// Liga keeps normal and foil prices: with no normal print, its normal is the foil and its foil the reverse.
+check('Liga finish of a Rare', [ligaFinish(rare), ligaFinish(foilCard(rare, 'reverse'))], ['normal', 'foil']);
+check('Liga finish of a Double Rare', ligaFinish({ ...rare, rarity: 'Double rare' }), 'normal');
+check('Liga finish of a Common', [ligaFinish({ ...rare, rarity: 'Common' }), ligaFinish(foilCard({ ...rare, rarity: 'Common' }, 'reverse'))], ['normal', 'foil']);
+check('Liga finish with three prints', [ligaFinish({ ...rare, setId: 'swsh3', variants: { normal: true, holo: true, reverse: true } }), ligaFinish(foilCard({ ...rare, setId: 'swsh3', variants: { normal: true, holo: true, reverse: true } }, 'reverse'))], ['normal', undefined]);
 check('older sets go by the database', extraFoils({ ...rare, setId: 'swsh3' }), ['reverse']);
 
 if (failed) process.exit(1);

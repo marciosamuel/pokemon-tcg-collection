@@ -291,7 +291,7 @@ export function CardImage({
 }: {
   /** Name written in place of a picture that is missing; the card's own name when unset. */
   label?: string;
-  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>>;
+  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'foil'>>;
   quality?: 'low' | 'high';
   /** Print language to show when there is an image for it. */
   lang?: string;
@@ -338,11 +338,38 @@ export function CardImage({
           onError={() => setFailed((f) => ({ ...f, [src]: true }))}
           recyclingKey={src}
         />
-      ) : (
+      ) : null}
+      {src && card.foil ? <FoilSheen kind={card.foil} /> : null}
+      {src ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd}>
           <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{label ?? card.name}</Text>
         </View>
       )}
+    </View>
+  );
+}
+
+/**
+ * A shine over the picture of a foil print, since the card databases have one picture for all the
+ * finishes: on the art for a foil, over the whole card, softer, for a reverse foil. Plain views, no
+ * SVG: a grid of cards would paint one bitmap each on Android.
+ */
+function FoilSheen({ kind }: { kind: NonNullable<Card['foil']> }) {
+  const holo = kind === 'holo';
+  const bands = ['rgba(255,120,220,A)', 'rgba(120,220,255,A)', 'rgba(255,240,120,A)', 'rgba(150,255,170,A)'];
+  const alpha = holo ? 0.3 : 0.2;
+  return (
+    <View
+      pointerEvents="none"
+      style={holo ? { position: 'absolute', top: '10%', left: '7%', right: '7%', height: '40%', overflow: 'hidden' } : [StyleSheet.absoluteFill, { overflow: 'hidden' }]}
+    >
+      {bands.map((c, i) => (
+        <View
+          key={c}
+          style={{ position: 'absolute', top: '-40%', height: '180%', left: `${i * 28 - 18}%`, width: '22%', backgroundColor: c.replace('A', String(alpha)), transform: [{ rotate: '24deg' }] }}
+        />
+      ))}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${holo ? 0.08 : 0.05})` }]} />
     </View>
   );
 }

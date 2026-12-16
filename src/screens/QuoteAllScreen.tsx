@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { priceFor, useQuotes } from '../api/quotes';
 import { LigaAuto, type LigaSummary } from '../components/LigaAuto';
-import { onlyFoil } from '../utils/finishes';
+import { ligaFinish } from '../utils/finishes';
 import { Body, Button, Card_, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { isHumanCheck, ligaPrintOf } from '../liga';
 import { useLocalNames } from '../local';
@@ -69,8 +69,9 @@ export function QuoteAllScreen({ navigation }: StackProps<'QuoteAll'>) {
       () => {
         ligaPrintOf(card).then((print) => {
           if (!alive) return;
-          // A stamped print shares the page of the card it reproduces, where the app cannot tell them apart.
-          if (!print.page || card.stamp) {
+          // A stamped print shares the page of the card it reproduces, where the app cannot tell them
+          // apart, and so does a card with more than one foil.
+          if (!print.page || card.stamp || !ligaFinish(card)) {
             setFailed((f) => [...f, { cardId: card.id, why: 'page' }]);
             return next();
           }
@@ -138,7 +139,7 @@ export function QuoteAllScreen({ navigation }: StackProps<'QuoteAll'>) {
 
   return (
     <Screen>
-      {page && running ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card?.foil ?? (card && onlyFoil(card) ? 'holo' : 'normal')} /> : null}
+      {page && running ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />

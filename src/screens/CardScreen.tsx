@@ -18,7 +18,7 @@ import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../types';
-import { extraFoils, foilCard, foilId, onlyFoil, printLabel, variantsOf } from '../utils/finishes';
+import { extraFoils, foilCard, foilId, ligaFinish, onlyFoil, printLabel, variantsOf } from '../utils/finishes';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 import { restamp, stampShort, stampedCard } from '../utils/stamps';
@@ -211,8 +211,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const liga = useLigaPrint(card);
   // The store keeps a stamped print as another edition on the page of the card, so its price is
   // picked by eye there instead of read out of sight, where the app could not tell the editions apart.
-  // A foil print is on the page of its card too, in the offers that say "Foil" or "Reverse".
-  const ligaPage = card?.stamp ? undefined : liga.page;
+  // A foil print is on the page of its card too, in the offers that say "Foil" or "Reverse", unless
+  // the card has more than one foil, which only a filter of the page tells apart.
+  const ligaFinishOf = card ? ligaFinish(card) : undefined;
+  const ligaPage = card?.stamp || !ligaFinishOf ? undefined : liga.page;
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -777,7 +779,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={card.foil ?? (onlyFoil(card) ? 'holo' : 'normal')} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={ligaFinishOf} /> : null}
         <Button
           small
           variant="secondary"

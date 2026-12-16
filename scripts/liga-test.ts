@@ -68,6 +68,10 @@ const cardPage =
   offer('SP', '', ['0,15']) + offer('NM', 'Foil', ['0,35', '0,32']) + 'VER MAIS\nINSTITUCIONAL\n';
 eq('card page, normal copies', ligaSummary(cardPage), { min: 0.22, avg: 0.45, max: 3, byCond: { NM: 0.22, SP: 0.15 } });
 eq('card page, foil copies', ligaSummary(cardPage, 'holo'), { min: 0.2, avg: 0.94, max: 3, byCond: { NM: 0.26 } });
+eq('card page, any foil copy (the reverse of a card with no normal print)', ligaSummary(cardPage + offer('NM', 'Reverse Foil', ['0,18'])), { min: 0.22, avg: 0.45, max: 3, byCond: { NM: 0.22, SP: 0.15 } });
+eq('card page, foil slot takes reverse offers too', ligaSummary(cardPage + offer('NM', 'Reverse Foil', ['0,18']), 'foil'), { min: 0.2, avg: 0.94, max: 3, byCond: { NM: 0.18 } });
+eq('a page with Poké Ball foils leaves foils by hand', ligaSummary(cardPage + offer('NM', 'Poké Ball Foil', []), 'foil'), null);
+eq('and still reads the normal print', ligaSummary(cardPage + offer('NM', 'Poké Ball Foil', [])), { min: 0.22, avg: 0.45, max: 3, byCond: { NM: 0.22, SP: 0.15 } });
 eq('card page without a reverse foil price', ligaSummary(cardPage, 'reverse'), null);
 eq('card page: only the prices of the finish', pricesFor(cardPage, 'holo').map((x) => `${x.label ?? x.cond} ${x.value}`), ['Menor 0.2', 'Médio 0.94', 'Maior 3', 'NM 0.26', 'NM 0.32']);
 eq('the price of the condition asked for', priceFor({ byCond: { NM: 2.4, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 2.4, cond: 'NM' });

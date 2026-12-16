@@ -1,5 +1,5 @@
 import type { Condition } from '../types';
-import { pagePrices, type PageFinish, type PagePrice } from './format';
+import { pagePrices, type LigaFinish, type PageFinish, type PagePrice } from './format';
 
 export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>> };
 
@@ -8,9 +8,10 @@ export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Par
  * or "mínimo", with "médio" and "maior") and the lowest offer of each condition in its list of stores.
  * Null when the page has neither, which is when the person has to pick the price by eye.
  */
-export function ligaSummary(text: string, finish: PageFinish = 'normal'): LigaSummary | null {
+export function ligaSummary(text: string, finish: LigaFinish = 'normal'): LigaSummary | null {
   const card = cardPage(text, finish);
   if (card !== undefined) return card;
+  if (finish === 'foil') finish = 'holo';
   const prices = pagePrices(text, 200);
   const named = (re: RegExp) => prices.find((x) => x.label && re.test(x.label))?.value;
   const offers = prices.filter((x) => !x.label);
@@ -77,16 +78,27 @@ export function cardPagePrices(text: string): PagePrice[] | undefined {
   return out;
 }
 
-/** The prices a page shows for one finish: on a card page only that finish, on another page all of them. */
-export function pricesFor(text: string, finish: PageFinish): PagePrice[] {
-  return cardPagePrices(text)?.filter((x) => x.finish === finish) ?? pagePrices(text, 200);
+/** A price of the finish asked for. "foil" takes the foil range and every foil offer, reverse or not. */
+const isOf = (x: PagePrice, finish: LigaFinish) =>
+  finish === 'foil' ? (x.label ? x.finish === 'holo' : x.finish !== 'normal') : x.finish === finish;
+
+/**
+ * The prices a page shows for one finish: on a card page only that finish, on another page, or with
+ * no finish (a card with more than one foil), all of them.
+ */
+export function pricesFor(text: string, finish: LigaFinish | undefined): PagePrice[] {
+  const card = cardPagePrices(text);
+  return card ? (finish ? card.filter((x) => isOf(x, finish)) : card) : pagePrices(text, 200);
 }
 
 /** ligaSummary of a card page; null when it has no price of this finish, undefined when it is no card page. */
-function cardPage(text: string, finish: PageFinish): LigaSummary | null | undefined {
+function cardPage(text: string, finish: LigaFinish): LigaSummary | null | undefined {
   const all = cardPagePrices(text);
   if (!all) return undefined;
-  const mine = all.filter((x) => x.finish === finish);
+  // Offers of a foil with a pattern (Poké Ball, Master Ball): the card has more than one foil, which
+  // only a filter of the page tells apart, so its foils are priced by hand.
+  if (finish !== 'normal' && /(pok[eé]|master)\s*ball/i.test(text.slice(Math.max(0, text.search(/Lojas Vendendo/i))))) return null;
+  const mine = all.filter((x) => isOf(x, finish));
   const named = (label: string) => mine.find((x) => x.label === label)?.value;
   const offers = mine.filter((x) => !x.label);
   const byCond: Partial<Record<Condition, number>> = {};

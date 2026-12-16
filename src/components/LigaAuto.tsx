@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from '../native/webview';
-import type { PageFinish } from '../utils/format';
+import type { LigaFinish } from '../utils/format';
 import { ligaSummary, type LigaSummary } from '../utils/ligaPage';
 
 /** Sends the text of the page to the app, more than once because the offers arrive after the page. */
@@ -28,7 +28,7 @@ export let lastLigaText = '';
  * Reads the price of a card at Liga Pokémon without showing the page: the page loads in a browser
  * of the phone kept out of sight, and `onDone` gets the prices, or null after `timeout` ms without them.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal' }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number; finish?: PageFinish }) {
+export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal' }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number; finish?: LigaFinish }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
   // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
