@@ -109,7 +109,8 @@ export const useStore = create<Store>()(
           const qty = Math.max(prev.qty, trade);
           const owned = { ...s.owned };
           if (qty === 0) delete owned[key];
-          else owned[key] = { ...prev, qty, trade };
+          // Every copy is near mint unless said otherwise: cards go from the booster to the binder.
+          else owned[key] = { ...prev, qty, trade, ...(trade > 0 && !prev.condition ? { condition: 'NM' as const } : null) };
           const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
           return { owned, states };
         }),

@@ -1,7 +1,7 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
 import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
-import { extraFoils, foilCard, splitFoilCopies, withFoils } from '../src/utils/finishes';
+import { extraFoils, foilCard, onlyFoil, splitFoilCopies, withFoils } from '../src/utils/finishes';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -72,5 +72,12 @@ const moved = splitFoilCopies(
 check('foil copies of 1.32 go to the card of their finish', moved && Object.values(moved.owned).map((o) => `${o.cardId} ${o.lang} ${o.qty} ${o.trade}${o.foil || o.reverse ? ' left' : ''}`).sort(), ['me01-10 PT 2 2', 'me01-10~reverse PT 1 0', 'me01-20 EN 1 0', 'me01-30~holo PT 2 0']);
 check('nothing to move', splitFoilCopies({ 'a|PT': { cardId: 'a', lang: 'PT', qty: 2, trade: 0 } }, {}), null);
 check('basic Energy in foil is counted', isBasicEnergy(foilCard(energy as Card, 'holo')), false);
+
+// Scarlet & Violet and Mega Evolution go by the rarity, whatever the database says.
+const rare = { id: 'me03-5', name: 'Serperior', setId: 'me03', setCode: 'POR', number: '5', rarity: 'Rare', variants: { normal: true, holo: false, reverse: true } } as Card;
+check('a Rare of Mega Evolution is foil and reverse foil', [extraFoils(rare), onlyFoil(rare)], [['reverse'], true]);
+check('an Uncommon is normal and reverse foil', extraFoils({ ...rare, rarity: 'Uncommon' }), ['reverse']);
+check('a Double Rare is only foil', [extraFoils({ ...rare, rarity: 'Double rare' }), onlyFoil({ ...rare, rarity: 'Double rare' })], [[], true]);
+check('older sets go by the database', extraFoils({ ...rare, setId: 'swsh3' }), ['reverse']);
 
 if (failed) process.exit(1);

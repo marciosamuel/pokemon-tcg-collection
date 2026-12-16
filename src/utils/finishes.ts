@@ -19,13 +19,41 @@ export function foilCard(base: Card, kind: FoilKind): Card {
   return { ...base, id: foilId(origin, kind), origin, foil: kind, stamp: undefined };
 }
 
+type Variants = NonNullable<Card['variants']>;
+
+const ONLY_FOIL = ['double rare', 'ultra rare', 'illustration rare', 'special illustration rare', 'hyper rare', 'ace spec rare', 'shiny rare', 'shiny ultra rare', 'mega hyper rare', 'black white rare'];
+
+/**
+ * The finishes of a card of the Scarlet & Violet and Mega Evolution expansions, which follow the
+ * rarity: Common and Uncommon come normal and reverse foil, Rare comes foil and reverse foil, and
+ * the rarities above (ex, illustration rares, ACE SPEC) only foil. The card database is not always
+ * right about these sets, so the rule goes first there.
+ */
+function byRarity(card: Pick<Card, 'setId' | 'rarity'>): Variants | undefined {
+  if (!/^(sv|me)\d/i.test(card.setId) || !card.rarity) return undefined;
+  const r = card.rarity.toLowerCase();
+  if (r === 'common' || r === 'uncommon') return { normal: true, holo: false, reverse: true };
+  if (r === 'rare') return { normal: false, holo: true, reverse: true };
+  if (ONLY_FOIL.includes(r)) return { normal: false, holo: true, reverse: false };
+  return undefined;
+}
+
+/** The finishes a card was printed in: by the rarity where it decides them, by the card database otherwise. */
+export const variantsOf = (card: Card): Variants | undefined => byRarity(card) ?? card.variants;
+
+/** A card printed only in foil: its own id is the foil print. */
+export const onlyFoil = (card: Card): boolean => {
+  const v = variantsOf(card);
+  return !card.origin && !!v && !v.normal && !!v.holo;
+};
+
 /**
  * The finishes a card came in besides the one its own id stands for. That one is the normal print
  * when there is one; a card printed only in foil (an ex, an illustration rare) stands for its foil.
  * Empty while the card was not read, or for a print that already is a finish or a stamp.
  */
 export function extraFoils(card: Card): FoilKind[] {
-  const v = card.variants;
+  const v = variantsOf(card);
   if (!v || card.origin || card.db) return [];
   const out: FoilKind[] = [];
   if (v.normal && v.holo) out.push('holo');
@@ -59,7 +87,7 @@ export function splitFoilCopies(owned: Record<string, Owned>, cards: Record<stri
     changed = true;
     const base = cards[o.cardId];
     const moves: [FoilKind, number][] = [];
-    if (holo && base && !(base.variants && !base.variants.normal)) moves.push(['holo', holo]);
+    if (holo && base && !onlyFoil(base)) moves.push(['holo', holo]);
     if (reverse && base) moves.push(['reverse', reverse]);
     let qty = o.qty;
     for (const [kind, n] of moves) {

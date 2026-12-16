@@ -1,3 +1,4 @@
+import { priceFor } from '../utils/ligaPage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -65,9 +66,7 @@ export const useQuotes = create<QuoteState>()(
         set((s) => {
           const q = s.liga[cardId];
           if (!q?.auto) return s;
-          const exact = q.byCond?.[cond];
-          const brl = exact ?? q.min ?? q.brl;
-          const next = exact ? cond : undefined;
+          const { brl = q.brl, cond: next } = priceFor(q, cond);
           if (brl === q.brl && next === q.cond) return s;
           return { liga: { ...s.liga, [cardId]: { ...q, brl, cond: next } } };
         }),
@@ -113,3 +112,5 @@ export async function brlRates(): Promise<Rates | null> {
     return rates;
   }
 }
+
+export { priceFor } from '../utils/ligaPage';

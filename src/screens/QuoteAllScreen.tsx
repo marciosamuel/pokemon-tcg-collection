@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuotes } from '../api/quotes';
+import { priceFor, useQuotes } from '../api/quotes';
 import { LigaAuto, type LigaSummary } from '../components/LigaAuto';
+import { onlyFoil } from '../utils/finishes';
 import { Body, Button, Card_, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../components/ui';
 import { isHumanCheck, ligaPrintOf } from '../liga';
 import { useLocalNames } from '../local';
@@ -90,8 +91,8 @@ export function QuoteAllScreen({ navigation }: StackProps<'QuoteAll'>) {
       const { conds } = useQuotes.getState();
       const mine = Object.values(useStore.getState().owned).filter((o) => o.cardId === card.id);
       const cond: Condition = conds[card.id] ?? mine.find((o) => o.condition)?.condition ?? 'NM';
-      const exact = found.byCond[cond];
-      useQuotes.getState().setLiga(card.id, exact ?? found.min, { auto: true, cond: exact ? cond : undefined, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
+      const { brl, cond: of } = priceFor(found, cond);
+      useQuotes.getState().setLiga(card.id, brl, { auto: true, cond: of, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
       fillEmptyPrices(card.id);
       streak.current = 0;
       return next();
@@ -137,7 +138,7 @@ export function QuoteAllScreen({ navigation }: StackProps<'QuoteAll'>) {
 
   return (
     <Screen>
-      {page && running ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} /> : null}
+      {page && running ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card?.foil ?? (card && onlyFoil(card) ? 'holo' : 'normal')} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />

@@ -1,4 +1,4 @@
-import { useQuotes } from '../api/quotes';
+import { priceFor, useQuotes } from '../api/quotes';
 import { useStore } from '../store';
 
 /**
@@ -13,7 +13,7 @@ export function fillEmptyPrices(cardId: string): number | undefined {
   let filled: number | undefined;
   for (const o of Object.values(store.owned)) {
     if (o.cardId !== cardId || o.trade <= 0 || o.price) continue;
-    const price = (quote.auto && o.condition ? quote.byCond?.[o.condition] : undefined) ?? quote.brl;
+    const price = (quote.auto ? priceFor(quote, o.condition ?? 'NM').brl : undefined) ?? quote.brl;
     if (!price) continue;
     store.setOffer(cardId, o.lang, { price });
     filled = price;

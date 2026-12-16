@@ -29,7 +29,7 @@ const detail = (id) => {
   const [sid, num] = id.split('-');
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
-  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : 'Common', regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, variants: sid === 'me05' && i === 2 ? { normal: true, holo: false, reverse: true } : i === 1 ? { normal: false, holo: true, reverse: false } : { normal: true, holo: false, reverse: false }, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
+  return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : names[i] ?? 'Card', category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : i === 2 ? 'Common' : undefined, regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, variants: sid === 'me05' && i === 2 ? { normal: true, holo: false, reverse: true } : i === 1 ? { normal: false, holo: true, reverse: false } : { normal: true, holo: false, reverse: false }, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
 };
 
 // The list of series is only answered from the step that checks it on: until then the expansions come in one list.
@@ -172,8 +172,9 @@ await step('05b-liga-quote', async () => {
   // Another condition is priced from what the page had; one without offers gets the lowest price of all.
   await page.getByLabel('Cotar no estado SP').filter({ visible: true }).click();
   await seen('Menor preço SP na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 1,90').first().waitFor(); await seen('NM R$ 2,40').waitFor();
+  // One without offers gets the lowest offer of a better condition.
   await page.getByLabel('Cotar no estado HP').filter({ visible: true }).click();
-  await seen('Sem anúncio HP na Liga · menor preço em qualquer estado · hoje às', false).waitFor(); await shot('05b-liga-no-offer');
+  await seen('Sem anúncio HP na Liga · menor preço SP, estado melhor · hoje às', false).waitFor(); await shot('05b-liga-no-offer');
   await page.getByLabel('Cotar no estado NM').filter({ visible: true }).click();
   await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor();
   // Another price is picked on the page itself, where the prices in it turn into buttons.

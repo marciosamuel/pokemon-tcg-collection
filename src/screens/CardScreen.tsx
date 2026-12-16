@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brlRates, useQuotes } from '../api/quotes';
+import { brlRates, priceFor, useQuotes } from '../api/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../components/LigaAuto';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
@@ -18,7 +18,7 @@ import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../types';
-import { extraFoils, foilCard, foilId, printLabel } from '../utils/finishes';
+import { extraFoils, foilCard, foilId, onlyFoil, printLabel, variantsOf } from '../utils/finishes';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 import { restamp, stampShort, stampedCard } from '../utils/stamps';
@@ -211,7 +211,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const liga = useLigaPrint(card);
   // The store keeps a stamped print as another edition on the page of the card, so its price is
   // picked by eye there instead of read out of sight, where the app could not tell the editions apart.
-  const ligaPage = card?.stamp || card?.foil ? undefined : liga.page;
+  // A foil print is on the page of its card too, in the offers that say "Foil" or "Reverse".
+  const ligaPage = card?.stamp ? undefined : liga.page;
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -245,8 +246,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   };
   const onLigaRead = (found: LigaSummary | null) => {
     if (!found) return setLigaState('failed');
-    const exact = found.byCond[wantCond.current];
-    useQuotes.getState().setLiga(cardId, exact ?? found.min, { auto: true, cond: exact ? wantCond.current : undefined, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
+    const { brl, cond: of } = priceFor(found, wantCond.current);
+    useQuotes.getState().setLiga(cardId, brl, { auto: true, cond: of, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
     setLigaState('idle');
   };
   useEffect(() => {
@@ -332,7 +333,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const mark = card.regulationMark;
   const rotating = mark && ROTATING_NEXT.includes(mark);
   const illegal = mark && !LEGAL_MARKS.includes(mark);
-  const prices = priceRows(pricing, rates, card.foil ?? (card.variants ? (card.variants.normal ? 'normal' : 'holo') : undefined));
+  const shape = variantsOf(card);
+  const prices = priceRows(pricing, rates, card.foil ?? (shape ? (shape.normal ? 'normal' : 'holo') : undefined));
   const qtyOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.qty ?? 0;
   const tradeOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.trade ?? 0;
 
@@ -416,7 +418,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const going = ligaQuote?.brl;
   const otherConds = CONDITIONS.filter((c) => c !== ligaQuote?.cond && ligaQuote?.byCond?.[c]);
   // The price of a copy in another condition, when the page had an offer in it.
-  const goingFor = (c?: Condition): number => (ligaQuote?.auto && c ? ligaQuote.byCond?.[c] : undefined) ?? going ?? 0;
+  const goingFor = (c: Condition = 'NM'): number => (ligaQuote?.auto ? priceFor(ligaQuote, c).brl : undefined) ?? going ?? 0;
   // A Chinese, Japanese or Korean copy kept as the international card has its own numbering, which is how the stores list it.
   const asianCopy = international && (!!liga.print || shownLangs.some((l) => l === 'ZH' || l === 'JP' || l === 'KO'));
   const onPrint = (t: string) => {
@@ -484,9 +486,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <Muted>
             {local.setName(card.setId, card.setName) ?? card.setId} · {cardCode(card)}
           </Muted>
-          {card.stamp || card.foil ? (
-            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: card.foil ? '#FFD23F' : p.accent }}>
-              <Body style={{ fontSize: 12, fontWeight: '700', color: card.foil ? '#0A0F1F' : p.onAccent }}>{card.foil ? printLabel(card) : `Selo ${card.stamp}`}</Body>
+          {card.stamp || card.foil || onlyFoil(card) ? (
+            <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: card.foil || onlyFoil(card) ? '#FFD23F' : p.accent }}>
+              <Body style={{ fontSize: 12, fontWeight: '700', color: card.foil || onlyFoil(card) ? '#0A0F1F' : p.onAccent }}>{card.foil ? printLabel(card) : onlyFoil(card) ? 'Foil' : `Selo ${card.stamp}`}</Body>
             </View>
           ) : null}
           {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
@@ -645,13 +647,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                         key={c}
                         label={c}
                         color="orange"
-                        active={offer.condition === c}
-                        onPress={() => setOffer(cardId, lang, { condition: offer.condition === c ? undefined : c })}
+                        active={(offer.condition ?? 'NM') === c}
+                        onPress={() => setOffer(cardId, lang, { condition: c })}
                       />
                     ))}
                   </View>
                   <Muted style={{ fontSize: 12 }}>
-                    {offer.condition ? `Estado: ${offer.condition}, ${CONDITION_LABELS[offer.condition].toLowerCase()}` : 'Escolha o estado da carta.'}
+                    {`Estado: ${offer.condition ?? 'NM'}, ${CONDITION_LABELS[offer.condition ?? 'NM'].toLowerCase()}`}
                   </Muted>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {FINISHES.map((f) => (
@@ -756,7 +758,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Muted style={{ fontSize: 12 }}>
               {!ligaQuote.auto
                 ? `Liga Pokémon · preço${ligaQuote.cond ? ` ${ligaQuote.cond}` : ''} que você escolheu`
-                : ligaQuote.cond
+                : ligaQuote.cond && ligaQuote.cond !== cond
+                  ? `Sem anúncio ${cond} na Liga · menor preço ${ligaQuote.cond}, estado melhor`
+                  : ligaQuote.cond
                   ? `Menor preço ${ligaQuote.cond} na Liga Pokémon`
                   : otherConds.length
                     ? `Sem anúncio ${cond} na Liga · menor preço em qualquer estado`
@@ -773,7 +777,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={card.foil ?? (onlyFoil(card) ? 'holo' : 'normal')} /> : null}
         <Button
           small
           variant="secondary"
@@ -817,7 +821,6 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </Pressable>
         ) : null}
         {card.stamp ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
-        {card.foil ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a versão {printLabel(card)} para ver o preço dela: foil tem preço próprio.</Muted> : null}
         {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
         {asianCopy ? (
           <View style={{ gap: 6 }}>

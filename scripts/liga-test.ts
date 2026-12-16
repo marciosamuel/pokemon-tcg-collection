@@ -3,6 +3,7 @@
 import type { Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/utils/format';
 import { strayPrints } from '../src/utils/prints';
+import { ligaSummary, priceFor } from '../src/utils/ligaPage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -47,5 +48,17 @@ eq(
   ['murkrow-30c', 'murkrow-pfl', 'rocket-murkrow'],
 );
 eq('nothing kept, nothing to take off', strayPrints({}, owned), []);
+
+// The offers of a card page: condition and finish written in each row.
+const page = 'Menor R$ 1,00 Médio R$ 3,00 Maior R$ 20,00 Lojas Loja A NM Português 2 unid. R$ 2,50 Loja B SP Português 1 unid. R$ 1,00 Loja C NM Português Foil 1 unid. R$ 9,00 Loja D NM Inglês Reverse Foil 3 unid. R$ 4,00 Loja E SP Português Foil 1 unid. R$ 7,00';
+eq('normal copies leave the foil ones out', ligaSummary(page), { min: 1, byCond: { NM: 2.5, SP: 1 } });
+eq('foil copies', ligaSummary(page, 'holo'), { min: 7, byCond: { NM: 9, SP: 7 } });
+eq('reverse foil copies', ligaSummary(page, 'reverse'), { min: 4, byCond: { NM: 4 } });
+const plainPage = 'Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40';
+eq('a page that names no finish is of the card', ligaSummary(plainPage), { min: 1.9, avg: 3.1, max: 9.9, byCond: { SP: 1.9, NM: 2.4 } });
+eq('a reverse foil is not read from such a page', ligaSummary(plainPage, 'reverse'), null);
+eq('the price of the condition asked for', priceFor({ byCond: { NM: 2.4, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 2.4, cond: 'NM' });
+eq('with no offer in it, a better condition', priceFor({ byCond: { M: 5, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 5, cond: 'M' });
+eq('only worse conditions: the lowest of the page', priceFor({ byCond: { SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 1.9, cond: undefined });
 
 if (failed) process.exit(1);

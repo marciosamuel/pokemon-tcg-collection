@@ -150,7 +150,11 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
   return rows.map((r) => `${r.qty} ${ligaCardName(r.name)}${ligaNumbering(r.number, r.official, r.promo, r.energies)} ${LIGA_LIST_TAGS}`).join('\n');
 }
 
-export type PagePrice = { label?: string; cond?: Condition; value: number };
+/** The finish an offer is of: "normal" when its row names none. */
+export type PageFinish = 'normal' | 'holo' | 'reverse';
+export type PagePrice = { label?: string; cond?: Condition; finish?: PageFinish; value: number };
+
+const finishIn = (row: string): PageFinish => (/reverse/i.test(row) ? 'reverse' : /\b(foil|holo|holofoil)\b/i.test(row) ? 'holo' : 'normal');
 
 const COND_TOKEN = /(?:^|[^A-Za-zÀ-ú0-9])(NM|SP|MP|HP|M|D)(?![A-Za-zÀ-ú0-9])/g;
 const lastCond = (chunk: string) => [...chunk.matchAll(COND_TOKEN)].pop()?.[1] as Condition | undefined;
@@ -177,20 +181,27 @@ export function pagePrices(text: string, max = 12): PagePrice[] {
   const condFirst = offers.length ? !!lastCond(gap(offers[0])) : true;
   const out: PagePrice[] = [];
   let prev: Condition | undefined;
+  let prevFinish: PageFinish | undefined;
   found.forEach((f, i) => {
     let cond: Condition | undefined;
+    let finish: PageFinish | undefined;
     if (!f.label) {
       const mine = gap(i);
       if (condFirst) {
         // Two prices side by side are the old and the new price of one row.
-        cond = lastCond(mine) ?? (i && !found[i - 1].label && !/[A-Za-zÀ-ú]/.test(mine) ? prev : undefined);
+        const same = i && !found[i - 1].label && !/[A-Za-zÀ-ú]/.test(mine);
+        cond = lastCond(mine) ?? (same ? prev : undefined);
+        // The finish is written in the row too, before the price ("NM Português Foil").
+        finish = same ? prevFinish : finishIn(mine.slice(Math.max(0, mine.length - 120)));
       } else {
         const next = i + 1 < found.length ? text.slice(f.end, Math.min(found[i + 1].start, f.end + 200)) : text.slice(f.end, f.end + 200);
         cond = firstCond(next);
+        finish = finishIn(next.slice(0, 120));
       }
       prev = cond;
+      prevFinish = finish;
     }
-    if (out.length < max && !out.some((o) => o.value === f.value && o.label === f.label && o.cond === cond)) out.push({ label: f.label, cond, value: f.value });
+    if (out.length < max && !out.some((o) => o.value === f.value && o.label === f.label && o.cond === cond && o.finish === finish)) out.push({ label: f.label, cond, finish, value: f.value });
   });
   return out;
 }

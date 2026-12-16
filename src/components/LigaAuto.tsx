@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from '../native/webview';
-import type { Condition } from '../types';
-import { pagePrices } from '../utils/format';
+import type { PageFinish } from '../utils/format';
+import { ligaSummary, type LigaSummary } from '../utils/ligaPage';
 
 /** Sends the text of the page to the app, more than once because the offers arrive after the page. */
 export const READ_PAGE = `(function () {
@@ -19,23 +19,7 @@ export const READ_PAGE = `(function () {
 })();
 true;`;
 
-export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>> };
-
-/**
- * What a card page of Liga Pokémon says about prices: the range it states (the price named "menor"
- * or "mínimo", with "médio" and "maior") and the lowest offer of each condition in its list of stores.
- * Null when the page has neither, which is when the person has to pick the price by eye.
- */
-export function ligaSummary(text: string): LigaSummary | null {
-  const prices = pagePrices(text, 200);
-  const named = (re: RegExp) => prices.find((x) => x.label && re.test(x.label))?.value;
-  const byCond: Partial<Record<Condition, number>> = {};
-  for (const x of prices) if (x.cond && !(byCond[x.cond]! <= x.value)) byCond[x.cond] = x.value;
-  const offers = Object.values(byCond);
-  const min = named(/^(menor|m[íi]nimo)$/i) ?? (offers.length ? Math.min(...offers) : undefined);
-  if (!min) return null;
-  return { min, avg: named(/^m[ée]dio$/i), max: named(/^(maior|m[áa]ximo)$/i), byCond };
-}
+export { ligaSummary, type LigaSummary } from '../utils/ligaPage';
 
 /** What the last page read on its own said, to report a card whose price was not found. */
 export let lastLigaText = '';
@@ -44,7 +28,7 @@ export let lastLigaText = '';
  * Reads the price of a card at Liga Pokémon without showing the page: the page loads in a browser
  * of the phone kept out of sight, and `onDone` gets the prices, or null after `timeout` ms without them.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000 }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number }) {
+export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal' }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number; finish?: PageFinish }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
   // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
@@ -76,7 +60,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000 }: { uri: string; onDone
       const { text } = JSON.parse(e.nativeEvent.data) as { text?: string };
       if (!text) return;
       lastLigaText = seen.current = text.slice(0, 6000);
-      const found = ligaSummary(text);
+      const found = ligaSummary(text, kind);
       if (!found) return;
       // The offers, which say the condition of each copy, come a little after the rest of the page.
       if (Object.keys(found.byCond).length) return finish(found);

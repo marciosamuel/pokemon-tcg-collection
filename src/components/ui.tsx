@@ -17,7 +17,7 @@ import { useCardLang, useLocalName } from '../local';
 import { chip, onColor, typeColor, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
-import { printLabel } from '../utils/finishes';
+import { FOIL_LABELS, onlyFoil, printLabel } from '../utils/finishes';
 import { isBasicEnergy } from '../utils/cardFilters';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
@@ -414,7 +414,8 @@ export function CardTile({
   const name = useLocalName(card);
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card);
-  const label = printLabel(card);
+  // A card printed only in foil says so too, or it would pass for the normal print.
+  const label = printLabel(card) ?? (onlyFoil(card) ? FOIL_LABELS.holo : undefined);
   const tint = card.category === 'Trainer' || card.category === 'Energy' ? undefined : typeColor(card.types?.[0]);
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
@@ -439,7 +440,7 @@ export function CardTile({
       </Text>
       {/* A foil or stamped print looks like its original, so what sets it apart is written under it. */}
       {note || label ? (
-        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', color: card.foil && !note ? (p.dark ? '#FFD23F' : '#9A6B00') : p.link }}>
+        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', color: (card.foil || onlyFoil(card)) && !note ? (p.dark ? '#FFD23F' : '#9A6B00') : p.link }}>
           {note ?? label}
         </Text>
       ) : null}

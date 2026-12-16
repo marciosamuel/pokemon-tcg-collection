@@ -1,9 +1,8 @@
-Prize Pack como coleção própria, uma por série.
+Cotação pelo estado e pelo foil, NM como padrão, versões certas de cada carta.
 
-- Em Buscar, depois das séries, "Play! Pokémon Prize Pack" abre uma coleção para cada série (Prize Pack 1, 2, 3...), com as cartas que ela reimprimiu, na ordem da lista da Bulbapedia
-- Cada carta é a versão com selo daquela série, com quantidade e preço próprios. Quando a série tem a mesma carta normal e foil, as duas aparecem, a foil marcada como "Foil"
-- O "Marcar rápido" funciona dentro da série, e o quadro da série mostra quantas você tem
-- No deck, a carta com selo conta como a carta original
-- Cartas de expansões que a base de cartas não conhece ficam de fora da série
+- Cotação da Liga: o app lê em cada anúncio o estado e se é Foil ou Reverse. A carta normal é cotada só pelos anúncios normais, a foil pelos foil e a reverse pelos reverse
+- Sem anúncio no estado pedido, a cotação usa o anúncio mais barato de estado melhor (para NM, um M), e diz isso. Só sem nenhum ela usa o menor preço da página
+- NM é o padrão: a cópia posta para troca ou venda já entra como NM, e a cotação é em NM
+- Versões das cartas de Escarlate e Violeta e Megaevolução pela raridade: Comum e Incomum saem normal e reverse; Rara sai foil e reverse; ex, ilustrações e ACE SPEC só foil. A carta que só sai em foil aparece com "Foil" escrito
 
-Da 1.34.0, para quem pulou: foil e reverse foil como cartas separadas, lado a lado na expansão, com página e preço próprios.
+Da 1.35.0, para quem pulou: Prize Pack como coleção própria, uma por série.
