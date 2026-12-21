@@ -1,7 +1,9 @@
-Foil com brilho na imagem e cotação da Liga certa para cada versão.
+Proxy em 3 colunas com 1 mm entre as cartas, troca de arte no deck, lista de faltantes editável e capa do deck com os Pokémon principais.
 
-- Cartas foil e reverse foil ganharam um brilho sobre a imagem: no foil, na arte; no reverse, na carta inteira. As bases de cartas só têm uma imagem por carta, então é um efeito, não a foto da versão
-- Carta com duas versões (por exemplo foil e reverse, sem normal): a primeira é cotada pelo preço normal da Liga e a segunda pelo preço foil, que é como a Liga guarda
-- Carta com mais de um foil (três versões, ou Poké Ball e Master Ball nos anúncios): o foil fica para cotar olhando a página, onde dá para filtrar. A versão normal continua automática
+- Proxy: 3 colunas por 3 linhas de cartas em tamanho real (63 x 88 mm), com 1 mm entre elas (dá para escolher sem espaço ou 2 mm). No pé da folha sai uma régua de 50 mm: se ela medir 50 mm, as cartas estão no tamanho certo. Imprima em 100% (tamanho real), sem "ajustar à página"
+- Proxy em preto e branco: fundo mais claro e texto mais escuro, para a carta ficar mais fácil de ler
+- Deck: no painel da carta, "Trocar por outra versão" lista as outras artes e edições da mesma carta, mesmo as que você não tem. Vale para todas as cópias ou só para uma
+- Pedir faltantes (e as outras listas de Compartilhar): toque numa carta para tirar ou mudar a quantidade, e "Adicionar carta" para pôr outra, antes de enviar. Muda só o que vai ser enviado
+- Capa do deck: em vez da carta inteira, a ilustração dos dois Pokémon com mais cópias no deck. A carta escolhida em "Carta em destaque" continua sendo a primeira
 
-Da 1.36.1, para quem pulou: cotação de foil e normal separada pela página da Liga.
+Da 1.37.0, para quem pulou: brilho nas cartas foil e cotação da Liga por versão.

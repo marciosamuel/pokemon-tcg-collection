@@ -1,13 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNShare, { Social } from '../native/share';
 import { captureRef } from 'react-native-view-shot';
 import { listSets } from '../api/tcgdex';
 import { EnergyPattern } from '../components/EnergyPattern';
 import { Logo } from '../components/Logo';
-import { alert } from '../components/Dialog';
+import { CardPicker } from '../components/CardPicker';
+import { alert, menu } from '../components/Dialog';
 import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { ShareItem, ShareKind, StackProps } from '../navigation';
 import { useDeckUsage } from '../hooks';
@@ -24,7 +25,8 @@ const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
 const PER_IMAGE = [6, 9, 12, 20, 0];
 
-type Entry = Omit<ShareItem, 'cardId'> & { card: Card };
+/** `at`: where the entry is in the list as it came, before sorting. */
+type Entry = Omit<ShareItem, 'cardId'> & { card: Card; at: number };
 
 const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO', have: 'TENHO' };
 const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97', have: '#C4A5FF' };
@@ -71,6 +73,11 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const [title, setTitle] = useState(route.params.title);
   const [busy, setBusy] = useState<string | null>(null);
   const shots = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
+  // What the person took out of or put into each kind of list on this screen, before sending.
+  const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>({});
+  const [adding, setAdding] = useState(false);
+  const items = changed[kind] ?? route.params.byKind?.[kind] ?? route.params.items;
+  const setItems = (next: ShareItem[]) => setChanged((c) => ({ ...c, [kind]: next }));
 
   const local = useLocalNames();
   const { names: localNames, lang: cardLang } = local;
@@ -81,8 +88,8 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     const hidden = new Set(hideKey.split(','));
     // Sorted by the name that is shown, which may be the one in the language of the screen.
     const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.origin ?? c.id] : undefined) ?? c.name;
-    return (route.params.byKind?.[kind] ?? route.params.items)
-      .map(({ cardId, ...rest }) => ({ ...rest, card: cards[cardId] }))
+    return items
+      .map(({ cardId, ...rest }, at) => ({ ...rest, at, card: cards[cardId] }))
       .filter((e): e is Entry => !!e.card)
       .sort((a, b) => shown(a.card).localeCompare(shown(b.card)) || (a.lang ?? '').localeCompare(b.lang ?? ''))
       .map((e) => ({
@@ -92,7 +99,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         lang: hidden.has('lang') ? undefined : e.lang,
         finish: hidden.has('finish') ? undefined : e.finish,
       }));
-  }, [route.params.items, route.params.byKind, kind, cards, localNames, cardLang, hideKey]);
+  }, [items, cards, localNames, cardLang, hideKey]);
   // One card alone gets a picture that fills the image.
   const single = entries.length === 1;
 
@@ -256,6 +263,20 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Compra por Lista da Liga.', true);
   };
 
+  const setQty = (at: number, qty: number) => setItems(items.map((it, i) => (i === at ? { ...it, qty } : it)).filter((it) => it.qty > 0));
+  const onTile = (e: Entry) =>
+    menu(local.name(e.card), [
+      { text: 'Mais uma', icon: 'plus', onPress: () => setQty(e.at, e.qty + 1) },
+      ...(e.qty > 1 ? [{ text: 'Menos uma', icon: 'minus' as const, onPress: () => setQty(e.at, e.qty - 1) }] : []),
+      { text: 'Tirar da lista', icon: 'trash', style: 'destructive', onPress: () => setQty(e.at, 0) },
+    ], `${cardCode(e.card)} · ${e.qty} nesta lista. Muda só o que vai ser enviado.`);
+  const add = (card: Card) => {
+    // A plain copy joins the entry of the same card that says nothing about language or condition.
+    const i = items.findIndex((it) => it.cardId === card.id && !it.lang && !it.condition && !it.finish);
+    setItems(i >= 0 ? items.map((it, j) => (j === i ? { ...it, qty: it.qty + 1 } : it)) : [...items, { cardId: card.id, qty: 1 }]);
+    toast(`${card.name} entrou na lista`);
+  };
+
   const proxy = () => navigation.navigate('Proxy', { title, items: entries.map((e) => ({ cardId: e.card.id, qty: e.qty })) });
 
   return (
@@ -270,7 +291,9 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         </View>
 
         {!entries.length ? (
-          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro." />
+          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro, ou adicione aqui.">
+            <Button small label="Adicionar carta" icon="plus" onPress={() => setAdding(true)} />
+          </Empty>
         ) : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -320,7 +343,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, justifyContent: single ? 'center' : 'flex-start' }}>
                   {pg.map((e) => (
-                    <View key={`${e.card.id}|${pi}|${pg.indexOf(e)}`} style={{ width: tileW, gap: 3 }}>
+                    <Pressable key={`${e.card.id}|${pi}|${pg.indexOf(e)}`} onPress={() => onTile(e)} accessibilityLabel={`${local.name(e.card)} na lista`} style={{ width: tileW, gap: 3 }}>
                       <View>
                         <CardImage card={e.card} label={local.name(e.card)} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
                         <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -340,7 +363,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                           {fmtBRL(e.price)}
                         </Text>
                       ) : null}
-                    </View>
+                    </Pressable>
                   ))}
                 </View>
                 {!split && entries.length > MAX_IN_IMAGE ? (
@@ -353,6 +376,11 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 {pi === pages.length - 1 && legend ? <Text style={{ fontSize: 11, color: img.muted }}>{legend}</Text> : null}
               </View>
             ))}
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Muted style={{ flex: 1 }}>Toque numa carta para tirar da lista ou mudar a quantidade.</Muted>
+              <Button small label="Adicionar carta" icon="plus" variant="secondary" onPress={() => setAdding(true)} />
+            </View>
 
             <Card_>
               <H2>O que vai de cada carta</H2>
@@ -470,6 +498,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
           </>
         )}
       </ScrollView>
+      <CardPicker visible={adding} hint="Toque para pôr uma cópia na lista." onPick={add} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

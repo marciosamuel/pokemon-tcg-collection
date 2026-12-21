@@ -45,14 +45,56 @@ export function FeaturedCard({ card, width, tilt = 8, sleeve }: { card?: Card; w
   );
 }
 
+/** Where the illustration is on a card picture: a band under the name, as fractions of the card. */
+const ART = { top: 0.125, height: 0.32, width: 0.8 };
+
+/**
+ * Only the illustration of a card, without its frame and text: the picture is drawn larger than
+ * the window and placed so the band of the art shows through. On a full-art card the same band
+ * holds the Pokémon. `sleeve` draws a border in the color of the deck's sleeves.
+ */
+export function CardArt({ card, width, height, tilt = 0, sleeve }: { card: Card; width: number; height: number; tilt?: number; sleeve?: string }) {
+  const pad = sleeve ? Math.max(2, Math.round(width / 22)) : 0;
+  const w = width - pad * 2;
+  const h = height - pad * 2;
+  // Large enough for the band of the art to cover the window both ways.
+  const imgH = Math.max(h / ART.height, (w / ART.width) * (88 / 63));
+  const imgW = imgH * (63 / 88);
+  return (
+    <View
+      style={{
+        width,
+        height,
+        padding: pad,
+        borderRadius: Math.max(5, width / 10),
+        backgroundColor: sleeve ?? 'rgba(255,255,255,0.22)',
+        transform: [{ rotate: `${tilt}deg` }],
+        shadowColor: '#000',
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 6,
+      }}
+    >
+      <View style={{ width: w, height: h, borderRadius: Math.max(4, w / 12), overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', left: (w - imgW) / 2, top: -(ART.top * imgH + (ART.height * imgH - h) / 2), width: imgW }}>
+          <CardImage card={{ ...card, foil: undefined }} label="" quality={width > 80 ? 'high' : 'low'} style={{ width: imgW, borderRadius: 0 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const DEFAULT_SLEEVE = '#0E1430';
 const DEFAULT_DECKBOX = '#26304F';
 
 /**
- * A deck at a glance: its deck box, a sleeved card seen from the back and the featured card in
- * front, each in the color chosen for the deck. `width` is the width of the featured card.
+ * A deck at a glance: its deck box, a sleeved card seen from the back and, in front, the
+ * illustration of its main card, each in the color chosen for the deck. With `second`, the
+ * illustration of that card takes the place of the back of the card. `width` sets the scale:
+ * the drawing is about twice as wide.
  */
-export function DeckArt({ card, width, sleeve, deckbox }: { card?: Card; width: number; sleeve?: string; deckbox?: string }) {
+export function DeckArt({ card, second, width, sleeve, deckbox }: { card?: Card; second?: Card; width: number; sleeve?: string; deckbox?: string }) {
   const w = width;
   const box = deckbox ?? DEFAULT_DECKBOX;
   const back = sleeve ?? DEFAULT_SLEEVE;
@@ -83,30 +125,45 @@ export function DeckArt({ card, width, sleeve, deckbox }: { card?: Card; width: 
         <View style={{ height: '34%', backgroundColor: `${onBox}0.14)`, borderBottomWidth: 1, borderBottomColor: `${onBox}0.3)` }} />
         <View style={{ alignSelf: 'center', marginTop: -w * 0.05, width: boxW * 0.34, height: w * 0.1, borderRadius: w * 0.05, backgroundColor: `${onBox}0.34)` }} />
       </View>
-      {/* A sleeved card seen from the back. */}
-      <View
-        style={{
-          position: 'absolute',
-          left: w * 0.5,
-          top: w * 0.16,
-          width: backW,
-          aspectRatio: 63 / 88,
-          borderRadius: Math.max(4, backW / 10),
-          backgroundColor: back,
-          borderWidth: 1,
-          borderColor: `${onBack}0.22)`,
-          padding: backW * 0.09,
-          transform: [{ rotate: '-9deg' }],
-          ...shadow,
-        }}
-      >
-        <View style={{ flex: 1, borderRadius: backW / 14, borderWidth: 1, borderColor: `${onBack}0.26)`, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: backW * 0.3, height: backW * 0.3, borderRadius: backW * 0.15, borderWidth: Math.max(1.5, backW * 0.04), borderColor: `${onBack}0.3)` }} />
+      {second ? (
+        <View style={{ position: 'absolute', left: w * 0.42, top: w * 0.66 }}>
+          <CardArt card={second} width={w * 1.2} height={w * 0.86} tilt={-7} sleeve={sleeve} />
         </View>
-      </View>
-      <View style={{ position: 'absolute', right: w * 0.05, top: 0 }}>
-        <FeaturedCard card={card} width={w} tilt={8} sleeve={sleeve} />
-      </View>
+      ) : (
+        <>
+          {/* A sleeved card seen from the back. */}
+          <View
+            style={{
+              position: 'absolute',
+              left: w * 0.5,
+              top: w * 0.16,
+              width: backW,
+              aspectRatio: 63 / 88,
+              borderRadius: Math.max(4, backW / 10),
+              backgroundColor: back,
+              borderWidth: 1,
+              borderColor: `${onBack}0.22)`,
+              padding: backW * 0.09,
+              transform: [{ rotate: '-9deg' }],
+              ...shadow,
+            }}
+          >
+            <View style={{ flex: 1, borderRadius: backW / 14, borderWidth: 1, borderColor: `${onBack}0.26)`, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: backW * 0.3, height: backW * 0.3, borderRadius: backW * 0.15, borderWidth: Math.max(1.5, backW * 0.04), borderColor: `${onBack}0.3)` }} />
+            </View>
+          </View>
+        </>
+      )}
+      {card ? (
+        // The Pokémon of the main card, and of the next one under it when the deck has two.
+        <View style={{ position: 'absolute', right: w * 0.02, top: second ? 0 : w * 0.3 }}>
+          <CardArt card={card} width={w * 1.34} height={w * 0.96} tilt={second ? 5 : 6} sleeve={sleeve} />
+        </View>
+      ) : (
+        <View style={{ position: 'absolute', right: w * 0.05, top: 0 }}>
+          <FeaturedCard width={w} tilt={8} sleeve={sleeve} />
+        </View>
+      )}
     </View>
   );
 }

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
 import { samePrints } from '../api/samePrints';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
+import { CardPicker } from '../components/CardPicker';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
@@ -16,6 +17,7 @@ import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
 import type { Card, Category } from '../types';
 import { ensureDetails } from '../utils/details';
+import { deckCoverCards } from '../utils/deckCover';
 import { freeCopies, planSwaps, type Swap } from '../utils/deckSwap';
 import { cardCode, categoryLabel, count, exportTcgLive } from '../utils/format';
 
@@ -42,6 +44,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const [open, setOpen] = useState<string | null>(null);
   // For each card of the deck, the other prints of it that the person has.
   const [alts, setAlts] = useState<Record<string, Card[]>>({});
+  // The card whose other prints are listed, to change the one the deck uses by hand.
+  const [artOf, setArtOf] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(deck?.name ?? '');
   const [showCover, setShowCover] = useState(false);
@@ -91,7 +95,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
   const color = deck.color || DEFAULT_COVER;
-  const cover = cards[deck.coverCardId ?? deck.cards[0]?.cardId ?? ''];
+  const [cover, second] = deckCoverCards(deck, cards);
   const total = rows.reduce((a, r) => a + r.qty, 0);
   const have = rows.reduce((a, r) => a + Math.min(r.qty, r.owned), 0);
   const missing = rows.filter((r) => r.owned < r.qty);
@@ -131,6 +135,22 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     toast(swaps.length === 1 ? `${localName(cards[swaps[0].to])}: o deck agora usa ${cardCode(cards[swaps[0].to])}` : `${count(copies, 'cópia trocada', 'cópias trocadas')} pela edição que você tem`, true);
   };
   const openRow = rows.find((r) => r.card.id === open);
+  const artRow = rows.find((r) => r.card.id === artOf);
+  // Any other print of the same card, owned or not: the deck lists the one the person picks.
+  const pickArt = (to: Card) => {
+    const row = artRow;
+    setArtOf(null);
+    if (!row || to.id === row.card.id) return;
+    const swap = (qty: number) => {
+      swapInDeck(deck.id, row.card.id, to.id, qty);
+      toast(`${localName(to)}: ${qty === row.qty ? 'o deck agora usa' : `${count(qty, 'cópia', 'cópias')} agora em`} ${cardCode(to)}`, true);
+    };
+    if (row.qty === 1) return swap(1);
+    menu(`Trocar por ${cardCode(to)}`, [
+      { text: `As ${row.qty} cópias`, icon: 'repeat', onPress: () => swap(row.qty) },
+      { text: 'Só 1 cópia', icon: 'repeat', onPress: () => swap(1) },
+    ], `${localName(row.card)} · ${cardCode(row.card)} · ${row.qty} cópias no deck`);
+  };
 
   const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
 
@@ -257,7 +277,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
           color={color}
-          art={<DeckArt card={cover} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
+          art={<DeckArt card={cover} second={second} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
           textWidth="56%"
           eyebrow="Deck · Standard"
           title={deck.name}
@@ -545,6 +565,15 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               </>
             ) : null}
             <SheetAction
+              icon="image"
+              text="Trocar por outra versão"
+              hint="Outra arte ou edição da mesma carta, mesmo que você não tenha"
+              onPress={() => {
+                setOpen(null);
+                setArtOf(openRow.card.id);
+              }}
+            />
+            <SheetAction
               icon="info"
               text="Ver a carta"
               onPress={() => {
@@ -564,6 +593,14 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           </View>
         ) : null}
       </Sheet>
+      <CardPicker
+        visible={!!artRow}
+        artOf={artRow?.card}
+        sameCard
+        hint={artRow ? `Outras versões de ${localName(artRow.card)}. Toque na que o deck vai usar.` : undefined}
+        onPick={pickArt}
+        onClose={() => setArtOf(null)}
+      />
       <CoverPicker
         visible={showCover}
         onClose={() => setShowCover(false)}

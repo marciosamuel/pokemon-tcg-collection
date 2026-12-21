@@ -165,7 +165,8 @@ export type Settings = {
   /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */
   proxyLang?: string;
   proxyGray?: boolean;
-  proxyGap?: number;
+  /** Space between proxy cards, in mm. */
+  proxyGapMm?: number;
   /** Shows on the home screen the cards that have a quote but are not in the collection (after a lost save). */
   strayNote?: boolean;
   /** Set once the numberings an older version left on the wrong cards were taken off (see utils/prints). */

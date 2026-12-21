@@ -527,7 +527,7 @@ await step('10b5-deck-mark', async () => {
 await step('10b6-proxy', async () => {
   await tap('Proxy do deck');
   await page.getByText('13 cartas · 2 folhas A4').waitFor();
-  await tap('PT'); await tap('Preto e branco'); await tap('4 mm');
+  await tap('PT'); await tap('Preto e branco'); await tap('2 mm');
   await page.getByLabel('Honchkrow na folha').first().click();
   await page.getByText('DLR 068 · 4 cópias na folha').waitFor();
   await tap('Tirar esta cópia');
@@ -896,6 +896,38 @@ await step('25-deck-swap', async () => {
   await seen('Tenho todas').waitFor();
   const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
   if (!/^2 \S+-070, 1 \S+-071$/.test(cards) || cards.includes('me05')) throw new Error('the deck should list the prints of the collection: ' + cards);
+});
+await step('25b-deck-art', async () => {
+  // By hand: any other print of the same card, owned or not, for all the copies or for one.
+  await page.getByLabel('Zorua no deck').filter({ visible: true }).first().click();
+  await tapSeen('Trocar por outra versão');
+  await page.getByText('Outras versões de Zorua. Toque na que o deck vai usar.').waitFor();
+  await shot('25b-art-picker');
+  await page.getByLabel('Zorua DLR 070').click();
+  await page.getByText('Trocar por DLR 070').waitFor();
+  await tap('Só 1 cópia');
+  await seen('Faltam · 1').waitFor();
+  const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
+  if (!/^1 \S+-070, 1 me05-070, 1 \S+-071$/.test(cards)) throw new Error('one copy of Zorua should be the Delta Reign print: ' + cards);
+});
+await step('25c-share-edit', async () => {
+  // The list of what the deck misses can change before it is sent.
+  await tapSeen('Pedir faltantes');
+  await page.getByText('Toque numa carta para tirar da lista ou mudar a quantidade.').waitFor();
+  await page.getByLabel('Zorua na lista').click();
+  await tap('Mais uma');
+  await tap('Adicionar carta');
+  await page.getByPlaceholder('Nome ou código (ex.: Ultra Ball, MEG 131)').fill('Umbreon');
+  await page.getByLabel('Umbreon DLR 063').click();
+  await page.getByLabel('Fechar busca').click();
+  await page.getByText('3 cartas · 2 diferentes').waitFor();
+  await shot('25c-share-added');
+  await page.getByLabel('Zorua na lista').click();
+  await tap('Tirar da lista');
+  await page.getByLabel('Zorua na lista').waitFor({ state: 'detached' });
+  await page.getByLabel('Umbreon na lista').click();
+  await tap('Tirar da lista');
+  await page.getByText('Nenhuma carta para compartilhar').waitFor();
 });
 await step('26-cover-pick', async () => {
   // The featured card of a binder: first thing of the cover panel, then a search and a grid of all its cards.
