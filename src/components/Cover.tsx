@@ -8,7 +8,8 @@ import type { Accessory, Card } from '../types';
 import { ColorGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
 import { cardCode } from '../utils/format';
-import { Body, Button, CardImage, H2, Input, Muted } from './ui';
+import { Image } from 'expo-image';
+import { Body, Button, CardImage, Chip, H2, Input, Muted } from './ui';
 
 export const DEFAULT_COVER = '#4C8DFF';
 
@@ -85,6 +86,26 @@ export function CardArt({ card, width, height, tilt = 0, sleeve }: { card: Card;
   );
 }
 
+/** Official artwork of a Pokémon on a clear background, by its number in the Pokédex. */
+const pokemonArt = (dex: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
+
+/**
+ * A card on the cover of a deck: the illustration cut from the card or, with `pokemon`, the
+ * Pokémon alone. A card with no Pokédex number, or a picture that does not come, keeps the illustration.
+ */
+function CoverArt({ card, width, height, tilt, sleeve, pokemon }: { card: Card; width: number; height: number; tilt?: number; sleeve?: string; pokemon?: boolean }) {
+  const dex = pokemon ? card.dexId?.[0] : undefined;
+  const [failed, setFailed] = useState<number | undefined>();
+  if (!dex || failed === dex) return <CardArt card={card} width={width} height={height} tilt={tilt} sleeve={sleeve} />;
+  // Taller than the window of the art, since nothing frames it.
+  const size = height * 1.25;
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+      <Image source={pokemonArt(dex)} style={{ width: size, height: size }} contentFit="contain" transition={150} cachePolicy="disk" onError={() => setFailed(dex)} accessibilityLabel={card.name} />
+    </View>
+  );
+}
+
 const DEFAULT_SLEEVE = '#0E1430';
 const DEFAULT_DECKBOX = '#26304F';
 
@@ -92,9 +113,9 @@ const DEFAULT_DECKBOX = '#26304F';
  * A deck at a glance: its deck box, a sleeved card seen from the back and, in front, the
  * illustration of its main card, each in the color chosen for the deck. With `second`, the
  * illustration of that card takes the place of the back of the card. `width` sets the scale:
- * the drawing is about twice as wide.
+ * the drawing is about twice as wide. `pokemon`: the Pokémon alone, without the frame of the art.
  */
-export function DeckArt({ card, second, width, sleeve, deckbox }: { card?: Card; second?: Card; width: number; sleeve?: string; deckbox?: string }) {
+export function DeckArt({ card, second, width, sleeve, deckbox, pokemon }: { card?: Card; second?: Card; width: number; sleeve?: string; deckbox?: string; pokemon?: boolean }) {
   const w = width;
   const box = deckbox ?? DEFAULT_DECKBOX;
   const back = sleeve ?? DEFAULT_SLEEVE;
@@ -127,7 +148,7 @@ export function DeckArt({ card, second, width, sleeve, deckbox }: { card?: Card;
       </View>
       {second ? (
         <View style={{ position: 'absolute', left: w * 0.42, top: w * 0.66 }}>
-          <CardArt card={second} width={w * 1.2} height={w * 0.86} tilt={-7} sleeve={sleeve} />
+          <CoverArt card={second} width={w * 1.2} height={w * 0.86} tilt={-7} sleeve={sleeve} pokemon={pokemon} />
         </View>
       ) : (
         <>
@@ -157,7 +178,7 @@ export function DeckArt({ card, second, width, sleeve, deckbox }: { card?: Card;
       {card ? (
         // The Pokémon of the main card, and of the next one under it when the deck has two.
         <View style={{ position: 'absolute', right: w * 0.02, top: second ? 0 : w * 0.3 }}>
-          <CardArt card={card} width={w * 1.34} height={w * 0.96} tilt={second ? 5 : 6} sleeve={sleeve} />
+          <CoverArt card={card} width={w * 1.34} height={w * 0.96} tilt={second ? 5 : 6} sleeve={sleeve} pokemon={pokemon} />
         </View>
       ) : (
         <View style={{ position: 'absolute', right: w * 0.05, top: 0 }}>
@@ -350,7 +371,19 @@ export function CoverPicker({
   onChange,
   accessories,
   onAccessory,
+  secondCardId,
+  secondAuto,
+  onSecond,
+  artStyle,
+  onArtStyle,
 }: {
+  /** Decks: a second card on the cover. `secondAuto` is the one that shows while none is picked. */
+  secondCardId?: string;
+  secondAuto?: Card;
+  onSecond?: (cardId: string | undefined) => void;
+  /** Decks: what the cover shows of its cards. */
+  artStyle?: 'art' | 'pokemon';
+  onArtStyle?: (style: 'art' | 'pokemon') => void;
   visible: boolean;
   onClose: () => void;
   color: string;
@@ -368,7 +401,7 @@ export function CoverPicker({
   const local = useLocalNames(options);
   const { width } = useWindowDimensions();
   // The featured card is chosen on a page of its own: a search field and all the cards in a grid.
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<false | 1 | 2>(false);
   const [query, setQuery] = useState('');
   useEffect(() => {
     if (!visible) {
@@ -386,6 +419,7 @@ export function CoverPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options, query, local.names]);
   const current = coverCardId ? cards[coverCardId] : undefined;
+  const second = secondCardId ? cards[secondCardId] : undefined;
   const Swatch = ({ c, label }: { c: string; label?: string }) => (
     <Pressable accessibilityLabel={label ?? c} onPress={() => onChange({ color: c })} style={{ alignItems: 'center', gap: 4, width: 58 }}>
       <View
@@ -420,7 +454,7 @@ export function CoverPicker({
               >
                 <Icon name="back" size={18} color={p.text} />
               </Pressable>
-              <H2 style={{ flex: 1 }}>Carta em destaque</H2>
+              <H2 style={{ flex: 1 }}>{picking === 2 ? 'Segunda carta da capa' : 'Carta em destaque'}</H2>
             </View>
             <Input icon="search" value={query} onChangeText={setQuery} placeholder="Nome ou código (ex.: Umbreon, DLR 63)" autoCorrect={false} autoCapitalize="none" />
             <Muted style={{ fontSize: 12 }}>{query.trim() ? `${found.length} de ${options.length} cartas` : `${options.length} cartas. Toque na que vai na capa.`}</Muted>
@@ -437,15 +471,16 @@ export function CoverPicker({
             ListEmptyComponent={<Body style={{ color: p.muted }}>Nenhuma carta daqui com "{query.trim()}".</Body>}
             renderItem={({ item: c }) => (
               <Pressable
-                accessibilityLabel={`${local.name(c)} ${cardCode(c)} como destaque`}
+                accessibilityLabel={`${local.name(c)} ${cardCode(c)} como ${picking === 2 ? 'segunda' : 'destaque'}`}
                 onPress={() => {
-                  onChange({ coverCardId: c.id });
+                  if (picking === 2) onSecond?.(c.id);
+                  else onChange({ coverCardId: c.id });
                   setPicking(false);
                   setQuery('');
                 }}
                 style={({ pressed }) => ({ width: tile, opacity: pressed ? 0.8 : 1 })}
               >
-                <CardImage card={c} label={local.name(c)} style={{ borderRadius: 6, borderWidth: coverCardId === c.id ? 3 : 0, borderColor: p.accent }} />
+                <CardImage card={c} label={local.name(c)} style={{ borderRadius: 6, borderWidth: (picking === 2 ? secondCardId : coverCardId) === c.id ? 3 : 0, borderColor: p.accent }} />
               </Pressable>
             )}
           />
@@ -457,7 +492,7 @@ export function CoverPicker({
           <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>CARTA EM DESTAQUE</Muted>
           {options.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <Pressable accessibilityLabel="Escolher a carta em destaque" onPress={() => setPicking(true)}>
+              <Pressable accessibilityLabel="Escolher a carta em destaque" onPress={() => setPicking(1)}>
                 {current ? (
                   <CardImage card={current} label={local.name(current)} style={{ width: 64, borderRadius: 6 }} />
                 ) : (
@@ -474,7 +509,7 @@ export function CoverPicker({
                   {current ? <Muted style={{ fontSize: 12 }}>{cardCode(current)}</Muted> : null}
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                  <Button small icon="search" label={current ? 'Trocar a carta' : 'Escolher a carta'} onPress={() => setPicking(true)} />
+                  <Button small icon="search" label={current ? 'Trocar a carta' : 'Escolher a carta'} onPress={() => setPicking(1)} />
                   {current ? <Button small variant="secondary" label="Tirar" onPress={() => onChange({ coverCardId: undefined })} /> : null}
                 </View>
               </View>
@@ -482,6 +517,48 @@ export function CoverPicker({
           ) : (
             <Body style={{ color: p.muted }}>Adicione cartas para escolher uma como destaque.</Body>
           )}
+          {onSecond && options.length ? (
+            <>
+              <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>SEGUNDA CARTA DA CAPA</Muted>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <Pressable accessibilityLabel="Escolher a segunda carta da capa" onPress={() => setPicking(2)}>
+                  {second ?? secondAuto ? (
+                    <CardImage card={(second ?? secondAuto)!} label={local.name((second ?? secondAuto)!)} style={{ width: 64, borderRadius: 6, opacity: second ? 1 : 0.6 }} />
+                  ) : (
+                    <View style={{ width: 64, aspectRatio: 63 / 88, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.muted, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="image" size={20} color={p.muted} />
+                    </View>
+                  )}
+                </Pressable>
+                <View style={{ flex: 1, gap: 8 }}>
+                  <View>
+                    <Body numberOfLines={1} style={{ fontWeight: '700' }}>
+                      {second ? local.name(second) : secondAuto ? local.name(secondAuto) : 'Nenhuma'}
+                    </Body>
+                    <Muted style={{ fontSize: 12 }}>{second ? cardCode(second) : 'Automática: o Pokémon com mais cópias no deck'}</Muted>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                    <Button small icon="search" label={second ? 'Trocar a segunda' : 'Escolher a segunda'} onPress={() => setPicking(2)} />
+                    {second ? <Button small variant="secondary" label="Voltar à automática" onPress={() => onSecond(undefined)} /> : null}
+                  </View>
+                </View>
+              </View>
+            </>
+          ) : null}
+          {onArtStyle ? (
+            <>
+              <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>O QUE APARECE NA CAPA</Muted>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="Ilustração da carta" active={artStyle !== 'pokemon'} onPress={() => onArtStyle('art')} />
+                <Chip label="Pokémon sem fundo" active={artStyle === 'pokemon'} onPress={() => onArtStyle('pokemon')} />
+              </View>
+              <Muted style={{ fontSize: 12 }}>
+                {artStyle === 'pokemon'
+                  ? 'A arte oficial do Pokémon, pelo número da Pokédex. Mega e formas regionais aparecem na forma comum; Treinador e Energia ficam com a ilustração da carta.'
+                  : 'A ilustração recortada da própria carta.'}
+              </Muted>
+            </>
+          ) : null}
           <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>POR TIPO</Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {TYPE_COLORS.map((t) => (

@@ -277,7 +277,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
           color={color}
-          art={<DeckArt card={cover} second={second} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
+          art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
           textWidth="56%"
           eyebrow="Deck · Standard"
           title={deck.name}
@@ -480,6 +480,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                     style={{ flex: 1 }}
                     onPress={() =>
                       navigation.navigate('Share', {
+                        saveKey: `deck:${deck.id}`,
                         kind: 'want',
                         title: `Faltam para o deck ${deck.name}`,
                         items: missing.map((r) => ({ cardId: r.card.id, qty: r.qty - r.owned })),
@@ -608,6 +609,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         coverCardId={deck.coverCardId}
         cardIds={deck.cards.map((c) => c.cardId)}
         onChange={(patch) => updateDeck(deck.id, patch)}
+        secondCardId={deck.coverCardId2}
+        secondAuto={second}
+        onSecond={(id) => updateDeck(deck.id, { coverCardId2: id })}
+        artStyle={deck.coverStyle}
+        onArtStyle={(coverStyle) => updateDeck(deck.id, { coverStyle })}
         accessories={[
           { key: 'sleeve', label: 'Cor do shield', value: deck.sleeve },
           { key: 'deckbox', label: 'Cor do deckbox', value: deck.deckbox },

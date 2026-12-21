@@ -131,6 +131,10 @@ export type Deck = {
   name: string;
   color?: string; // cover color (hex)
   coverCardId?: string;
+  /** The second card of the cover; the Pokémon with the most copies when unset. */
+  coverCardId2?: string;
+  /** What the cover shows of its cards: the illustration cut from the card, or the Pokémon alone. */
+  coverStyle?: 'art' | 'pokemon';
   sleeve?: Accessory; // shields
   deckbox?: Accessory;
   /** A built deck holds its cards: other decks see those copies as taken. Built when unset. */
@@ -165,6 +169,8 @@ export type Settings = {
   /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */
   proxyLang?: string;
   proxyGray?: boolean;
+  /** Lists changed on the share screen and kept, by what they are of (a deck's missing cards). */
+  shareSaved?: Record<string, { cardId: string; qty: number }[]>;
   /** Space between proxy cards, in mm. */
   proxyGapMm?: number;
   /** Shows on the home screen the cards that have a quote but are not in the collection (after a lost save). */

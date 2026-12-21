@@ -70,7 +70,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
     >
       <SurfaceGradient />
       <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
-        <DeckArt card={cover} second={second} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
+        <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
         <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>

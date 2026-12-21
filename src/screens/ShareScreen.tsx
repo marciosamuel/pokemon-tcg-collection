@@ -74,10 +74,27 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const [busy, setBusy] = useState<string | null>(null);
   const shots = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
   // What the person took out of or put into each kind of list on this screen, before sending.
-  const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>({});
+  // With a `saveKey` (the missing cards of a deck), the changed list is kept and comes back the next time.
+  const saveKey = route.params.saveKey;
+  const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>(() => {
+    const saved = saveKey ? useStore.getState().settings.shareSaved?.[saveKey] : undefined;
+    return saved ? { [route.params.kind]: saved } : {};
+  });
   const [adding, setAdding] = useState(false);
   const items = changed[kind] ?? route.params.byKind?.[kind] ?? route.params.items;
-  const setItems = (next: ShareItem[]) => setChanged((c) => ({ ...c, [kind]: next }));
+  const keep = (next: ShareItem[] | undefined) => {
+    if (!saveKey || kind !== route.params.kind) return;
+    const { [saveKey]: _old, ...rest } = useStore.getState().settings.shareSaved ?? {};
+    useStore.getState().setSettings({ shareSaved: next ? { ...rest, [saveKey]: next.map(({ cardId, qty }) => ({ cardId, qty })) } : rest });
+  };
+  const setItems = (next: ShareItem[]) => {
+    setChanged((c) => ({ ...c, [kind]: next }));
+    keep(next);
+  };
+  const resetItems = () => {
+    setChanged(({ [kind]: _mine, ...rest }) => rest);
+    keep(undefined);
+  };
 
   const local = useLocalNames();
   const { names: localNames, lang: cardLang } = local;
@@ -293,6 +310,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         {!entries.length ? (
           <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro, ou adicione aqui.">
             <Button small label="Adicionar carta" icon="plus" onPress={() => setAdding(true)} />
+            {changed[kind] ? <Button small label="Voltar à original" variant="secondary" onPress={resetItems} /> : null}
           </Empty>
         ) : (
           <>
@@ -381,6 +399,14 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Muted style={{ flex: 1 }}>Toque numa carta para tirar da lista ou mudar a quantidade.</Muted>
               <Button small label="Adicionar carta" icon="plus" variant="secondary" onPress={() => setAdding(true)} />
             </View>
+            {changed[kind] ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Muted style={{ flex: 1 }}>
+                  {saveKey && kind === route.params.kind ? 'Lista mudada por você e guardada: ela não acompanha mais o que falta no deck.' : 'Lista mudada por você.'}
+                </Muted>
+                <Button small label="Voltar à original" variant="secondary" onPress={resetItems} />
+              </View>
+            ) : null}
 
             <Card_>
               <H2>O que vai de cada carta</H2>

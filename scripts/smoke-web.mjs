@@ -112,6 +112,7 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
+await page.route('https://raw.githubusercontent.com/**', (r) => r.abort());
 await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
 
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/tmp/smoke/${name}.png` }); };
@@ -928,6 +929,34 @@ await step('25c-share-edit', async () => {
   await page.getByLabel('Umbreon na lista').click();
   await tap('Tirar da lista');
   await page.getByText('Nenhuma carta para compartilhar').waitFor();
+  // The changed list of a deck is kept: it comes back as it was left, until the person asks for the original.
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await tapSeen('Pedir faltantes');
+  await page.getByText('Nenhuma carta para compartilhar').waitFor();
+  await tap('Voltar à original');
+  await page.getByLabel('Zorua na lista').waitFor();
+  await page.getByText('Voltar à original').waitFor({ state: 'detached' });
+  const saved = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.settings.shareSaved ?? {}));
+  if (saved !== '{}') throw new Error('the kept list should be gone: ' + saved);
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+});
+await step('25d-deck-cover', async () => {
+  // The cover of a deck: a second card picked by hand, and the Pokémon alone instead of the art of the card.
+  const deck = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((x) => x.name === 'Teste troca'); return `${d.coverCardId2} ${d.coverStyle}`; });
+  await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
+  await seen('SEGUNDA CARTA DA CAPA').waitFor(); await seen('Automática: o Pokémon com mais cópias no deck').waitFor();
+  await page.waitForTimeout(700);
+  await tapSeen('Escolher a segunda');
+  await seen('Segunda carta da capa').waitFor();
+  await page.getByLabel(/^Zoroark .* como segunda$/).first().click();
+  await seen('Voltar à automática').waitFor();
+  await tapSeen('Pokémon sem fundo');
+  await seen('A arte oficial do Pokémon', false).waitFor();
+  await shot('25d-cover-panel');
+  const got = await deck();
+  if (!/^\S+-071 pokemon$/.test(got)) throw new Error('the deck should keep the second card and the style: ' + got);
+  await tapSeen('Voltar à automática');
+  if (!/^undefined pokemon$/.test(await deck())) throw new Error('the second card should be automatic again: ' + (await deck()));
 });
 await step('26-cover-pick', async () => {
   // The featured card of a binder: first thing of the cover panel, then a search and a grid of all its cards.
