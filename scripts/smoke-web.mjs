@@ -906,6 +906,8 @@ await step('25b-deck-art', async () => {
   await page.getByLabel('Zorua no deck').filter({ visible: true }).first().click();
   await tapSeen('Trocar por outra versão');
   await page.getByText('Outras versões de Zorua. Toque na que o deck vai usar.').waitFor();
+  // Each print says how many copies the collection has of it.
+  await page.getByText('tenho 2', { exact: true }).waitFor(); await page.getByText('não tenho', { exact: true }).first().waitFor();
   await shot('25b-art-picker');
   await page.getByLabel('Zorua DLR 070').click();
   await page.getByText('Trocar por DLR 070').waitFor();

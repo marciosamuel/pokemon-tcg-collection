@@ -10,7 +10,7 @@ import { alert, menu } from '../components/Dialog';
 import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { Sheet, SheetAction } from '../components/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
-import { useDeckUsage, useGridWidth, useOwnedIndex, type DeckUse } from '../hooks';
+import { useDeckUsage, useGridWidth, useOwnedIndex, usePlayPool, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
 import { localName, useLocalNames } from '../local';
 import { useStore } from '../store';
@@ -34,6 +34,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const { setDeckQty, swapInDeck, updateDeck, deleteDeck, addWant, addOwned, createDeck, setSettings } = useStore.getState();
   const decks = useStore((s) => s.decks);
   const idx = useOwnedIndex();
+  // Foil, reverse foil and stamped copies count for the card they are a print of.
+  const pool = usePlayPool();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
   const tileW = useGridWidth(3, 20, 10);
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -68,22 +70,30 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const rowsKey = rows.map((r) => `${r.card.id}:${r.card.category ?? ''}`).join(',');
   const ownedKey = useMemo(
     () =>
-      Array.from(idx)
+      Array.from(pool)
         .filter(([, o]) => o.qty > 0)
         .map(([id]) => id)
         .sort()
         .join(','),
-    [idx],
+    [pool],
   );
   useEffect(() => {
     let alive = true;
     const known = useStore.getState().cards;
-    // A stamped print already counts as the card it reproduces.
-    const pool = ownedKey
+    // A foil or stamped print already counts as the card it is a print of. When only such a print
+    // is owned, that card may not be in memory: it is the print without what sets it apart.
+    const prints = Object.values(known).filter((c) => c.origin);
+    const base = (id: string): Card | undefined => {
+      const print = prints.find((c) => c.origin === id);
+      return known[id] ?? (print ? { ...print, id, origin: undefined, foil: undefined, stamp: undefined } : undefined);
+    };
+    const owned = ownedKey
       .split(',')
-      .map((id) => known[id])
+      .map(base)
       .filter((c): c is Card => !!c && !c.origin);
-    Promise.all(rows.map(async (r) => [r.card.id, await samePrints(r.card, pool).catch(() => [] as Card[])] as const)).then((found) => {
+    const fresh = owned.filter((c) => !known[c.id]);
+    if (fresh.length) useStore.getState().upsertCards(fresh);
+    Promise.all(rows.map(async (r) => [r.card.id, await samePrints(r.card, owned).catch(() => [] as Card[])] as const)).then((found) => {
       if (alive) setAlts(Object.fromEntries(found.filter(([, same]) => same.length)));
     });
     return () => {
@@ -123,7 +133,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const around = CATS.flatMap(shown).map((r) => r.card.id);
 
   // Other prints the person has of what the deck misses, and the copies of them no deck counts on.
-  const free = (id: string) => freeCopies(id, deck.id, decks, idx);
+  const free = (id: string) => freeCopies(id, deck.id, decks, pool);
   const plan = planSwaps(
     missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
     Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])),
@@ -598,6 +608,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         visible={!!artRow}
         artOf={artRow?.card}
         sameCard
+        owned={(c) => {
+          const all = pool.get(c.origin ?? c.id)?.qty ?? 0;
+          return { qty: all, special: all - (idx.get(c.origin ?? c.id)?.qty ?? 0) };
+        }}
         hint={artRow ? `Outras versões de ${localName(artRow.card)}. Toque na que o deck vai usar.` : undefined}
         onPick={pickArt}
         onClose={() => setArtOf(null)}

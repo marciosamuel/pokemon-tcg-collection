@@ -1,5 +1,6 @@
-Prévia do proxy igual ao PDF.
+Deck: quantas cópias você tem de cada versão, e foil contando na troca por outra edição.
 
-- A prévia das folhas na tela Proxy mostrava 2 colunas, embora o PDF saísse com 3. Agora ela usa as mesmas medidas do PDF: 3 colunas, o espaço escolhido entre as cartas, as marcas de corte e a régua de 50 mm
+- Em "Trocar por outra versão", cada versão mostra quantas cópias você tem ("tenho 2", com o número de foil ou com selo quando houver), e as que você tem vêm primeiro
+- Cópias foil, reverse foil e com selo já contavam como Tenho para a própria carta no deck. Agora contam também na oferta "você tem em outra edição": se você só tem a foil de outra edição, o deck oferece a troca
 
-Da 1.38.0, para quem pulou: proxy em 3 colunas com 1 mm entre as cartas e marcas de corte, preto e branco com mais contraste, trocar por outra versão no deck, lista de faltantes editável e guardada, capa do deck com a ilustração dos Pokémon principais ou o Pokémon sem fundo.
+Da 1.38.1, para quem pulou: prévia do proxy em 3 colunas, igual ao PDF.

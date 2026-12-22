@@ -24,6 +24,7 @@ export function CardPicker({
   lang,
   hint,
   sameCard,
+  owned,
   onPick,
   onClose,
 }: {
@@ -33,6 +34,8 @@ export function CardPicker({
   /** The line under the title, saying what a tap does. */
   hint?: string;
   sameCard?: boolean;
+  /** Copies the person has of a print, `special` of them foil or stamped: shown under it, the owned prints first. */
+  owned?: (card: Card) => { qty: number; special: number };
   onPick: (card: Card) => void;
   onClose: () => void;
 }) {
@@ -119,7 +122,7 @@ export function CardPicker({
         <FlatList
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-          data={results}
+          data={owned ? [...results].sort((a, b) => owned(b).qty - owned(a).qty) : results}
           numColumns={3}
           columnWrapperStyle={{ gap: 12 }}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
@@ -148,6 +151,11 @@ export function CardPicker({
                   {cardCode(item)}
                   {current ? ' · atual' : ''}
                 </Text>
+                {owned ? (
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: owned(item).qty ? p.success : p.muted }}>
+                    {owned(item).qty ? `tenho ${owned(item).qty}${owned(item).special ? ` (${owned(item).special} foil ou selo)` : ''}` : 'não tenho'}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           }}
