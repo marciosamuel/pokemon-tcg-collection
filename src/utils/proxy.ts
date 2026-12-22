@@ -13,7 +13,7 @@ export type ProxyOptions = {
   gapMm?: number;
 };
 
-export { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE } from './proxySheet';
+export { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE, sheetGeometry } from './proxySheet';
 
 /** First image URL that really answers, so the PDF never waits on a broken link. */
 async function workingImage(urls: string[]): Promise<string | undefined> {

@@ -546,6 +546,9 @@ await step('10b6-proxy', async () => {
   await page.getByLabel('Umbreon MEG 063').waitFor({ state: 'detached' });
   await page.waitForTimeout(700);
   await page.getByText('Folha 1 de 2').scrollIntoViewIfNeeded();
+  // The sheet on screen has the three columns of the PDF: the first three cards share a row.
+  const boxes = await page.getByLabel(/ na folha$/).evaluateAll((els) => els.slice(0, 4).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
+  if (!(boxes[0][1] === boxes[1][1] && boxes[1][1] === boxes[2][1] && boxes[0][0] < boxes[1][0] && boxes[1][0] < boxes[2][0] && boxes[3][1] > boxes[0][1])) throw new Error('the preview should have three columns: ' + JSON.stringify(boxes));
 });
 await step('10b8-shared-cards', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

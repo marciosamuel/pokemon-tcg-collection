@@ -95,6 +95,26 @@ function next(img) {
 </script></head><body>${pages.join('')}</body></html>`;
 }
 
+/**
+ * Where everything is on the sheet, in mm from the top left of the paper, for the preview on
+ * screen to draw the same sheet as the PDF: the nine places for cards, the cut marks and the ruler.
+ */
+export function sheetGeometry(gapMm: number = DEFAULT_GAP_MM) {
+  const gridW = COLS * CARD_W + (COLS - 1) * gapMm;
+  const gridH = ROWS * CARD_H + (ROWS - 1) * gapMm;
+  const left = (PAGE_W - gridW) / 2;
+  const top = (PAGE_H - gridH) / 2;
+  const edges = (n: number, size: number) => Array.from(new Set(Array.from({ length: n }, (_, i) => [i * (size + gapMm), i * (size + gapMm) + size]).flat()));
+  return {
+    cards: Array.from({ length: PER_PAGE }, (_, i) => ({ x: left + (i % COLS) * (CARD_W + gapMm), y: top + Math.floor(i / COLS) * (CARD_H + gapMm) })),
+    marks: [
+      ...edges(COLS, CARD_W).flatMap((x) => [top - 4.5, top + gridH + 1].map((y) => ({ x: left + x - 0.1, y, w: 0.2, h: 3.5 }))),
+      ...edges(ROWS, CARD_H).flatMap((y) => [left - 4.5, left + gridW + 1].map((x) => ({ x, y: top + y - 0.1, w: 3.5, h: 0.2 }))),
+    ],
+    ruler: { x: left, y: top + gridH + 7.25, w: RULER_MM, h: 1.5 },
+  };
+}
+
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
