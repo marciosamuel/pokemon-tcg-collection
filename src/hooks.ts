@@ -95,21 +95,32 @@ export function deckShortfall(decks: Deck[], usage: Map<string, Map<string, Deck
   return out;
 }
 
-export function useDeckUsage() {
-  const decks = useStore((s) => s.decks);
+/**
+ * What the person has of each card to play with: a foil, reverse foil or stamped print (Prize
+ * Pack) plays as the card it is a print of, so its copies count for that card too.
+ */
+export function playPool(idx: Map<string, { qty: number; trade: number }>, cards: Record<string, Card>): Map<string, { qty: number; trade: number }> {
+  const pool = new Map<string, { qty: number; trade: number }>(idx);
+  for (const [id, o] of idx) {
+    const origin = cards[id]?.origin;
+    if (!origin) continue;
+    const base = pool.get(origin);
+    pool.set(origin, { qty: (base?.qty ?? 0) + o.qty, trade: (base?.trade ?? 0) + o.trade });
+  }
+  return pool;
+}
+
+export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
-  return useMemo(() => {
-    // A stamped print (Prize Pack) plays as the card it reproduces, so its copies count for it.
-    const pool = new Map<string, { qty: number; trade: number }>(idx);
-    for (const [id, o] of idx) {
-      const origin = cards[id]?.origin;
-      if (!origin) continue;
-      const base = pool.get(origin);
-      pool.set(origin, { qty: (base?.qty ?? 0) + o.qty, trade: (base?.trade ?? 0) + o.trade });
-    }
-    return deckUsage(decks, pool, (id) => isBasicEnergy(cards[id]));
-  }, [decks, idx, cards]);
+  return useMemo(() => playPool(idx, cards), [idx, cards]);
+}
+
+export function useDeckUsage() {
+  const decks = useStore((s) => s.decks);
+  const pool = usePlayPool();
+  const cards = useStore((s) => s.cards);
+  return useMemo(() => deckUsage(decks, pool, (id) => isBasicEnergy(cards[id])), [decks, pool, cards]);
 }
 
 export type Filters = CardFilters & {
