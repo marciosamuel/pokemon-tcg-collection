@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../api/quotes';
+import { deckCoverCards } from '../utils/deckCover';
 import { CoverTile, DeckArt, DEFAULT_COVER } from '../components/Cover';
 import { ColorGradient, SurfaceGradient } from '../components/Gradient';
 import { Icon, type IconName } from '../components/Icon';
@@ -42,7 +43,8 @@ export function DeckRow({ deck }: { deck: Deck }) {
   const p = usePalette();
   const nav = useNavigation();
   const use = useDeckUsage().get(deck.id);
-  const cover = useStore((s) => s.cards[deck.coverCardId ?? deck.cards[0]?.cardId ?? '']);
+  const known = useStore((s) => s.cards);
+  const [cover, second] = deckCoverCards(deck, known);
   const total = deck.cards.reduce((a, c) => a + c.qty, 0);
   // Copies held by other built decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
@@ -68,7 +70,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
     >
       <SurfaceGradient />
       <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
-        <DeckArt card={cover} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
+        <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
         <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>

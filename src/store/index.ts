@@ -237,7 +237,7 @@ export const useStore = create<Store>()(
               else cards.push(c);
             }
             const gone = source.qty === moved;
-            return { ...d, cards, coverCardId: gone && d.coverCardId === from ? to : d.coverCardId, updatedAt: Date.now() };
+            return { ...d, cards, coverCardId: gone && d.coverCardId === from ? to : d.coverCardId, coverCardId2: gone && d.coverCardId2 === from ? to : d.coverCardId2, updatedAt: Date.now() };
           }),
         })),
 
@@ -271,6 +271,7 @@ export function keptCards(s: PersistedData): Record<string, Card> {
   for (const d of s.decks) {
     for (const c of d.cards) ids.add(c.cardId);
     if (d.coverCardId) ids.add(d.coverCardId);
+    if (d.coverCardId2) ids.add(d.coverCardId2);
   }
   for (const l of s.lists) {
     for (const id of l.order ?? []) ids.add(id);

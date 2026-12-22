@@ -18,7 +18,8 @@ export type RootStackParamList = {
   Search: { deckId?: string; listId?: string; slot?: number; tempFor?: string; initial?: string; setId?: string; at?: number; db?: string };
   Import: { target?: string };
   /** `byKind`: the entries of each kind of share, when they differ (one card shared from its page). */
-  Share: { kind: ShareKind; title: string; items: ShareItem[]; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
+  /** `saveKey`: what the list is of; with it, a list changed on the screen is kept for the next time. */
+  Share: { kind: ShareKind; title: string; items: ShareItem[]; saveKey?: string; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };
   Lists: undefined;
   ListEdit: { listId?: string };

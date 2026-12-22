@@ -9,7 +9,7 @@ Feito com Expo (React Native) e TypeScript. Os dados ficam só no aparelho.
 - Fichários: personalizado ou master set, capa por tipo, cor ou carta favorita, bolsos por página
 - Decks: validação de 60 cartas, aviso de rotação, faltantes, exportar no formato do TCG Live
 - Importar listas do TCG Live, Liga Pokémon, Limitless ou CSV
-- Compartilhar imagem e mensagem no WhatsApp, proxy em PDF (A4, 9 por folha)
+- Compartilhar imagem e mensagem no WhatsApp, proxy em PDF (A4, 3 colunas em tamanho real, 1 mm entre as cartas)
 - Scanner por foto (OCR do rodapé da carta), preços de referência, links para Liga Pokémon e MYP Cards
 - Backup em ZIP e atualização pelo próprio app (GitHub Releases)
 

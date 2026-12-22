@@ -112,6 +112,7 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
+await page.route('https://raw.githubusercontent.com/**', (r) => r.abort());
 await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
 
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/tmp/smoke/${name}.png` }); };
@@ -527,7 +528,7 @@ await step('10b5-deck-mark', async () => {
 await step('10b6-proxy', async () => {
   await tap('Proxy do deck');
   await page.getByText('13 cartas · 2 folhas A4').waitFor();
-  await tap('PT'); await tap('Preto e branco'); await tap('4 mm');
+  await tap('PT'); await tap('Preto e branco'); await tap('2 mm');
   await page.getByLabel('Honchkrow na folha').first().click();
   await page.getByText('DLR 068 · 4 cópias na folha').waitFor();
   await tap('Tirar esta cópia');
@@ -896,6 +897,66 @@ await step('25-deck-swap', async () => {
   await seen('Tenho todas').waitFor();
   const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
   if (!/^2 \S+-070, 1 \S+-071$/.test(cards) || cards.includes('me05')) throw new Error('the deck should list the prints of the collection: ' + cards);
+});
+await step('25b-deck-art', async () => {
+  // By hand: any other print of the same card, owned or not, for all the copies or for one.
+  await page.getByLabel('Zorua no deck').filter({ visible: true }).first().click();
+  await tapSeen('Trocar por outra versão');
+  await page.getByText('Outras versões de Zorua. Toque na que o deck vai usar.').waitFor();
+  await shot('25b-art-picker');
+  await page.getByLabel('Zorua DLR 070').click();
+  await page.getByText('Trocar por DLR 070').waitFor();
+  await tap('Só 1 cópia');
+  await seen('Faltam · 1').waitFor();
+  const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Teste troca').cards.map((c) => `${c.qty} ${c.cardId}`).join(', '));
+  if (!/^1 \S+-070, 1 me05-070, 1 \S+-071$/.test(cards)) throw new Error('one copy of Zorua should be the Delta Reign print: ' + cards);
+});
+await step('25c-share-edit', async () => {
+  // The list of what the deck misses can change before it is sent.
+  await tapSeen('Pedir faltantes');
+  await page.getByText('Toque numa carta para tirar da lista ou mudar a quantidade.').waitFor();
+  await page.getByLabel('Zorua na lista').click();
+  await tap('Mais uma');
+  await tap('Adicionar carta');
+  await page.getByPlaceholder('Nome ou código (ex.: Ultra Ball, MEG 131)').fill('Umbreon');
+  await page.getByLabel('Umbreon DLR 063').click();
+  await page.getByLabel('Fechar busca').click();
+  await page.getByText('3 cartas · 2 diferentes').waitFor();
+  await shot('25c-share-added');
+  await page.getByLabel('Zorua na lista').click();
+  await tap('Tirar da lista');
+  await page.getByLabel('Zorua na lista').waitFor({ state: 'detached' });
+  await page.getByLabel('Umbreon na lista').click();
+  await tap('Tirar da lista');
+  await page.getByText('Nenhuma carta para compartilhar').waitFor();
+  // The changed list of a deck is kept: it comes back as it was left, until the person asks for the original.
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await tapSeen('Pedir faltantes');
+  await page.getByText('Nenhuma carta para compartilhar').waitFor();
+  await tap('Voltar à original');
+  await page.getByLabel('Zorua na lista').waitFor();
+  await page.getByText('Voltar à original').waitFor({ state: 'detached' });
+  const saved = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.settings.shareSaved ?? {}));
+  if (saved !== '{}') throw new Error('the kept list should be gone: ' + saved);
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+});
+await step('25d-deck-cover', async () => {
+  // The cover of a deck: a second card picked by hand, and the Pokémon alone instead of the art of the card.
+  const deck = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((x) => x.name === 'Teste troca'); return `${d.coverCardId2} ${d.coverStyle}`; });
+  await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
+  await seen('SEGUNDA CARTA DA CAPA').waitFor(); await seen('Automática: o Pokémon com mais cópias no deck').waitFor();
+  await page.waitForTimeout(700);
+  await tapSeen('Escolher a segunda');
+  await seen('Segunda carta da capa').waitFor();
+  await page.getByLabel(/^Zoroark .* como segunda$/).first().click();
+  await seen('Voltar à automática').waitFor();
+  await tapSeen('Pokémon sem fundo');
+  await seen('A arte oficial do Pokémon', false).waitFor();
+  await shot('25d-cover-panel');
+  const got = await deck();
+  if (!/^\S+-071 pokemon$/.test(got)) throw new Error('the deck should keep the second card and the style: ' + got);
+  await tapSeen('Voltar à automática');
+  if (!/^undefined pokemon$/.test(await deck())) throw new Error('the second card should be automatic again: ' + (await deck()));
 });
 await step('26-cover-pick', async () => {
   // The featured card of a binder: first thing of the cover panel, then a search and a grid of all its cards.

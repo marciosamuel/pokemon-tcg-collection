@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { imageCandidates } from '../api/tcgdex';
 import type { Card } from '../types';
+import { DEFAULT_GAP_MM, proxySheetHtml, type SheetImage } from './proxySheet';
 
 export type ProxyOptions = {
   /** Print language (EN, PT, ...). Cards with no image in it come out in English. */
@@ -12,11 +13,7 @@ export type ProxyOptions = {
   gapMm?: number;
 };
 
-export const CARD_W = 63;
-export const CARD_H = 88;
-export const PAGE_W = 210;
-export const PAGE_H = 297;
-export const PER_PAGE = 9;
+export { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE } from './proxySheet';
 
 /** First image URL that really answers, so the PDF never waits on a broken link. */
 async function workingImage(urls: string[]): Promise<string | undefined> {
@@ -37,8 +34,8 @@ async function workingImage(urls: string[]): Promise<string | undefined> {
 }
 
 /**
- * Build a printable A4 PDF with real-size cards (63 x 88 mm), 9 per page,
- * with a thin outline to cut along.
+ * Build a printable A4 PDF with real-size cards (63 x 88 mm), 3 columns by 3 rows,
+ * 1 mm apart unless asked otherwise, with a thin outline to cut along.
  */
 export async function makeProxyPdf(
   entries: { card: Card; qty: number }[],
@@ -46,7 +43,7 @@ export async function makeProxyPdf(
   opts: ProxyOptions = {},
   onProgress?: (done: number, total: number) => void,
 ): Promise<string> {
-  const gap = Math.max(0, Math.min(6, opts.gapMm ?? 2));
+  const gap = Math.max(0, Math.min(6, opts.gapMm ?? DEFAULT_GAP_MM));
   // One lookup per different card, a few at a time.
   const unique = Array.from(new Map(entries.map((e) => [e.card.id, e.card])).values());
   const found = new Map<string, string | undefined>();
@@ -63,7 +60,7 @@ export async function makeProxyPdf(
   );
 
   // A card whose links could not be checked still gets them all, tried one after the other on the page.
-  const imgs: { src?: string; rest: string[]; name: string }[] = [];
+  const imgs: SheetImage[] = [];
   for (const e of entries) {
     const ok = found.get(e.card.id);
     const all = imageCandidates(e.card, 'high', 'webp', opts.lang);
@@ -71,38 +68,7 @@ export async function makeProxyPdf(
     for (let i = 0; i < e.qty; i++) imgs.push(im);
   }
 
-  const pages: string[] = [];
-  for (let i = 0; i < imgs.length; i += PER_PAGE) {
-    const cells = imgs
-      .slice(i, i + PER_PAGE)
-      .map((im) =>
-        im.src
-          ? `<div class="c"><img src="${im.src}" alt="${escapeHtml(im.name)}" data-alt="${im.rest.join(' ')}" onerror="next(this)"/></div>`
-          : `<div class="c empty"><span>${escapeHtml(im.name)}</span></div>`,
-      )
-      .join('');
-    pages.push(`<section class="p">${cells}</section>`);
-  }
-
-  const padX = (PAGE_W - 3 * CARD_W - 2 * gap) / 2;
-  const padY = (PAGE_H - 3 * CARD_H - 2 * gap) / 2;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>
-@page { size: A4; margin: 0; }
-* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font-family: sans-serif; }
-.p { width: ${PAGE_W}mm; height: ${PAGE_H}mm; padding: ${padY}mm ${padX}mm; display: grid; grid-template-columns: repeat(3, ${CARD_W}mm); grid-auto-rows: ${CARD_H}mm; gap: ${gap}mm; page-break-after: always; }
-.c { width: ${CARD_W}mm; height: ${CARD_H}mm; outline: 0.1mm solid #999; overflow: hidden; }
-.c img { width: 100%; height: 100%; object-fit: cover; display: block;${opts.gray ? ' filter: grayscale(1) contrast(1.2) brightness(1.06);' : ''} }
-.empty { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6mm; font-size: 14pt; border: 0.3mm dashed #888; }
-</style>
-<script>
-function next(img) {
-  var rest = (img.getAttribute('data-alt') || '').split(' ').filter(Boolean);
-  if (rest.length) { img.setAttribute('data-alt', rest.slice(1).join(' ')); img.src = rest[0]; return; }
-  var cell = img.parentNode; cell.className = 'c empty'; cell.innerHTML = '<span></span>'; cell.firstChild.textContent = img.alt;
-}
-</script></head><body>${pages.join('')}</body></html>`;
+  const html = proxySheetHtml(imgs, title, { gray: opts.gray, gapMm: gap });
 
   const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
   return uri;
@@ -116,8 +82,4 @@ export async function shareProxyPdf(
 ) {
   const uri = await makeProxyPdf(entries, title, opts, onProgress);
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

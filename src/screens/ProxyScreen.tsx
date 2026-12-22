@@ -1,159 +1,24 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cardFromBrief, findByCode, normName, PRINT_LANGS, searchByName } from '../api/tcgdex';
+import { PRINT_LANGS } from '../api/tcgdex';
+import { CardPicker } from '../components/CardPicker';
 import { alert, menu, toast } from '../components/Dialog';
-import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Input, Muted, Screen, Title } from '../components/ui';
+import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
-import { CARD_H, CARD_W, PAGE_H, PAGE_W, PER_PAGE, shareProxyPdf } from '../utils/proxy';
+import { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE, shareProxyPdf } from '../utils/proxy';
 
 type Row = { card: Card; qty: number };
 
-const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 const GAPS = [
   { mm: 0, label: 'Sem espaço' },
+  { mm: 1, label: '1 mm' },
   { mm: 2, label: '2 mm' },
-  { mm: 4, label: '4 mm' },
 ];
-const GRAY = 'grayscale(1) contrast(1.2) brightness(1.06)';
-
-/**
- * Bottom sheet that finds cards. With `artOf` it lists every print of that card, to swap the art;
- * without it, it is a free search to add cards to the sheet.
- */
-function CardPicker({
-  visible,
-  artOf,
-  lang,
-  onPick,
-  onClose,
-}: {
-  visible: boolean;
-  artOf?: Card;
-  lang?: string;
-  onPick: (card: Card) => void;
-  onClose: () => void;
-}) {
-  const p = usePalette();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Card[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const seq = useRef(0);
-  const tileW = Math.floor((width - 40 - 24) / 3);
-
-  useEffect(() => {
-    if (visible) return;
-    setQuery('');
-    setResults([]);
-    setError(null);
-  }, [visible]);
-
-  const wanted = artOf ? artOf.name : query.trim();
-  useEffect(() => {
-    if (!visible) return;
-    const my = ++seq.current;
-    if (wanted.length < 2) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const t = setTimeout(
-      async () => {
-        try {
-          let cards: Card[] = [];
-          const m = artOf ? null : wanted.match(CODE_QUERY);
-          if (m) {
-            const hit = await findByCode(m[1], m[2]);
-            if (hit) cards = [hit];
-          }
-          if (!cards.length) {
-            let briefs = await searchByName(wanted, artOf ? 120 : 60);
-            // Other arts are prints with exactly the same name.
-            if (artOf) briefs = briefs.filter((b) => normName(b.name) === normName(artOf.name));
-            cards = await Promise.all(briefs.map((b) => cardFromBrief(b)));
-          }
-          if (my !== seq.current) return;
-          useStore.getState().upsertCards(cards);
-          setResults(cards);
-          setError(null);
-        } catch (e) {
-          if (my !== seq.current) return;
-          setError((e as Error).message);
-          setResults([]);
-        } finally {
-          if (my === seq.current) setLoading(false);
-        }
-      },
-      artOf ? 0 : 400,
-    );
-    return () => clearTimeout(t);
-  }, [wanted, artOf, visible]);
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.62)' }} onPress={onClose} />
-      <View style={{ height: '78%', backgroundColor: p.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingBottom: insets.bottom + 12 }}>
-        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginTop: 10 }} />
-        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <H2>{artOf ? 'Trocar a arte' : 'Adicionar carta'}</H2>
-              <Muted numberOfLines={2}>{artOf ? `Outras versões de ${artOf.name}. Toque na que quer imprimir.` : 'Toque para pôr uma cópia na folha.'}</Muted>
-            </View>
-            <IconButton icon="close" label="Fechar busca" onPress={onClose} />
-          </View>
-          {!artOf ? (
-            <Input icon="search" placeholder="Nome ou código (ex.: Ultra Ball, MEG 131)" value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" autoFocus />
-          ) : null}
-        </View>
-        <FlatList
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-          data={results}
-          numColumns={3}
-          columnWrapperStyle={{ gap: 12 }}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-          keyExtractor={(c) => c.id}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            loading ? (
-              <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
-            ) : error ? (
-              <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
-            ) : wanted.length >= 2 ? (
-              <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês ou o código da coleção." />
-            ) : (
-              <Muted style={{ textAlign: 'center', marginTop: 24 }}>Digite o nome da carta em inglês ou o código.</Muted>
-            )
-          }
-          renderItem={({ item }) => {
-            const current = artOf?.id === item.id;
-            return (
-              <Pressable onPress={() => onPick(item)} accessibilityLabel={`${item.name} ${cardCode(item)}`} style={{ width: tileW, gap: 4 }}>
-                <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
-                <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
-                  {item.name}
-                </Text>
-                <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
-                  {cardCode(item)}
-                  {current ? ' · atual' : ''}
-                </Text>
-              </Pressable>
-            );
-          }}
-        />
-      </View>
-    </Modal>
-  );
-}
 
 /** Preview of the proxy sheets: what is on screen is what goes to the PDF. */
 export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
@@ -164,7 +29,8 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
   const setSettings = useStore((s) => s.setSettings);
   const lang = settings.proxyLang ?? 'EN';
   const gray = settings.proxyGray ?? false;
-  const gap = settings.proxyGap ?? 2;
+  // Only the spaces on offer count: an older choice (4 mm) falls back to the default.
+  const gap = GAPS.some((g) => g.mm === settings.proxyGapMm) ? settings.proxyGapMm! : DEFAULT_GAP_MM;
 
   const [rows, setRows] = useState<Row[]>(() => {
     const cards = useStore.getState().cards;
@@ -254,13 +120,16 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
             <Chip label="Colorido" active={!gray} onPress={() => setSettings({ proxyGray: false })} />
             <Chip label="Preto e branco" active={gray} onPress={() => setSettings({ proxyGray: true })} />
           </View>
-          <Muted style={{ fontSize: 12 }}>{gray ? 'Sem cor e com mais contraste, para gastar menos tinta e o texto continuar legível.' : 'As cartas saem como na imagem.'}</Muted>
-          <H2>Espaço para cortar</H2>
+          <Muted style={{ fontSize: 12 }}>{gray ? 'Sem cor, com fundo mais claro e texto mais escuro, para gastar menos tinta e a carta continuar fácil de ler.' : 'As cartas saem como na imagem.'}</Muted>
+          <H2>Espaço entre as cartas</H2>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {GAPS.map((g) => (
-              <Chip key={g.mm} label={g.label} active={gap === g.mm} onPress={() => setSettings({ proxyGap: g.mm })} />
+              <Chip key={g.mm} label={g.label} active={gap === g.mm} onPress={() => setSettings({ proxyGapMm: g.mm })} />
             ))}
           </View>
+          <Muted style={{ fontSize: 12 }}>
+            3 colunas de cartas em tamanho real (63 x 88 mm). Imprima em 100% (tamanho real), sem ajustar à página, e confira pela régua de 50 mm no pé da folha.
+          </Muted>
         </Card_>
 
         {!rows.length ? (
@@ -297,7 +166,7 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
                       key={i}
                       onPress={() => onCell(c.row)}
                       accessibilityLabel={`${c.card.name} na folha`}
-                      style={{ width: CARD_W * mm, height: CARD_H * mm, borderWidth: 0.5, borderColor: '#999', ...(gray ? { filter: GRAY } : null) }}
+                      style={{ width: CARD_W * mm, height: CARD_H * mm, borderWidth: 0.5, borderColor: '#999', ...(gray ? { filter: GRAY_FILTER } : null) }}
                     >
                       <CardImage card={c.card} lang={lang} style={{ borderRadius: 0, width: '100%', height: '100%', aspectRatio: undefined }} />
                     </Pressable>
@@ -336,8 +205,8 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
         />
       </View>
 
-      <CardPicker visible={adding} lang={lang} onPick={add} onClose={() => setAdding(false)} />
-      <CardPicker visible={artRow !== null} artOf={artRow !== null ? rows[artRow]?.card : undefined} lang={lang} onPick={swapArt} onClose={() => setArtRow(null)} />
+      <CardPicker visible={adding} lang={lang} hint="Toque para pôr uma cópia na folha." onPick={add} onClose={() => setAdding(false)} />
+      <CardPicker visible={artRow !== null} artOf={artRow !== null ? rows[artRow]?.card : undefined} lang={lang} hint={artRow !== null && rows[artRow] ? `Outras versões de ${rows[artRow].card.name}. Toque na que quer imprimir.` : undefined} onPick={swapArt} onClose={() => setArtRow(null)} />
     </Screen>
   );
 }
