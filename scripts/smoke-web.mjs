@@ -706,6 +706,13 @@ await step('11h-hold-everywhere', async () => {
   const want = page.getByLabel(/^Quero: \d+/);
   await want.click(); await seen('Quero 1').waitFor();
   await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
+  // A copy marked as owned takes one from the wanted two.
+  await page.waitForTimeout(500); await want.click(); await seen('Quero 1').waitFor();
+  await page.waitForTimeout(500); await want.click(); await seen('Quero 2').waitFor();
+  const have = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
+  await page.waitForTimeout(500); await have.click(); await seen(/^Tenho \d+, Quero 1$/).waitFor();
+  await page.getByLabel('Quero: 1').filter({ visible: true }).last().waitFor(); await shot('11i-have-takes-from-want');
+  await page.waitForTimeout(500); await hold(have); await hold(want); await seen('Quero 0').waitFor();
   // An expansion in the search.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Megaevolução').waitFor(); await page.waitForTimeout(400);

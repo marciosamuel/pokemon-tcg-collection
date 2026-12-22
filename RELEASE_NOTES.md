@@ -1,10 +1,8 @@
-Faltantes de todos os decks: o total do que você precisa, somado, e a lista para pedir.
+Marcar Tenho agora desconta do Quero.
 
-- Na aba Decks, "Faltantes de todos os decks" abre uma tela com três números: quantas cartas os decks pedem juntos, quantas você tem e quantas faltam
-- Cada cópia sua conta uma vez só: dois decks com 4 cópias da mesma carta pedem 8, e quem tem 3 vê que faltam 5. Foil, com selo e outra edição da mesma carta contam como Tenho; energia básica fica de fora
-- Dá para escolher quais decks entram na soma (toque no nome do deck), e a escolha fica guardada
-- Cada carta mostra quanto precisa, quanto você tem, quanto falta e em quais decks ela está
-- "Pedir faltantes" leva para a tela de compartilhar, onde dá para tirar, pôr e mudar a quantidade antes de enviar no WhatsApp ou copiar para a Compra por Lista da Liga. A lista editada fica guardada
-- "Proxy das faltantes" imprime tudo que falta de uma vez
+- Cada cópia que entra em Tenho tira uma de Quero: quem quer 2 e marca 1 em Tenho fica com 1 em Tenho e 1 em Quero. Quando chega a zero, a carta sai da lista de Quero
+- Vale em todo lugar que soma em Tenho: a página da carta, o toque longo, o toque rápido na busca, Escanear, importar lista e marcar no deck as cartas que faltavam
+- Uma cópia foil ou com selo desconta do Quero da própria versão; se só a carta normal está em Quero, desconta dela. Uma cópia normal não desconta de um foil que você quer
+- Tirar uma cópia de Tenho não devolve o Quero
 
-Da 1.38.2, para quem pulou: em "Trocar por outra versão", quantas cópias você tem de cada versão.
+Da 1.39.0, para quem pulou: na aba Decks, "Faltantes de todos os decks" soma o que todos os decks pedem contra a sua coleção, com lista para pedir e proxy.

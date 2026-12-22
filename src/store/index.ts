@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
 import { appStorage } from './storage';
+import { wantAfterGain } from '../utils/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
@@ -96,7 +97,8 @@ export const useStore = create<Store>()(
           const owned = { ...s.owned };
           if (qty === 0 && prev.trade === 0) delete owned[key];
           else owned[key] = { ...prev, qty, trade: Math.min(prev.trade, qty) };
-          const states = { ...s.states, [cardId]: ensureState(s.states, cardId) };
+          // Each copy gained takes one from the wanted count.
+          const states = wantAfterGain({ ...s.states, [cardId]: ensureState(s.states, cardId) }, s.cards, cardId, qty - prev.qty);
           return { owned, states };
         }),
 
