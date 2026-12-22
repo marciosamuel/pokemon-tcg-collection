@@ -570,11 +570,24 @@ await step('10b10-shopping-list', async () => {
   await tap('Deck não montado'); await page.getByText('Faltam 13', { exact: true }).filter({ visible: true }).first().waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click();
-  await seen('Lista de compras dos decks').waitFor();
-  await seen('Faltam 13 cópias de 3 cartas para ter todos completos.').waitFor();
+  await seen('Faltantes de todos os decks').waitFor();
   await shot('10b10-decks-tab');
-  await tapSeen('Lista de compras dos decks');
+  await tapSeen('Faltantes de todos os decks');
+  // Every deck added up, and each owned copy counted once.
+  await seen('Faltantes dos decks').waitFor();
+  await seen('Decks na soma').waitFor();
+  await shot('10b10-needs');
+  await seen('2 decks: faltam 12 cópias de 3 cartas.', false).waitFor();
+  await seen('DLR 069 · Precisa 10 · tenho 5 · 1 em outra edição · faltam 4').waitFor();
+  // Without the copy, the first deck is covered by the collection.
+  await page.getByLabel('Deck importado (cópia) na soma').filter({ visible: true }).click();
+  await shot('10b10-needs-one-deck');
+  await seen('Você tem tudo que estes decks pedem ao mesmo tempo.', false).waitFor();
+  await page.getByLabel('Deck importado (cópia) na soma').filter({ visible: true }).click();
+  await tapSeen('Pedir faltantes');
   await page.getByText('Faltam para os meus decks').first().waitFor();
+  await seen('PROCURO').waitFor();
+  await seen('12 cartas · 3 diferentes').waitFor();
 });
 await step('10c-binder-dark', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor(); });
 await step('10d-master-again', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Delta Reign'); await page.getByText('Página 1 de 2').waitFor(); });

@@ -74,7 +74,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const [busy, setBusy] = useState<string | null>(null);
   const shots = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
   // What the person took out of or put into each kind of list on this screen, before sending.
-  // With a `saveKey` (the missing cards of a deck), the changed list is kept and comes back the next time.
+  // With a `saveKey` (the missing cards of a deck, or of all decks), the changed list is kept and comes back the next time.
   const saveKey = route.params.saveKey;
   const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>(() => {
     const saved = saveKey ? useStore.getState().settings.shareSaved?.[saveKey] : undefined;
@@ -402,7 +402,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
             {changed[kind] ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Muted style={{ flex: 1 }}>
-                  {saveKey && kind === route.params.kind ? 'Lista mudada por você e guardada: ela não acompanha mais o que falta no deck.' : 'Lista mudada por você.'}
+                  {saveKey && kind === route.params.kind ? 'Lista mudada por você e guardada: ela não acompanha mais o que falta.' : 'Lista mudada por você.'}
                 </Muted>
                 <Button small label="Voltar à original" variant="secondary" onPress={resetItems} />
               </View>

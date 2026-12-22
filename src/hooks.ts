@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './local';
+import { samePrints } from './api/samePrints';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
 import type { Card, Deck, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
+import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './utils/deckNeeds';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
 import { fold, hasText } from './utils/text';
@@ -75,27 +77,6 @@ export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade
 }
 
 /**
- * What is left to buy so that every deck is complete at the same time: built decks add up, and a
- * deck that is not built only asks for what the bought copies would still not cover.
- */
-export function deckShortfall(decks: Deck[], usage: Map<string, Map<string, DeckUse>>): Map<string, number> {
-  const built = new Map<string, number>();
-  const loose = new Map<string, number>();
-  for (const d of decks) {
-    const use = usage.get(d.id);
-    for (const c of d.cards) {
-      const miss = Math.max(0, c.qty - (use?.get(c.cardId)?.avail ?? 0));
-      if (!miss) continue;
-      if (d.built !== false) built.set(c.cardId, (built.get(c.cardId) ?? 0) + miss);
-      else loose.set(c.cardId, Math.max(loose.get(c.cardId) ?? 0, miss));
-    }
-  }
-  const out = new Map(built);
-  for (const [id, miss] of loose) out.set(id, Math.max(out.get(id) ?? 0, miss));
-  return out;
-}
-
-/**
  * What the person has of each card to play with: a foil, reverse foil or stamped print (Prize
  * Pack) plays as the card it is a print of, so its copies count for that card too.
  */
@@ -121,6 +102,67 @@ export function useDeckUsage() {
   const pool = usePlayPool();
   const cards = useStore((s) => s.cards);
   return useMemo(() => deckUsage(decks, pool, (id) => isBasicEnergy(cards[id])), [decks, pool, cards]);
+}
+
+/**
+ * For each of the cards given, the other prints of it that the person has (a foil or stamped copy
+ * counts as the card it is a print of). Empty until the cards were compared.
+ */
+export function useOwnedPrints(list: Card[]): Record<string, Card[]> {
+  const pool = usePlayPool();
+  const [alts, setAlts] = useState<Record<string, Card[]>>({});
+  const listKey = list.map((c) => `${c.id}:${c.category ?? ''}`).join(',');
+  const ownedKey = useMemo(
+    () =>
+      Array.from(pool)
+        .filter(([, o]) => o.qty > 0)
+        .map(([id]) => id)
+        .sort()
+        .join(','),
+    [pool],
+  );
+  useEffect(() => {
+    let alive = true;
+    const known = useStore.getState().cards;
+    // A foil or stamped print already counts as the card it is a print of. When only such a print
+    // is owned, that card may not be in memory: it is the print without what sets it apart.
+    const prints = Object.values(known).filter((c) => c.origin);
+    const base = (id: string): Card | undefined => {
+      const print = prints.find((c) => c.origin === id);
+      return known[id] ?? (print ? { ...print, id, origin: undefined, foil: undefined, stamp: undefined } : undefined);
+    };
+    const owned = ownedKey
+      .split(',')
+      .map(base)
+      .filter((c): c is Card => !!c && !c.origin);
+    const fresh = owned.filter((c) => !known[c.id]);
+    if (fresh.length) useStore.getState().upsertCards(fresh);
+    Promise.all(list.map(async (c) => [c.id, await samePrints(c, owned).catch(() => [] as Card[])] as const)).then((found) => {
+      if (alive) setAlts(Object.fromEntries(found.filter(([, same]) => same.length)));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey, ownedKey]);
+  return alts;
+}
+
+/**
+ * What the decks ask for added up, against the collection: every deck, less the ones the person
+ * left out of the sum (`settings.needDecksOff`). Another print the person has covers a missing copy.
+ */
+export function useDeckNeeds(): { rows: DeckNeed[]; picked: Deck[] } {
+  const decks = useStore((s) => s.decks);
+  const off = useStore((s) => s.settings.needDecksOff);
+  const cards = useStore((s) => s.cards);
+  const pool = usePlayPool();
+  const picked = useMemo(() => decks.filter((d) => !off?.includes(d.id)), [decks, off]);
+  const plain = useMemo(() => deckNeeds(picked, pool, (id) => isBasicEnergy(cards[id])), [picked, pool, cards]);
+  const lacking = useMemo(() => plain.filter((r) => r.missing > 0).map((r) => cards[r.cardId]).filter((c): c is Card => !!c), [plain, cards]);
+  const alts = useOwnedPrints(lacking);
+  const rows = useMemo(() => coverWithOtherPrints(plain, Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])), pool), [plain, alts, pool]);
+  return { rows, picked };
 }
 
 export type Filters = CardFilters & {

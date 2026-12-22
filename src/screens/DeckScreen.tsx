@@ -1,7 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
-import { samePrints } from '../api/samePrints';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../api/setCodes';
 import { CardPicker } from '../components/CardPicker';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../components/Cover';
@@ -10,7 +9,7 @@ import { alert, menu } from '../components/Dialog';
 import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { Sheet, SheetAction } from '../components/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
-import { useDeckUsage, useGridWidth, useOwnedIndex, usePlayPool, type DeckUse } from '../hooks';
+import { useDeckUsage, useGridWidth, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
 import { localName, useLocalNames } from '../local';
 import { useStore } from '../store';
@@ -44,8 +43,6 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
   const [open, setOpen] = useState<string | null>(null);
-  // For each card of the deck, the other prints of it that the person has.
-  const [alts, setAlts] = useState<Record<string, Card[]>>({});
   // The card whose other prints are listed, to change the one the deck uses by hand.
   const [artOf, setArtOf] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -67,40 +64,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     ensureDetails(rows.map((r) => r.card));
   }, [rows]);
 
-  const rowsKey = rows.map((r) => `${r.card.id}:${r.card.category ?? ''}`).join(',');
-  const ownedKey = useMemo(
-    () =>
-      Array.from(pool)
-        .filter(([, o]) => o.qty > 0)
-        .map(([id]) => id)
-        .sort()
-        .join(','),
-    [pool],
-  );
-  useEffect(() => {
-    let alive = true;
-    const known = useStore.getState().cards;
-    // A foil or stamped print already counts as the card it is a print of. When only such a print
-    // is owned, that card may not be in memory: it is the print without what sets it apart.
-    const prints = Object.values(known).filter((c) => c.origin);
-    const base = (id: string): Card | undefined => {
-      const print = prints.find((c) => c.origin === id);
-      return known[id] ?? (print ? { ...print, id, origin: undefined, foil: undefined, stamp: undefined } : undefined);
-    };
-    const owned = ownedKey
-      .split(',')
-      .map(base)
-      .filter((c): c is Card => !!c && !c.origin);
-    const fresh = owned.filter((c) => !known[c.id]);
-    if (fresh.length) useStore.getState().upsertCards(fresh);
-    Promise.all(rows.map(async (r) => [r.card.id, await samePrints(r.card, owned).catch(() => [] as Card[])] as const)).then((found) => {
-      if (alive) setAlts(Object.fromEntries(found.filter(([, same]) => same.length)));
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowsKey, ownedKey]);
+  const alts = useOwnedPrints(useMemo(() => rows.map((r) => r.card), [rows]));
 
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
