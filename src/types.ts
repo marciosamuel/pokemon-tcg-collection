@@ -171,6 +171,8 @@ export type Settings = {
   proxyGray?: boolean;
   /** Lists changed on the share screen and kept, by what they are of (a deck's missing cards). */
   shareSaved?: Record<string, { cardId: string; qty: number }[]>;
+  /** Decks left out of the sum of what all decks miss (ids); every deck counts when unset. */
+  needDecksOff?: string[];
   /** Space between proxy cards, in mm. */
   proxyGapMm?: number;
   /** Shows on the home screen the cards that have a quote but are not in the collection (after a lost save). */

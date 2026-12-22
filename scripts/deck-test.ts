@@ -3,6 +3,7 @@
 import type { Deck } from '../src/types';
 import type { Card } from '../src/types';
 import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/utils/deckRules';
+import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/utils/deckNeeds';
 import { freeCopies, planSwaps } from '../src/utils/deckSwap';
 
 let failed = 0;
@@ -49,5 +50,29 @@ eq('a fourth copy fits', fitsCopyLimit(full, book, book['ball-dlr']), true);
 eq('basic Energy has no limit', fitsCopyLimit(full, book, book.dark), true);
 eq('special Energy follows the rule', fitsCopyLimit(full, book, book.special), false);
 eq('cards in the deck', deckTotal(full), 20);
+
+// What all the decks ask for, added up, against the collection.
+const have = new Map([
+  ['zorua-dlr', { qty: 4, trade: 1 }],
+  ['ball-dlr', { qty: 2, trade: 0 }],
+  ['ball-meg', { qty: 3, trade: 0 }],
+  ['dark', { qty: 0, trade: 0 }],
+]);
+const sum = [deck('a', [['zorua-dlr', 2], ['ball-dlr', 4], ['dark', 9]]), deck('b', [['zorua-dlr', 3], ['ball-dlr', 2], ['boss', 1]], false)];
+const needs = deckNeeds(sum, have, (id) => id === 'dark');
+const pick = (rows: typeof needs, id: string) => {
+  const r = rows.find((x) => x.cardId === id)!;
+  return [r.need, r.have, r.other, r.missing];
+};
+eq('decks add up and a copy counts once, built or not', pick(needs, 'zorua-dlr'), [5, 3, 0, 2]);
+eq('a card nobody has', pick(needs, 'boss'), [1, 0, 0, 1]);
+eq('basic Energy is never missing', pick(needs, 'dark'), [9, 0, 0, 0]);
+eq('which decks ask for the card', needs.find((r) => r.cardId === 'ball-dlr')!.decks, [{ id: 'a', name: 'a', qty: 4 }, { id: 'b', name: 'b', qty: 2 }]);
+const covered = coverWithOtherPrints(needs, { 'ball-dlr': ['ball-meg'], boss: ['ball-meg'] }, have);
+eq('another print the person has covers what is missing', pick(covered, 'ball-dlr'), [6, 2, 3, 1]);
+eq('and each of its copies is used once', pick(covered, 'boss'), [1, 0, 0, 1]);
+const both = deckNeeds([deck('a', [['ball-dlr', 4]]), deck('b', [['ball-meg', 4]])], have);
+eq('a print the decks ask for themselves covers nothing else', pick(coverWithOtherPrints(both, { 'ball-dlr': ['ball-meg'], 'ball-meg': ['ball-dlr'] }, have), 'ball-dlr'), [4, 2, 0, 2]);
+eq('totals leave basic Energy out', needTotals(covered), { need: 12, have: 8, missing: 4, cards: 3 });
 
 if (failed) process.exit(1);

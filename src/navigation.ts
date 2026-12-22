@@ -13,6 +13,8 @@ export type RootStackParamList = {
    */
   Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1; db?: string };
   Deck: { deckId: string };
+  /** What all the decks ask for added up, against the collection. */
+  DeckNeeds: undefined;
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
   /** `tempFor`: the card picked is the stand-in of that card in the binder `listId`. */
   Search: { deckId?: string; listId?: string; slot?: number; tempFor?: string; initial?: string; setId?: string; at?: number; db?: string };

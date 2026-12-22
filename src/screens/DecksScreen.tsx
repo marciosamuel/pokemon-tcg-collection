@@ -1,13 +1,14 @@
 import { useNavigation } from '@react-navigation/native';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Button, Empty, Muted, Screen, Title } from '../components/ui';
-import { deckShortfall, useDeckUsage } from '../hooks';
+import { useDeckNeeds } from '../hooks';
 import { useStore } from '../store';
 import { SurfaceGradient } from '../components/Gradient';
 import { usePalette } from '../theme';
+import { needTotals } from '../utils/deckNeeds';
 import { count } from '../utils/format';
 import { DeckRow } from './HomeScreen';
 
@@ -16,10 +17,9 @@ export function DecksScreen() {
   const nav = useNavigation();
   const p = usePalette();
   const decks = useStore((s) => s.decks);
-  const usage = useDeckUsage();
-  // The shopping list for all decks together.
-  const toBuy = useMemo(() => Array.from(deckShortfall(decks, usage), ([cardId, qty]) => ({ cardId, qty })), [decks, usage]);
-  const copies = toBuy.reduce((a, i) => a + i.qty, 0);
+  // What all the decks ask for together, against the collection.
+  const { rows, picked } = useDeckNeeds();
+  const totals = needTotals(rows);
   const create = () => {
     const id = useStore.getState().createDeck(`Deck ${decks.length + 1}`);
     nav.navigate('Deck', { deckId: id });
@@ -42,10 +42,10 @@ export function DecksScreen() {
               <Button label="Novo deck" icon="plus" style={{ flex: 1 }} onPress={create} />
               <Button label="Importar lista" icon="download" variant="secondary" style={{ flex: 1 }} onPress={() => nav.navigate('Import', { target: 'deck' })} />
             </View>
-            {copies ? (
+            {decks.some((d) => d.cards.length) ? (
               <Pressable
-                accessibilityLabel="Lista de compras dos decks"
-                onPress={() => nav.navigate('Share', { kind: 'want', title: 'Faltam para os meus decks', items: toBuy })}
+                accessibilityLabel="Faltantes de todos os decks"
+                onPress={() => nav.navigate('DeckNeeds')}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 12 })}
               >
                 <SurfaceGradient />
@@ -53,9 +53,13 @@ export function DecksScreen() {
                   <Icon name="list" size={18} color={p.link} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: p.text, fontWeight: '700', fontSize: 14 }}>Lista de compras dos decks</Text>
+                  <Text style={{ color: p.text, fontWeight: '700', fontSize: 14 }}>Faltantes de todos os decks</Text>
                   <Muted style={{ fontSize: 12 }}>
-                    {copies === 1 ? 'Falta 1 cópia' : `Faltam ${copies} cópias`} de {count(toBuy.length, 'carta', 'cartas')} para ter todos completos.
+                    {!picked.length
+                      ? 'Nenhum deck na soma. Toque para escolher.'
+                      : totals.missing
+                        ? `${totals.missing === 1 ? 'Falta 1 cópia' : `Faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')} para ter ${picked.length === decks.length ? 'todos' : `${picked.length} de ${decks.length} decks`} ao mesmo tempo.`
+                        : 'Você tem tudo que eles pedem ao mesmo tempo.'}
                   </Muted>
                 </View>
                 <Icon name="chevron" size={18} color={p.muted} />

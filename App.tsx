@@ -24,6 +24,7 @@ import { ScanScreen } from './src/screens/ScanScreen';
 import { LigaQuoteScreen } from './src/screens/LigaQuoteScreen';
 import { QuoteAllScreen } from './src/screens/QuoteAllScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { DeckNeedsScreen } from './src/screens/DeckNeedsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
@@ -169,6 +170,7 @@ export default function App() {
           {/* Going to the previous card of a list slides the other way. */}
           <Stack.Screen name="Card" component={CardScreen} options={({ route }) => ({ animationTypeForReplace: route.params?.dir === -1 ? 'pop' : 'push' })} />
           <Stack.Screen name="Deck" component={DeckScreen} />
+          <Stack.Screen name="DeckNeeds" component={DeckNeedsScreen} />
           <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Import" component={ImportScreen} />
           <Stack.Screen name="Share" component={ShareScreen} />
