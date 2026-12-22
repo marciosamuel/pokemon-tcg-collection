@@ -10,7 +10,7 @@ import { useStore } from '../store';
 import { HEADING, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode } from '../utils/format';
-import { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE, shareProxyPdf } from '../utils/proxy';
+import { CARD_H, CARD_W, DEFAULT_GAP_MM, GRAY_FILTER, PAGE_H, PAGE_W, PER_PAGE, shareProxyPdf, sheetGeometry } from '../utils/proxy';
 
 type Row = { card: Card; qty: number };
 
@@ -91,8 +91,9 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
   // The paper on screen keeps the proportions of an A4 sheet, in millimetres.
   const paperW = width - 40;
   const mm = paperW / PAGE_W;
-  const padX = ((PAGE_W - 3 * CARD_W - 2 * gap) / 2) * mm;
-  const padY = ((PAGE_H - 3 * CARD_H - 2 * gap) / 2) * mm;
+  // The same places as in the PDF, each one set by its position: a row that wraps on its own
+  // loses a column to a pixel of border or of rounding.
+  const sheet = useMemo(() => sheetGeometry(gap), [gap]);
 
   return (
     <Screen>
@@ -150,23 +151,19 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
                     height: paperW * (PAGE_H / PAGE_W),
                     backgroundColor: '#FFFFFF',
                     borderRadius: 6,
-                    borderWidth: 1,
-                    borderColor: p.border,
-                    paddingHorizontal: padX,
-                    paddingVertical: padY,
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    alignContent: 'flex-start',
-                    columnGap: gap * mm,
-                    rowGap: gap * mm,
+                    overflow: 'hidden',
                   }}
                 >
+                  {sheet.marks.map((m, i) => (
+                    <View key={`m${i}`} style={{ position: 'absolute', left: m.x * mm, top: m.y * mm, width: Math.max(1, m.w * mm), height: Math.max(1, m.h * mm), backgroundColor: '#000' }} />
+                  ))}
+                  <View style={{ position: 'absolute', left: sheet.ruler.x * mm, top: sheet.ruler.y * mm, width: sheet.ruler.w * mm, height: sheet.ruler.h * mm, borderWidth: 1, borderTopWidth: 0, borderColor: '#666' }} />
                   {cells.map((c, i) => (
                     <Pressable
                       key={i}
                       onPress={() => onCell(c.row)}
                       accessibilityLabel={`${c.card.name} na folha`}
-                      style={{ width: CARD_W * mm, height: CARD_H * mm, borderWidth: 0.5, borderColor: '#999', ...(gray ? { filter: GRAY_FILTER } : null) }}
+                      style={{ position: 'absolute', left: sheet.cards[i].x * mm, top: sheet.cards[i].y * mm, width: CARD_W * mm, height: CARD_H * mm, borderWidth: 0.5, borderColor: '#999', ...(gray ? { filter: GRAY_FILTER } : null) }}
                     >
                       <CardImage card={c.card} lang={lang} style={{ borderRadius: 0, width: '100%', height: '100%', aspectRatio: undefined }} />
                     </Pressable>

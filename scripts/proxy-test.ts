@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { Card } from '../src/types';
 import { deckCoverCards } from '../src/utils/deckCover';
-import { CARD_H, CARD_W, PAGE_H, PAGE_W, proxySheetHtml } from '../src/utils/proxySheet';
+import { CARD_H, CARD_W, PAGE_H, PAGE_W, proxySheetHtml, sheetGeometry } from '../src/utils/proxySheet';
 
 const imgs = Array.from({ length: 10 }, (_, i) => ({ src: `https://x/${i}.png`, rest: [], name: `Card "${i}"` }));
 const html = proxySheetHtml(imgs, 'Test');
@@ -25,6 +25,13 @@ assert.ok(html.includes('alt="Card &quot;0&quot;"'));
 assert.ok(proxySheetHtml(imgs, 'Test', { gapMm: 2 }).includes('gap: 2mm'));
 assert.ok(proxySheetHtml(imgs, 'Test', { gray: true }).includes('filter: grayscale(1)'));
 assert.ok(!html.includes('grayscale'));
+
+// The preview draws from the same numbers: three columns, 1 mm apart, centred on the paper.
+const geo = sheetGeometry(1);
+assert.deepEqual(geo.cards.slice(0, 4).map((c) => [c.x, c.y]), [[9.5, 15.5], [73.5, 15.5], [137.5, 15.5], [9.5, 104.5]]);
+assert.equal(geo.cards.length, 9);
+assert.equal(geo.marks.length, 24);
+assert.ok(geo.cards.every((c) => c.x >= 0 && c.x + CARD_W <= PAGE_W && c.y >= 0 && c.y + CARD_H <= PAGE_H));
 
 // The cover of a deck: the Pokémon with the most copies, two prints of one counting together.
 const card = (id: string, name: string, category: Card['category']) => ({ id, name, category }) as Card;
