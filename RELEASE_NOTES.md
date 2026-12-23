@@ -8,7 +8,7 @@ Abrir booster:
 
 Valeu a pena?
 - A abertura mostra quanto você gastou, quanto as cartas valem e o lucro ou prejuízo, além da melhor carta
-- O valor usa a sua cotação da Liga. Carta sem cotação entra pela estimativa do preço de fora (TCGplayer ou Cardmarket, em reais), marcada como "estimado"; carta sem preço nenhum conta como zero
+- O valor é só o da sua cotação da Liga. Carta sem cotação aparece como "Sem cotação" e fica fora da conta, e enquanto faltar alguma o saldo aparece como "Saldo parcial"
 - "Cotar cartas na Liga" cota de uma vez só as cartas daquela abertura
 - A aba "Tirei" lista o que saiu, da mais cara para a mais barata
 - As Aberturas guardam o histórico e somam tudo: total gasto, total em cartas e o saldo

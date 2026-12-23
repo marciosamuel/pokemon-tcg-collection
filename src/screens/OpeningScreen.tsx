@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brlRates, useQuotes } from '../api/quotes';
-import { cardFromBrief, getCardDetail, getSet, type SetBrief } from '../api/tcgdex';
+import { useQuotes } from '../api/quotes';
+import { cardFromBrief, getSet, type SetBrief } from '../api/tcgdex';
 import { alert, menu } from '../components/Dialog';
 import { Button, CardTile, Card_, Chip, Empty, H2, IconButton, Input, Muted, Screen, Stepper, Title, toast } from '../components/ui';
 import { useGridWidth, useSets } from '../hooks';
@@ -14,16 +14,16 @@ import { chip, HEADING, usePalette } from '../theme';
 import { LANGS, LANG_NAMES, OPENING_KINDS, type Card, type Opening } from '../types';
 import { isBasicEnergy } from '../utils/cardFilters';
 import { ensureDetails } from '../utils/details';
-import { onlyFoil, printLabel, withFoils } from '../utils/finishes';
+import { printLabel, withFoils } from '../utils/finishes';
 import { cardCode, count, fmtBRL, stamp } from '../utils/format';
-import { openingTotals, outsideBrl, parseBRL, priceKind, pullPrice } from '../utils/openings';
+import { openingTotals, parseBRL, pullPrice } from '../utils/openings';
 import { fold, hasText } from '../utils/text';
 
 /** The label of what was opened: "Booster", "Elite Trainer Box". */
 export const kindLabel = (o: Pick<Opening, 'kind'>) => OPENING_KINDS.find((k) => k.key === o.kind)?.label ?? 'Abertura';
 
 /** Spent, got and the difference, side by side. */
-export function OpeningStats({ cost, value, balance }: { cost?: number; value: number; balance?: number }) {
+export function OpeningStats({ cost, value, balance, partial }: { cost?: number; value: number; balance?: number; /** Cards without a quote are left out of the value. */ partial?: boolean }) {
   const p = usePalette();
   const stat = (label: string, text: string, color: string) => {
     const c = chip(color, p);
@@ -40,7 +40,12 @@ export function OpeningStats({ cost, value, balance }: { cost?: number; value: n
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {stat('Gastei', cost ? fmtBRL(cost) : '—', 'gray')}
       {stat('Cartas valem', fmtBRL(value), 'blue')}
-      {stat(balance === undefined ? 'Saldo' : balance >= 0 ? 'Lucro' : 'Prejuízo', balance === undefined ? '—' : fmtBRL(Math.abs(balance)), balance === undefined ? 'gray' : balance >= 0 ? 'green' : 'pink')}
+      {/* With cards left to quote the difference is not the final one, so it is not called a profit or a loss yet. */}
+      {stat(
+        balance === undefined ? 'Saldo' : partial ? 'Saldo parcial' : balance >= 0 ? 'Lucro' : 'Prejuízo',
+        balance === undefined ? '—' : `${partial && balance < 0 ? '-' : ''}${fmtBRL(Math.abs(balance))}`,
+        balance === undefined || partial ? 'gray' : balance >= 0 ? 'green' : 'pink',
+      )}
     </View>
   );
 }
@@ -57,7 +62,6 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const insets = useSafeAreaInsets();
   const width = useGridWidth(3, 20, 12);
   const opening = useOpenings((s) => s.openings.find((o) => o.id === openingId));
-  const outside = useOpenings((s) => s.outside);
   const update = useOpenings((s) => s.update);
   const liga = useQuotes((s) => s.liga);
   const known = useStore((s) => s.cards);
@@ -110,26 +114,6 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const pulled = useMemo(() => new Map((opening?.pulls ?? []).map((x) => [x.cardId, x.qty])), [opening?.pulls]);
   const pulledCards = useMemo(() => (opening?.pulls ?? []).map((x) => known[x.cardId]).filter((c): c is Card => !!c), [opening?.pulls, known]);
 
-  // The price from abroad of the cards that came out and have no quote from Liga.
-  const asked = useRef(new Set<string>());
-  useEffect(() => {
-    const need = pulledCards.filter((c) => !c.stamp && !c.db && !useQuotes.getState().liga[c.id] && !useOpenings.getState().outside[c.id] && !asked.current.has(c.id));
-    if (!need.length) return;
-    for (const c of need) asked.current.add(c.id);
-    (async () => {
-      const rates = await brlRates();
-      const found: Record<string, number> = {};
-      await Promise.all(
-        need.map(async (c) => {
-          const detail = await getCardDetail(c.origin ?? c.id).catch(() => undefined);
-          const brl = outsideBrl(detail?.pricing, rates, priceKind(c, onlyFoil(c)));
-          if (brl) found[c.id] = brl;
-        }),
-      );
-      if (Object.keys(found).length) useOpenings.getState().setOutside(found);
-    })();
-  }, [pulledCards]);
-
   if (!opening) {
     return (
       <Screen>
@@ -141,7 +125,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
     );
   }
 
-  const totals = openingTotals(opening, liga, outside);
+  const totals = openingTotals(opening, liga);
   const noLiga = pulledCards.filter((c) => !liga[c.id]);
 
   const add = (c: Card) => {
@@ -253,12 +237,12 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const number = q.replace(/^0+(?=\d)/, '');
   const fits = (c: Card) => !q || fold(c.number).replace(/^0+(?=\d)/, '') === number || hasText(c.name, q) || hasText(local.name(c), q);
   // The cards that came out, the dearest first, so what paid for the opening is on top.
-  const mine = [...pulledCards].sort((a, b) => (pullPrice(b.id, liga, outside)?.brl ?? 0) - (pullPrice(a.id, liga, outside)?.brl ?? 0));
+  const mine = [...pulledCards].sort((a, b) => (pullPrice(b.id, liga) ?? 0) - (pullPrice(a.id, liga) ?? 0));
   const shown = (tab === 'pulls' ? mine : every).filter(fits);
   const priceNote = (c: Card) => {
-    const price = pullPrice(c.id, liga, outside);
+    const price = pullPrice(c.id, liga);
     const print = printLabel(c);
-    return `${print ? `${print} · ` : ''}${price ? `${fmtBRL(price.brl)}${price.source === 'outside' ? ' · estimado' : ''}` : 'Sem preço'}`;
+    return `${print ? `${print} · ` : ''}${price ? fmtBRL(price) : 'Sem cotação'}`;
   };
 
   return (
@@ -327,15 +311,15 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
 
             {/* While the cards are being marked only the numbers show, so the cards stay close to the top. */}
             {tab === 'set' ? (
-              <OpeningStats cost={opening.cost} value={totals.value} balance={totals.balance} />
+              <OpeningStats cost={opening.cost} value={totals.value} balance={totals.balance} partial={totals.priced < totals.cards} />
             ) : (
               <Card_>
                 <H2>Valeu a pena?</H2>
-                <OpeningStats cost={opening.cost} value={totals.value} balance={totals.balance} />
+                <OpeningStats cost={opening.cost} value={totals.value} balance={totals.balance} partial={totals.priced < totals.cards} />
                 <Muted style={{ fontSize: 12 }}>
                   {totals.cards
-                    ? `${count(totals.copies, 'carta saiu', 'cartas saíram')}; ${totals.priced} de ${count(totals.cards, 'carta diferente tem', 'cartas diferentes têm')} preço${totals.estimated ? `, ${totals.estimated} só pela estimativa do preço de fora (TCGplayer ou Cardmarket em reais)` : ''}. Carta sem preço conta como zero.${opening.cost ? '' : ' Diga quanto pagou para ver o saldo.'}`
-                    : 'Marque as cartas que saíram e o valor delas aparece aqui, contra o que você pagou.'}
+                    ? `${count(totals.copies, 'carta saiu', 'cartas saíram')}. O valor é o da sua cotação da Liga: ${totals.priced} de ${count(totals.cards, 'carta diferente cotada', 'cartas diferentes cotadas')}.${totals.priced < totals.cards ? ` ${totals.cards - totals.priced === 1 ? 'A que falta ainda não entrou' : `As ${totals.cards - totals.priced} que faltam ainda não entraram`} na conta, então o saldo está incompleto.` : ''}${opening.cost ? '' : ' Diga quanto pagou para ver o saldo.'}`
+                  : 'Marque as cartas que saíram e o valor delas pela Liga aparece aqui, contra o que você pagou.'}
                 </Muted>
                 {totals.best && known[totals.best.cardId] ? <Muted style={{ fontSize: 12 }}>{`Melhor carta: ${local.name(known[totals.best.cardId])} (${cardCode(known[totals.best.cardId])}), ${fmtBRL(totals.best.brl)}.`}</Muted> : null}
                 {noLiga.length ? (

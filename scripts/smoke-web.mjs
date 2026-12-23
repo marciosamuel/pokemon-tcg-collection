@@ -1284,17 +1284,17 @@ await step('36-openings', async () => {
   await page.getByPlaceholder('Número ou nome da carta').fill('absol');
   await tapSeen('Absol'); await seen('Tirei 1').waitFor();
   await page.getByPlaceholder('Número ou nome da carta').fill('');
-  // No quote from Liga yet: the price from abroad stands in. Two Honchkrow at US$ 2.50 and a foil-only Absol at € 1.23, at 5.5.
-  await seen('R$ 34,27').waitFor({ timeout: 10000 }); await seen('Lucro').waitFor(); await seen('R$ 9,37').waitFor();
+  // Only the quotes from Liga count: before them the cards are worth nothing yet, and the screen says so.
+  await seen('R$ 0,00').waitFor(); await seen('Saldo parcial').waitFor();
   // The form folds into one line, so the cards are close to the top.
   await label('Fechar os detalhes').click(); await seen('Booster · 1 booster · paguei R$ 24,90 · PT').waitFor();
   await shot('36-opening-cards');
-  await tapSeen('Tirei · 3'); await seen('R$ 13,75 · estimado').first().waitFor(); await shot('36-opening-pulls');
+  await tapSeen('Tirei · 3'); await seen('Sem cotação').first().waitFor(); await seen('As 2 que faltam ainda não entraram na conta', false).waitFor(); await shot('36-opening-pulls');
   // Taking one copy back, from the opening and from the collection.
-  await seen('Honchkrow').click({ delay: 600 }); await seen('Tirei · 2').waitFor(); await seen('R$ 20,52').waitFor();
-  // The quote from Liga takes the place of the estimate: only the two cards of the opening are quoted, at R$ 2,40 each.
+  await seen('Honchkrow').click({ delay: 600 }); await seen('Tirei · 2').waitFor();
+  // Only the two cards of the opening are quoted, at R$ 2,40 each.
   await tapSeen('Cotar 2 cartas na Liga'); await seen('2 cartas cotadas agora').waitFor({ timeout: 15000 });
-  await label('Voltar').click(); await seen('Valeu a pena?').waitFor(); await seen('Prejuízo').waitFor(); await seen('R$ 20,10').waitFor(); await shot('36-opening-quoted');
+  await label('Voltar').click(); await seen('Valeu a pena?').waitFor(); await seen('R$ 4,80').waitFor(); await seen('Prejuízo').waitFor(); await seen('R$ 20,10').waitFor(); await seen('2 de 2 cartas diferentes cotadas', false).waitFor(); await shot('36-opening-quoted');
   // The history adds the openings up, and the cards are in the collection.
   await label('Voltar').click(); await seen('No total').waitFor(); await seen('Booster · Delta Reign').waitFor(); await shot('36-openings-list');
   await label('Voltar').click(); await tap('Coleção'); await seen('Honchkrow').first().waitFor();

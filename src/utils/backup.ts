@@ -45,8 +45,8 @@ export async function exportBackupZip(): Promise<void> {
   const zip = new JSZip();
   // Prices typed from Liga Pokémon are the person's own data; the ones read from MYP Cards are fetched again.
   const { liga: ligaQuotes, prints: ligaPrints } = useQuotes.getState();
-  const { openings, outside: openingPrices } = useOpenings.getState();
-  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, openings, openingPrices }));
+  const { openings } = useOpenings.getState();
+  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, openings }));
   zip.file('colecao.csv', collectionCsv(data));
   const decks = zip.folder('decks')!;
   for (const d of data.decks) {
@@ -82,14 +82,14 @@ export async function importBackupZip(): Promise<string | null> {
     if (!entry) throw new Error('Esse ZIP não é um backup do Pokédeck.');
     json = await entry.async('string');
   }
-  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; openings?: Opening[]; openingPrices?: Record<string, { brl: number; at: number }> };
+  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; openings?: Opening[] };
   if (!parsed?.data?.cards) throw new Error('Backup inválido.');
   const base = initialData();
   useStore.getState().replaceAll({ ...base, ...parsed.data, settings: { ...base.settings, ...parsed.data.settings } });
   if (parsed.ligaQuotes) useQuotes.setState({ liga: parsed.ligaQuotes });
   if (parsed.ligaPrints) useQuotes.setState({ prints: parsed.ligaPrints });
   // A backup made before the openings existed leaves the ones on the phone as they are.
-  if (parsed.openings) useOpenings.setState({ openings: parsed.openings, outside: parsed.openingPrices ?? {} });
+  if (parsed.openings) useOpenings.setState({ openings: parsed.openings });
   const owned = Object.values(parsed.data.owned).reduce((a, o) => a + o.qty, 0);
   return `${owned} cartas, ${parsed.data.decks.length} decks e ${parsed.data.lists.length} listas restauradas.`;
 }

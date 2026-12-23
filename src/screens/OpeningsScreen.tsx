@@ -16,16 +16,16 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const openings = useOpenings((s) => s.openings);
-  const outside = useOpenings((s) => s.outside);
   const liga = useQuotes((s) => s.liga);
   const lang = useStore((s) => s.settings.defaultLang);
 
-  const rows = useMemo(() => [...openings].sort((a, b) => b.at - a.at).map((o) => ({ o, t: openingTotals(o, liga, outside) })), [openings, liga, outside]);
+  const rows = useMemo(() => [...openings].sort((a, b) => b.at - a.at).map((o) => ({ o, t: openingTotals(o, liga) })), [openings, liga]);
   // The sum only sets value against cost for the openings that say what was paid.
   const paidRows = rows.filter((r) => r.o.cost);
   const cost = paidRows.reduce((a, r) => a + (r.o.cost ?? 0), 0);
   const value = rows.reduce((a, r) => a + r.t.value, 0);
   const paidValue = paidRows.reduce((a, r) => a + r.t.value, 0);
+  const unquoted = rows.reduce((a, r) => a + r.t.cards - r.t.priced, 0);
   const packs = rows.reduce((a, r) => a + r.o.packs, 0);
 
   const start = () => navigation.navigate('Opening', { openingId: useOpenings.getState().start({ lang }) });
@@ -50,9 +50,9 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
             {rows.length ? (
               <Card_>
                 <H2>No total</H2>
-                <OpeningStats cost={cost || undefined} value={value} balance={paidRows.length ? Math.round((paidValue - cost) * 100) / 100 : undefined} />
+                <OpeningStats cost={cost || undefined} value={value} balance={paidRows.length ? Math.round((paidValue - cost) * 100) / 100 : undefined} partial={unquoted > 0} />
                 <Muted style={{ fontSize: 12 }}>
-                  {`${count(rows.length, 'abertura', 'aberturas')}, ${count(packs, 'booster', 'boosters')}.${paidRows.length < rows.length ? ` O saldo conta só ${paidRows.length === 1 ? 'a abertura' : `as ${paidRows.length} aberturas`} com o valor pago.` : ''} O valor usa a sua cotação da Liga e, onde não há, a estimativa do preço de fora.`}
+                  {`${count(rows.length, 'abertura', 'aberturas')}, ${count(packs, 'booster', 'boosters')}.${paidRows.length < rows.length ? ` O saldo conta só ${paidRows.length === 1 ? 'a abertura' : `as ${paidRows.length} aberturas`} com o valor pago.` : ''} O valor é o da sua cotação da Liga.${unquoted ? ` ${count(unquoted, 'carta ainda está sem cotação e não entrou', 'cartas ainda estão sem cotação e não entraram')} na soma: cote dentro de cada abertura.` : ''}`}
                 </Muted>
               </Card_>
             ) : null}
@@ -60,7 +60,7 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
         }
         ListEmptyComponent={<Empty icon="package" title="Nenhuma abertura ainda" text="Abriu booster? Toque no botão acima, escolha a edição e vá tocando nas cartas que saíram. Elas entram em Tenho e o app soma quanto valem." />}
         renderItem={({ item: { o, t } }) => {
-          const badge = chip(t.balance === undefined ? 'gray' : t.balance >= 0 ? 'green' : 'pink', p);
+          const badge = chip(t.balance === undefined || t.priced < t.cards ? 'gray' : t.balance >= 0 ? 'green' : 'pink', p);
           return (
             <Pressable
               onPress={() => navigation.navigate('Opening', { openingId: o.id })}
@@ -72,7 +72,7 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
                   {`${kindLabel(o)}${o.setName ? ` · ${o.setName}` : ''}`}
                 </Text>
                 <Muted style={{ fontSize: 12 }}>{`${stamp(o.at)} · ${count(o.packs, 'booster', 'boosters')} · ${count(t.copies, 'carta', 'cartas')}`}</Muted>
-                <Muted style={{ fontSize: 12 }}>{`${o.cost ? `Paguei ${fmtBRL(o.cost)}` : 'Sem valor pago'} · cartas valem ${fmtBRL(t.value)}`}</Muted>
+                <Muted style={{ fontSize: 12 }}>{`${o.cost ? `Paguei ${fmtBRL(o.cost)}` : 'Sem valor pago'} · cartas valem ${fmtBRL(t.value)}${t.priced < t.cards ? ` · ${t.cards - t.priced} sem cotação` : ''}`}</Muted>
               </View>
               <View style={{ minWidth: 34, height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: badge.fg }}>{t.balance === undefined ? '—' : `${t.balance >= 0 ? '+' : '-'}${fmtBRL(Math.abs(t.balance))}`}</Text>
