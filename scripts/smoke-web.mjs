@@ -42,6 +42,8 @@ const page = await ctx.newPage(); page.setDefaultTimeout(6000);
 await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217) Delta Reign Preço Menor R$ 1,90 Médio R$ 3,10 Maior R$ 9,90 Lojas Toca do Corvo SP 2 unid. R$ 1,90 Covil Sombrio NM 1 unid. R$ 2,40 Ninho Negro NM 4 unid. R$ 3,80'; });
 // The search of Liga Pokémon by a numbering: it knows a Chinese print no database has.
 // With `smoke-block` set, the store answers its check that a person is browsing instead of the page of a card.
+// Counts the holds on the display, to check that the queue of quotes keeps the phone from locking.
+await page.addInitScript(() => { globalThis.__AWAKE__ = { held: 0, asked: 0 }; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { const w = globalThis.__AWAKE__; w.held++; w.asked++; return { release: async () => { w.held--; } }; } } }); });
 await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : localStorage.getItem('smoke-block') && uri.includes('view=cards/card') ? 'Just a moment...\nVerifying you are human. This may take a few seconds.\nligapokemon.com.br needs to review the security of your connection before proceeding.' : undefined); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 6).join(' | ')));
@@ -802,12 +804,18 @@ await step('21-quote-all', async () => {
   await page.evaluate(() => localStorage.setItem('smoke-block', '1'));
   await page.getByText(/^Cotar \d+ cartas? que faltam?$/).filter({ visible: true }).click();
   await seen('Cotar as que faltam').waitFor(); await seen(`Carta 1 de ${all - had}`).waitFor(); await shot('21-quoting');
+  // The display is held on while the queue runs, and let go when it stops.
+  await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
+  await seen('A tela do celular fica ligada enquanto a cotação roda', false).waitFor();
   await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
+  await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
   // Answered: back on the queue, it goes on by itself from the same card.
   await page.evaluate(() => localStorage.removeItem('smoke-block'));
   await page.getByLabel('Voltar').filter({ visible: true }).last().click();
   await seen('Terminei').waitFor({ timeout: 25000 }); await seen(/^\d+ cartas? cotadas? agora$/).waitFor(); await shot('21-done');
+  const awake = await page.evaluate(() => globalThis.__AWAKE__);
+  if (awake.held !== 0 || awake.asked < 2) throw new Error('display hold: ' + JSON.stringify(awake));
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   const after = await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().innerText();
   if (Number(after.match(/: (\d+) de/)[1]) <= had) throw new Error('no new quote: ' + after);

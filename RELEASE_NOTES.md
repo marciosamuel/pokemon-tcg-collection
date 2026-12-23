@@ -1,15 +1,7 @@
-Abrir booster: marcar o que saiu tocando nas cartas da edição, e ver se valeu o gasto.
+A cotação das cartas não para mais quando o celular bloqueia a tela.
 
-Abrir booster:
-- No Início, o atalho "Abrir booster" leva às Aberturas. "Abrir booster ou combo" começa uma nova: você diz o que abriu (booster, blister, combo ou box, Elite Trainer Box, caixa de boosters, lata), quantos boosters e quanto pagou
-- Escolha a edição uma vez e as cartas dela aparecem lado a lado, com foil e reverse foil. Cada toque soma 1 carta na abertura e em Tenho; segurar tira 1. Dá para achar a carta pelo número ou pelo nome
-- Combo com boosters de edições diferentes: troque a edição e continue marcando, tudo fica na mesma abertura
-- Segurar uma expansão na Buscar também oferece "Abrir booster desta expansão"
-
-Valeu a pena?
-- A abertura mostra quanto você gastou, quanto as cartas valem e o lucro ou prejuízo, além da melhor carta
-- O valor é só o da sua cotação da Liga. Carta sem cotação aparece como "Sem cotação" e fica fora da conta, e enquanto faltar alguma o saldo aparece como "Saldo parcial"
-- "Cotar cartas na Liga" cota de uma vez só as cartas daquela abertura
-- A aba "Tirei" lista o que saiu, da mais cara para a mais barata
-- As Aberturas guardam o histórico e somam tudo: total gasto, total em cartas e o saldo
-- As aberturas entram no backup
+Cotar as que faltam:
+- Enquanto a cotação roda, a tela do celular fica ligada e não bloqueia sozinha. Ao terminar, pausar ou parar para a verificação da Liga, a tela volta a apagar como sempre
+- Se você bloquear o celular pelo botão ou abrir outro app, a cotação espera. Ao voltar, ela continua sozinha da mesma carta, sem marcar a carta como "sem preço" e sem parar por "3 cartas seguidas sem preço"
+- Vale também para "Cotar cartas na Liga" de uma abertura de booster
+- A cotação ainda não roda com a tela apagada: o Android para a página da Liga que o app lê por trás. Deixe o celular na tela da cotação, de preferência na tomada quando forem muitas cartas
