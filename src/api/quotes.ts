@@ -47,6 +47,12 @@ type QuoteState = {
    */
   prints: Record<string, string>;
   setPrint: (cardId: string, print?: string) => void;
+  /**
+   * Address of the page the person priced the card on by hand, by card id, when it is not the one the
+   * app builds from the name and the numbering. Later readings of the price load this page instead.
+   */
+  pages: Record<string, string>;
+  setPage: (cardId: string, url?: string) => void;
 };
 
 export const useQuotes = create<QuoteState>()(
@@ -78,12 +84,21 @@ export const useQuotes = create<QuoteState>()(
           else delete prints[cardId];
           return { prints };
         }),
+      pages: {},
+      setPage: (cardId, url) =>
+        set((s) => {
+          if (s.pages[cardId] === url) return s;
+          const pages = { ...s.pages };
+          if (url) pages[cardId] = url;
+          else delete pages[cardId];
+          return { pages };
+        }),
     }),
     {
       name: 'pokedeck-quotes-v1',
       storage: createJSONStorage(() => appStorage),
       // Only the quotes are kept; what earlier versions stored about other stores is dropped.
-      partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds }),
+      partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds, pages: s.pages }),
     },
   ),
 );
@@ -113,4 +128,4 @@ export async function brlRates(): Promise<Rates | null> {
   }
 }
 
-export { priceFor } from '../utils/ligaPage';
+export { ligaPageToKeep, priceFor, sameLigaPage } from '../utils/ligaPage';

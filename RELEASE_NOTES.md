@@ -1,7 +1,9 @@
-A cotação das cartas não para mais quando o celular bloqueia a tela.
+A cotação manual agora grava o link da página da Liga em que você cotou.
 
-Cotar as que faltam:
-- Enquanto a cotação roda, a tela do celular fica ligada e não bloqueia sozinha. Ao terminar, pausar ou parar para a verificação da Liga, a tela volta a apagar como sempre
-- Se você bloquear o celular pelo botão ou abrir outro app, a cotação espera. Ao voltar, ela continua sozinha da mesma carta, sem marcar a carta como "sem preço" e sem parar por "3 cartas seguidas sem preço"
-- Vale também para "Cotar cartas na Liga" de uma abertura de booster
-- A cotação ainda não roda com a tela apagada: o Android para a página da Liga que o app lê por trás. Deixe o celular na tela da cotação, de preferência na tomada quando forem muitas cartas
+Cotar na Liga:
+- Quando você salva um preço olhando a página (tocando num valor ou digitando), o app guarda o endereço da página da carta em que você estava. Serve para a carta que o app não acha sozinho e você encontra pela busca
+- Dali em diante, "Atualizar cotação" e "Cotar as que faltam" leem o preço nessa página gravada, em vez de procurar a carta pelo nome e número
+- Ao abrir "Cotar na Liga" de novo, a página gravada é a que aparece primeiro
+- "Esquecer o link gravado" apaga o link e a carta volta a ser procurada pelo nome e número
+- O link só é gravado na página de uma carta. Se você salvar o preço ainda na lista da busca, nada é gravado, porque ali aparecem várias cartas
+- Os links gravados entram no backup

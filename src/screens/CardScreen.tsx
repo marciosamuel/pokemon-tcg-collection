@@ -214,7 +214,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   // A foil print is on the page of its card too, in the offers that say "Foil" or "Reverse", unless
   // the card has more than one foil, which only a filter of the page tells apart.
   const ligaFinishOf = card ? ligaFinish(card) : undefined;
-  const ligaPage = card?.stamp || !ligaFinishOf ? undefined : liga.page;
+  // The page the person priced the card on by hand comes before the one built from name and numbering.
+  const keptPage = useQuotes((s) => s.pages[cardId]);
+  const ligaPage = card?.stamp || !ligaFinishOf ? undefined : (keptPage ?? liga.page);
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -824,6 +826,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Escolher outro preço na página da Liga</Body>
           </Pressable>
         ) : null}
+        {keptPage ? <Muted style={{ fontSize: 12 }}>{ligaPage ? 'A cotação desta carta é lida na página da Liga que você gravou.' : 'A página da Liga que você gravou abre direto ao cotar.'}</Muted> : null}
         {card.stamp ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
         {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
         {asianCopy ? (
