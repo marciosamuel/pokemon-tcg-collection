@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { ActivityIndicator, AppState, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { priceFor, useQuotes } from '../api/quotes';
 import { LigaAuto, type LigaSummary } from '../components/LigaAuto';
@@ -19,6 +20,8 @@ type Stop = { cardId: string; why: 'check' | 'streak' };
 /** Rest between two cards, so the store gets its pages at the pace of someone browsing. */
 const REST = 1200;
 const STREAK = 3;
+/** Name of this screen's hold on the display, so that letting go of it leaves any other hold alone. */
+const AWAKE = 'quote-all';
 
 /** The owned cards that have no quote yet, in the order they joined the collection. */
 function missingQuotes(only?: string[]): Card[] {
@@ -53,6 +56,30 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
   const tries = useRef(0);
   const card = at < queue.length ? queue[at] : undefined;
   const done = !card;
+  // Whether the app is in front. With the display locked or another app in front, Android stops the
+  // hidden page and the timers, so a card read then would only look like a card without a price.
+  const [front, setFront] = useState(() => AppState.currentState !== 'background');
+
+  // The display stays on while the queue runs: a locked phone stops the hidden pages.
+  const working = running && !done;
+  useEffect(() => {
+    if (!working) return;
+    activateKeepAwakeAsync(AWAKE).catch(() => {});
+    return () => {
+      deactivateKeepAwake(AWAKE).catch(() => {});
+    };
+  }, [working]);
+
+  // Locked anyway (the power button) or left for another app: the card in turn is given up without
+  // counting as a failure, and it is read again from the start when the app is back in front.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const here = state !== 'background';
+      setFront(here);
+      if (!here) setPage(null);
+    });
+    return () => sub.remove();
+  }, []);
 
   const next = useCallback(() => {
     setPage(null);
@@ -61,7 +88,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
 
   // Finds the page of the card in turn, after a short rest.
   useEffect(() => {
-    if (!running || !card || page) return;
+    if (!running || !front || !card || page) return;
     // Quoted meanwhile by hand, on the page opened from here.
     if (useQuotes.getState().liga[card.id]) return next();
     let alive = true;
@@ -84,10 +111,12 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
       alive = false;
       clearTimeout(t);
     };
-  }, [running, card, page, at, next]);
+  }, [running, front, card, page, at, next]);
 
   const onRead = (found: LigaSummary | null, pageText: string) => {
     if (!card || !page || page.cardId !== card.id) return;
+    // A page that ran out of time while the app was away says nothing about the card: read it again.
+    if (!found && AppState.currentState === 'background') return setPage(null);
     if (found) {
       const { conds } = useQuotes.getState();
       const mine = Object.values(useStore.getState().owned).filter((o) => o.cardId === card.id);
@@ -139,7 +168,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
 
   return (
     <Screen>
-      {page && running ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} /> : null}
+      {page && running && front ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
@@ -187,7 +216,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
                   </Body>
                 </View>
                 <Button small variant="secondary" label={running ? 'Pausar' : 'Continuar'} onPress={() => setRunning(!running)} />
-                <Muted style={{ fontSize: 12 }}>Deixe esta tela aberta. Se sair, o que já foi cotado fica guardado e o botão do Início continua do ponto em que parou.</Muted>
+                <Muted style={{ fontSize: 12 }}>A tela do celular fica ligada enquanto a cotação roda, para ela não parar no bloqueio. Se você bloquear ou sair do app, a cotação espera e continua sozinha quando você voltar. O que já foi cotado fica guardado.</Muted>
               </>
             )}
           </Card_>
