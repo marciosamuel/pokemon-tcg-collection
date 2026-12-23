@@ -5,11 +5,12 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { alert } from '../components/Dialog';
-import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Screen, Title } from '../components/ui';
+import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import type { StackProps } from '../navigation';
 import { ownedIndex, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type Lang } from '../types';
+import { deckImportSummary, mergeDeckImport, type DeckImportMode } from '../utils/deckImport';
 import { cardCode, count } from '../utils/format';
 import { parseList } from '../utils/parseList';
 import { resolveAll, type Resolved } from '../utils/resolve';
@@ -45,6 +46,11 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const [binderMode, setBinderMode] = useState<'replace' | 'append' | 'loose'>('append');
   const decks = useStore((s) => s.decks);
   const [newDeck, setNewDeck] = useState(false);
+  // Opened from a deck (`deck:<id>`): the list goes into that deck, whatever name the file gives.
+  const fromDeck = initial?.startsWith('deck:') ? decks.find((d) => d.id === initial.slice(5)) : undefined;
+  // What happens to the cards the deck already has. A list pasted into an open deck only adds by default;
+  // a deck found by its name is made equal to the list, as before.
+  const [deckMode, setDeckMode] = useState<DeckImportMode>(fromDeck ? 'new' : 'replace');
 
   const parsed = useMemo(() => parseList(text), [text]);
   const cardLines = parsed.lines.filter((l) => !l.blank);
@@ -57,6 +63,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const metaBinder = parsed.meta.binder;
   useEffect(() => {
     if (metaDeck) {
+      // A file that names its deck is the whole deck.
+      setDeckMode('replace');
+      if (fromDeck) return;
       setTarget('deck');
       setDeckName(metaDeck);
     } else if (metaBinder) {
@@ -71,6 +80,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const layout = parsed.meta.columns && parsed.meta.rows ? { columns: parsed.meta.columns, pockets: parsed.meta.columns * parsed.meta.rows } : undefined;
   // A deck with the same name is updated instead of being created again.
   const sameDeck = target === 'deck' && deckName.trim() ? decks.find((d) => d.name.trim().toLowerCase() === deckName.trim().toLowerCase()) : undefined;
+  // The deck the list goes into, when it is not a new one.
+  const editDeck = target.startsWith('deck:') ? decks.find((d) => d.id === target.slice(5)) : sameDeck && !newDeck ? sameDeck : undefined;
+  const toDeck = target === 'deck' || target.startsWith('deck:');
   const createBinder = () => {
     if (!missingBinder) return;
     const id = useStore.getState().createList({ name: missingBinder, color: '#3B5BDB', kind: 'custom', pockets: 9, columns: 3, sort: 'custom', ...layout });
@@ -101,7 +113,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     if (!resolved) return;
     const s = useStore.getState();
     const found = resolved.filter((r) => r.card);
-    if (target === 'deck') {
+    if (toDeck) {
       const agg = new Map<string, number>();
       for (const r of found) agg.set(r.card!.id, (agg.get(r.card!.id) ?? 0) + r.line.qty);
       const cards = Array.from(agg, ([cardId, qty]) => ({ cardId, qty }));
@@ -112,9 +124,25 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         const need = agg.get(r.card!.id) ?? r.line.qty;
         if (cur < need) useStore.getState().addOwned(r.card!.id, lang, need - cur);
       }
-      if (sameDeck && !newDeck) {
-        s.updateDeck(sameDeck.id, { cards });
-        navigation.replace('Deck', { deckId: sameDeck.id });
+      if (target.startsWith('deck:') && !editDeck) return;
+      if (editDeck) {
+        const before = editDeck.cards;
+        const next = mergeDeckImport(before, cards, deckMode);
+        s.updateDeck(editDeck.id, { cards: next });
+        if (fromDeck?.id !== editDeck.id) return navigation.replace('Deck', { deckId: editDeck.id });
+        // Back to the deck the person came from, with what changed in it.
+        const sum = deckImportSummary(before, cards, deckMode);
+        toast(
+          deckMode === 'replace'
+            ? `Lista do deck trocada: ${count(sum.total, 'carta', 'cartas')}`
+            : deckMode === 'new'
+              ? sum.newCopies
+                ? `${count(sum.newCopies, 'carta nova', 'cartas novas')} no deck`
+                : 'O deck já tinha todas as cartas da lista'
+              : `${count(sum.newCopies + sum.knownCopies, 'cópia adicionada', 'cópias adicionadas')} ao deck`,
+          true,
+        );
+        navigation.goBack();
         return;
       }
       const id = s.createDeck(deckName.trim() || 'Deck importado', cards);
@@ -193,6 +221,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const foundRows = resolved?.filter((r) => r.card) ?? [];
   const foundCount = foundRows.length;
   const shownRows = showAll ? foundRows : foundRows.slice(0, PREVIEW);
+  // What the list changes in the deck it goes into, said before it is applied.
+  const deckChange = editDeck && resolved ? deckImportSummary(editDeck.cards, foundRows.map((r) => ({ cardId: r.card!.id, qty: r.line.qty })), deckMode) : undefined;
 
   return (
     <Screen>
@@ -211,6 +241,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             <Chip label="Tenho" color="green" active={target === 'have'} onPress={() => setTarget('have')} />
             <Chip label="Quero" color="blue" active={target === 'want'} onPress={() => setTarget('want')} />
             <Chip label="Troca" color="orange" active={target === 'trade'} onPress={() => setTarget('trade')} />
+            {fromDeck ? <Chip label={`Deck ${fromDeck.name}`} color="yellow" active={target === `deck:${fromDeck.id}`} onPress={() => setTarget(`deck:${fromDeck.id}`)} /> : null}
             <Chip label="Novo deck" color="yellow" active={target === 'deck'} onPress={() => setTarget('deck')} />
             {lists.map((l) => (
               <Chip key={l.id} label={l.name} dot={l.color} active={target === `list:${l.id}`} onPress={() => setTarget(`list:${l.id}`)} />
@@ -238,7 +269,23 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 <Chip label="Criar outro" active={newDeck} onPress={() => setNewDeck(true)} />
               </View>
               <Muted style={{ fontSize: 12 }}>
-                {newDeck ? `Cria um segundo deck chamado "${sameDeck.name}".` : `O deck "${sameDeck.name}" já existe: a lista dele é trocada por esta. Capa e cores continuam.`}
+                {newDeck ? `Cria um segundo deck chamado "${sameDeck.name}".` : `O deck "${sameDeck.name}" já existe: a lista entra nele. Capa e cores continuam.`}
+              </Muted>
+            </View>
+          ) : null}
+          {editDeck ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="Substituir tudo" active={deckMode === 'replace'} onPress={() => setDeckMode('replace')} />
+                <Chip label="Só adicionar novas" active={deckMode === 'new'} onPress={() => setDeckMode('new')} />
+                <Chip label="Somar cópias" active={deckMode === 'add'} onPress={() => setDeckMode('add')} />
+              </View>
+              <Muted style={{ fontSize: 12 }}>
+                {deckMode === 'replace'
+                  ? 'O deck fica igual à lista: o que não estiver nela sai do deck, mas continua na coleção.'
+                  : deckMode === 'new'
+                    ? 'Entram só as cartas que o deck ainda não tem. As que já estão nele continuam com a mesma quantidade.'
+                    : 'Todas as cópias da lista entram: carta que já está no deck ganha as cópias da lista por cima das que tem.'}
               </Muted>
             </View>
           ) : null}
@@ -259,7 +306,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               </Muted>
             </View>
           ) : null}
-          {target === 'have' || target === 'trade' || ((target.startsWith('list:') || target === 'deck') && haveCount > 0) ? (
+          {target === 'have' || target === 'trade' || ((target.startsWith('list:') || toDeck) && haveCount > 0) ? (
             <View style={{ gap: 8 }}>
               <Muted>Idioma das cópias</Muted>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -339,10 +386,19 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   </Muted>
                 </View>
               ))}
+            {editDeck && deckChange ? (
+              <Muted>
+                {deckMode === 'replace'
+                  ? `O deck fica com ${count(deckChange.total, 'carta', 'cartas')}${deckChange.removedCards ? `; ${count(deckChange.removedCards, 'carta de hoje sai', 'cartas de hoje saem')} dele` : ''}.`
+                  : deckMode === 'new'
+                    ? `${deckChange.newCards ? `${count(deckChange.newCopies, 'carta nova entra', 'cartas novas entram')}` : 'Nenhuma carta nova'}${deckChange.knownCards ? `; ${count(deckChange.knownCards, 'carta da lista já está no deck e não muda', 'cartas da lista já estão no deck e não mudam')}` : ''}. O deck fica com ${count(deckChange.total, 'carta', 'cartas')}.`
+                    : `${count(deckChange.newCopies + deckChange.knownCopies, 'cópia entra', 'cópias entram')}. O deck fica com ${count(deckChange.total, 'carta', 'cartas')}.`}
+              </Muted>
+            ) : null}
             {foundRows.length > shownRows.length ? (
               <Button small variant="ghost" label={`Ver todas as ${foundRows.length} cartas`} onPress={() => setShowAll(true)} />
             ) : null}
-            <Button label={target === 'deck' ? (sameDeck && !newDeck ? 'Atualizar o deck' : 'Criar deck') : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
+            <Button label={toDeck ? (editDeck ? (deckMode === 'replace' ? 'Atualizar o deck' : 'Adicionar ao deck') : 'Criar deck') : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

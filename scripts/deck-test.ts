@@ -4,6 +4,7 @@ import type { Deck } from '../src/types';
 import type { Card } from '../src/types';
 import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/utils/deckRules';
 import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/utils/deckNeeds';
+import { deckImportSummary, mergeDeckImport } from '../src/utils/deckImport';
 import { freeCopies, planSwaps } from '../src/utils/deckSwap';
 
 let failed = 0;
@@ -74,5 +75,15 @@ eq('and each of its copies is used once', pick(covered, 'boss'), [1, 0, 0, 1]);
 const both = deckNeeds([deck('a', [['ball-dlr', 4]]), deck('b', [['ball-meg', 4]])], have);
 eq('a print the decks ask for themselves covers nothing else', pick(coverWithOtherPrints(both, { 'ball-dlr': ['ball-meg'], 'ball-meg': ['ball-dlr'] }, have), 'ball-dlr'), [4, 2, 0, 2]);
 eq('totals leave basic Energy out', needTotals(covered), { need: 12, have: 8, missing: 4, cards: 3 });
+
+// A list imported into a deck that has cards.
+const cur = [{ cardId: 'inkay', qty: 4 }, { cardId: 'ball', qty: 2 }];
+const list = [{ cardId: 'ball', qty: 4 }, { cardId: 'boss', qty: 1 }, { cardId: 'boss', qty: 1 }];
+eq('replace: the deck becomes the list', mergeDeckImport(cur, list, 'replace'), [{ cardId: 'ball', qty: 4 }, { cardId: 'boss', qty: 2 }]);
+eq('new: only cards the deck does not have come in', mergeDeckImport(cur, list, 'new'), [{ cardId: 'inkay', qty: 4 }, { cardId: 'ball', qty: 2 }, { cardId: 'boss', qty: 2 }]);
+eq('add: copies go on top of what is there', mergeDeckImport(cur, list, 'add'), [{ cardId: 'inkay', qty: 4 }, { cardId: 'ball', qty: 6 }, { cardId: 'boss', qty: 2 }]);
+eq('the deck given is not changed', cur, [{ cardId: 'inkay', qty: 4 }, { cardId: 'ball', qty: 2 }]);
+eq('what the import changes', deckImportSummary(cur, list, 'new'), { newCards: 1, newCopies: 2, knownCards: 1, knownCopies: 4, removedCards: 1, total: 8 });
+eq('total after a replace', deckImportSummary(cur, list, 'replace').total, 6);
 
 if (failed) process.exit(1);

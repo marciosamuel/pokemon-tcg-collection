@@ -40,7 +40,7 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
       onPress: () => {
         useStore.getState().upsertCards([card]);
         useStore.getState().addOwned(card.id, lang, 1);
-        toast(`${name}: tenho ${have + 1}`);
+        toast(want ? `${name}: tenho ${have + 1}, quero ${want - 1}` : `${name}: tenho ${have + 1}`);
       },
     },
   ];

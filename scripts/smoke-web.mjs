@@ -706,6 +706,13 @@ await step('11h-hold-everywhere', async () => {
   const want = page.getByLabel(/^Quero: \d+/);
   await want.click(); await seen('Quero 1').waitFor();
   await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
+  // A copy marked as owned takes one from the wanted two.
+  await page.waitForTimeout(500); await want.click(); await seen('Quero 1').waitFor();
+  await page.waitForTimeout(500); await want.click(); await seen('Quero 2').waitFor();
+  const have = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
+  await page.waitForTimeout(500); await have.click(); await seen(/^Tenho \d+, Quero 1$/).waitFor();
+  await page.getByLabel('Quero: 1').filter({ visible: true }).last().waitFor(); await shot('11i-have-takes-from-want');
+  await page.waitForTimeout(500); await hold(have); await hold(want); await seen('Quero 0').waitFor();
   // An expansion in the search.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Megaevolução').waitFor(); await page.waitForTimeout(400);
@@ -1226,6 +1233,36 @@ await step('34-prize-packs', async () => {
   await page.getByText('Sableye', { exact: true }).filter({ visible: true }).first().click();
   await seen('Prize Pack 9 · Foil').waitFor(); await page.getByLabel('Tenho: 1. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
   await shot('34-prize-card');
+});
+
+await step('35-deck-import-into', async () => {
+  // A list pasted into a deck that has cards: only what is new, everything in its place, or copies on top.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  const box = () => page.getByPlaceholder('Cole a lista aqui', { exact: false });
+  await box().fill('# Deck: Editando\n2 Inkay DLR 60\n1 Umbreon DLR 63');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Criar deck'); await seen('3 de 60').waitFor();
+  await tapSeen('Importar'); await seen('Só adicionar novas').waitFor(); await seen('Deck Editando').waitFor();
+  await box().fill('4 Inkay DLR 60\n2 Sableye DLR 62');
+  await tapSeen('Procurar cartas'); await seen('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await seen('2 cartas novas entram; 1 carta da lista já está no deck e não muda. O deck fica com 5 cartas.').waitFor();
+  await shot('35-deck-import-new');
+  await tapSeen('Adicionar ao deck'); await seen('5 de 60').waitFor(); await seen('2 cartas novas no deck').waitFor();
+  // The whole deck in place of what was there.
+  await tapSeen('Importar'); await tapSeen('Substituir tudo');
+  await box().fill('4 Inkay DLR 60\n2 Sableye DLR 62');
+  await tapSeen('Procurar cartas'); await seen('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await seen('O deck fica com 6 cartas; 1 carta de hoje sai dele.').waitFor();
+  await shot('35-deck-import-replace');
+  await tapSeen('Atualizar o deck'); await seen('6 de 60').waitFor();
+  // Copies on top of the ones the deck has.
+  await tapSeen('Importar'); await tapSeen('Somar cópias');
+  await box().fill('1 Sableye DLR 62');
+  await tapSeen('Procurar cartas'); await seen('1 de 1 encontradas').waitFor({ timeout: 10000 });
+  await tapSeen('Adicionar ao deck'); await seen('7 de 60').waitFor();
+  // The deck's menu leads to the same place.
+  await page.getByLabel('Mais opções').filter({ visible: true }).last().click(); await seen('Importar lista para este deck').waitFor();
 });
 
 console.log(steps.join('\n'));

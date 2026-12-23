@@ -380,7 +380,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // Normal basic Energy is not counted: the quick mark of one goes to its foil print.
     if (endless) return bumpStamped(foilCard(card, 'holo'), d);
     addOwned(cardId, from?.lang ?? mainLang, d);
-    toast(`Tenho ${totalOwned + d}`);
+    // A copy gained takes one from Quero: say so, as the number changes without a tap on it.
+    const want = st?.want ?? 0;
+    toast(d > 0 && want > 0 ? `Tenho ${totalOwned + d}, Quero ${Math.max(0, want - d)}` : `Tenho ${totalOwned + d}`);
   };
   const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
   const bumpStamped = (print: Card, d: number) => {
