@@ -3,6 +3,7 @@ import { Platform, Vibration } from 'react-native';
 import { langForDb, type SetBrief } from '../api/tcgdex';
 import type { RootStackParamList } from '../navigation';
 import { localName, localSetName } from '../local';
+import { useOpenings } from '../store/openings';
 import { useStore } from '../store';
 import type { Card, Deck, Lang, UserList } from '../types';
 import { cardCode, exportTcgLive } from '../utils/format';
@@ -172,6 +173,12 @@ export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; qu
   menu(name, [
     { text: 'Ver as cartas', icon: 'search', onPress: actions.open },
     { text: 'Marcar rápido as que tenho', icon: 'check', onPress: actions.quick },
+    // A Prize Pack series is not sold in boosters of its own.
+    ...(/^prizepack-/.test(set.id) ? [] : [{
+      text: 'Abrir booster desta expansão',
+      icon: 'package',
+      onPress: () => nav.navigate('Opening', { openingId: useOpenings.getState().start({ setId: set.id, setName: name, lang: useStore.getState().settings.defaultLang }) }),
+    } satisfies DialogAction]),
     existing
       ? { text: 'Abrir o fichário desta expansão', icon: 'book', onPress: () => nav.navigate('Binder', { listId: existing.id }) }
       : {

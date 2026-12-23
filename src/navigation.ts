@@ -31,7 +31,12 @@ export type RootStackParamList = {
   /** The page of the card at Liga Pokémon, opened inside the app to pick or type its price. */
   LigaQuote: { cardId: string };
   /** Quotes at Liga Pokémon, one after the other, the owned cards that have no quote. */
-  QuoteAll: undefined;
+  /** `ids`: only these cards are quoted (the ones that came out of an opening); every owned card without a quote when unset. */
+  QuoteAll: { ids?: string[] } | undefined;
+  /** The openings the person kept: boosters and products opened, what they cost and what they gave. */
+  Openings: undefined;
+  /** One opening, where the cards that came out are marked. */
+  Opening: { openingId: string };
 };
 
 export type TabParamList = {

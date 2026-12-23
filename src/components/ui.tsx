@@ -423,8 +423,11 @@ export function CardTile({
   onLongPress,
   width,
   note,
+  ownedLabel,
 }: {
   card: Card;
+  /** What the count over the card says in place of "Tenho", where it counts something else (an opening: "Tirei"). */
+  ownedLabel?: string;
   /** One more line under the card, e.g. the database a search result came from. */
   note?: string;
   owned?: number;
@@ -440,7 +443,7 @@ export function CardTile({
   const p = usePalette();
   const name = useLocalName(card);
   // Normal basic Energy is never counted: there is always enough of it.
-  const endless = isBasicEnergy(card);
+  const endless = isBasicEnergy(card) && !ownedLabel;
   // A card printed only in foil says so too, or it would pass for the normal print.
   const label = printLabel(card) ?? (onlyFoil(card) ? FOIL_LABELS.holo : undefined);
   const tint = card.category === 'Trainer' || card.category === 'Energy' ? undefined : typeColor(card.types?.[0]);
@@ -449,7 +452,7 @@ export function CardTile({
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {endless || owned ? <Marker label="Tenho" value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {endless || owned ? <Marker label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>

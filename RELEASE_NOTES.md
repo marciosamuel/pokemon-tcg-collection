@@ -1,14 +1,15 @@
-Importar uma lista para dentro de um deck que já existe, e Tenho que desconta do Quero.
+Abrir booster: marcar o que saiu tocando nas cartas da edição, e ver se valeu o gasto.
 
-Importar para o deck:
-- No deck, o botão "Importar" (ao lado de "Adicionar cartas") e "Importar lista para este deck" no menu abrem a importação já apontada para ele
-- "Substituir tudo": o deck fica igual à lista. O que não estiver nela sai do deck, mas continua na coleção
-- "Só adicionar novas": entram só as cartas que o deck ainda não tem. As que já estão nele continuam com a mesma quantidade
-- "Somar cópias": todas as cópias da lista entram por cima das que o deck já tem
-- Antes de confirmar, a tela diz quantas cartas entram, quantas saem e com quantas o deck fica
+Abrir booster:
+- No Início, o atalho "Abrir booster" leva às Aberturas. "Abrir booster ou combo" começa uma nova: você diz o que abriu (booster, blister, combo ou box, Elite Trainer Box, caixa de boosters, lata), quantos boosters e quanto pagou
+- Escolha a edição uma vez e as cartas dela aparecem lado a lado, com foil e reverse foil. Cada toque soma 1 carta na abertura e em Tenho; segurar tira 1. Dá para achar a carta pelo número ou pelo nome
+- Combo com boosters de edições diferentes: troque a edição e continue marcando, tudo fica na mesma abertura
+- Segurar uma expansão na Buscar também oferece "Abrir booster desta expansão"
 
-Tenho desconta do Quero:
-- Cada cópia que entra em Tenho tira uma de Quero: quem quer 2 e marca 1 em Tenho fica com 1 em Tenho e 1 em Quero. Quando chega a zero, a carta sai da lista de Quero
-- Vale em todo lugar que soma em Tenho: a página da carta, o toque longo, o toque rápido na busca, Escanear, importar lista e marcar no deck as cartas que faltavam
-- Uma cópia foil ou com selo desconta do Quero da própria versão; se só a carta normal está em Quero, desconta dela. Uma cópia normal não desconta de um foil que você quer
-- Tirar uma cópia de Tenho não devolve o Quero
+Valeu a pena?
+- A abertura mostra quanto você gastou, quanto as cartas valem e o lucro ou prejuízo, além da melhor carta
+- O valor é só o da sua cotação da Liga. Carta sem cotação aparece como "Sem cotação" e fica fora da conta, e enquanto faltar alguma o saldo aparece como "Saldo parcial"
+- "Cotar cartas na Liga" cota de uma vez só as cartas daquela abertura
+- A aba "Tirei" lista o que saiu, da mais cara para a mais barata
+- As Aberturas guardam o histórico e somam tudo: total gasto, total em cartas e o saldo
+- As aberturas entram no backup
