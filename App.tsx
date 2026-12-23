@@ -25,6 +25,8 @@ import { LigaQuoteScreen } from './src/screens/LigaQuoteScreen';
 import { QuoteAllScreen } from './src/screens/QuoteAllScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { DeckNeedsScreen } from './src/screens/DeckNeedsScreen';
+import { OpeningScreen } from './src/screens/OpeningScreen';
+import { OpeningsScreen } from './src/screens/OpeningsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
@@ -181,6 +183,8 @@ export default function App() {
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="LigaQuote" component={LigaQuoteScreen} />
           <Stack.Screen name="QuoteAll" component={QuoteAllScreen} />
+          <Stack.Screen name="Openings" component={OpeningsScreen} />
+          <Stack.Screen name="Opening" component={OpeningScreen} />
         </Stack.Navigator>
       </NavigationContainer>
       <DialogHost />

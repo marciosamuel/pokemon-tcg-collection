@@ -405,6 +405,7 @@ export function HomeScreen() {
 
         <H2>Atalhos</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          <Shortcut icon="package" label="Abrir booster" hint="Marcar o que saiu" onPress={() => nav.navigate('Openings')} />
           <Shortcut icon="download" label="Importar lista" onPress={() => nav.navigate('Import', {})} />
           <Shortcut
             icon="search"

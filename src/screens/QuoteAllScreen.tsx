@@ -21,11 +21,11 @@ const REST = 1200;
 const STREAK = 3;
 
 /** The owned cards that have no quote yet, in the order they joined the collection. */
-function missingQuotes(): Card[] {
+function missingQuotes(only?: string[]): Card[] {
   const { owned, cards, states } = useStore.getState();
   const { liga } = useQuotes.getState();
   const ids = new Set<string>();
-  for (const o of Object.values(owned)) if (o.qty > 0 && !liga[o.cardId] && cards[o.cardId]) ids.add(o.cardId);
+  for (const o of Object.values(owned)) if (o.qty > 0 && !liga[o.cardId] && cards[o.cardId] && (!only || only.includes(o.cardId))) ids.add(o.cardId);
   return Array.from(ids)
     .sort((a, b) => (states[a]?.addedAt ?? 0) - (states[b]?.addedAt ?? 0))
     .map((id) => cards[id]);
@@ -36,12 +36,12 @@ function missingQuotes(): Card[] {
  * out of sight, as on the page of a card. When the store asks for its check that a person is
  * browsing, the queue stops and the page is shown, for the person to answer it.
  */
-export function QuoteAllScreen({ navigation }: StackProps<'QuoteAll'>) {
+export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const local = useLocalNames();
   const liga = useQuotes((s) => s.liga);
-  const [queue] = useState(missingQuotes);
+  const [queue] = useState(() => missingQuotes(route.params?.ids));
   const [at, setAt] = useState(0);
   const [running, setRunning] = useState(true);
   const [stop, setStop] = useState<Stop | null>(null);
