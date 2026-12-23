@@ -18,6 +18,7 @@ export type RootStackParamList = {
   /** `slot` (with `listId`): the picked card goes into that pocket of the binder, in place of what is there. */
   /** `tempFor`: the card picked is the stand-in of that card in the binder `listId`. */
   Search: { deckId?: string; listId?: string; slot?: number; tempFor?: string; initial?: string; setId?: string; at?: number; db?: string };
+  /** `target`: where the list goes: 'have', 'want', 'trade', 'deck' (a new one), `list:<id>` or `deck:<id>` (a deck that exists). */
   Import: { target?: string };
   /** `byKind`: the entries of each kind of share, when they differ (one card shared from its page). */
   /** `saveKey`: what the list is of; with it, a list changed on the screen is kept for the next time. */

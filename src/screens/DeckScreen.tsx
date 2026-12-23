@@ -196,9 +196,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     ]);
   };
 
+  // A pasted list into this deck: in place of its cards, or only what it does not have yet.
+  const importList = () => navigation.navigate('Import', { target: `deck:${deck.id}` });
+
   const more = () =>
     menu(deck.name, [
       { text: 'Renomear', icon: 'edit', onPress: () => setEditing(true) },
+      { text: 'Importar lista para este deck', icon: 'download', onPress: importList },
       {
         text: 'Duplicar',
         icon: 'decks',
@@ -323,7 +327,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             </Muted>
           </View>
 
-          <Button label="Adicionar cartas" icon="plus" onPress={() => navigation.navigate('Search', { deckId: deck.id })} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label="Adicionar cartas" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('Search', { deckId: deck.id })} />
+            <Button label="Importar" icon="download" variant="secondary" onPress={importList} />
+          </View>
 
           {!rows.length ? <Empty icon="decks" title="Deck vazio" text="Adicione cartas pela busca ou importe uma lista." /> : null}
 
