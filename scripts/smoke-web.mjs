@@ -197,6 +197,22 @@ await step('05b-liga-quote', async () => {
   // The button that is always there reads the page again.
   await tapSeen('Atualizar cotação');
   await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 2,40').first().waitFor();
+  // A price kept on another page of the store (reached from the search by name) keeps the address of that page.
+  await page.evaluate(() => { globalThis.__PAGE_URL_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('Honchkrow') ? 'https://www.ligapokemon.com.br/?view=cards/card&card=Honchkrow%20(068%2F217)&ed=DRI&num=068' : undefined); });
+  await tapSeen('Escolher outro preço na página da Liga'); await seen('Cotar na Liga').waitFor();
+  await tapSeen('Não achou? Buscar só pelo nome'); await seen('?view=cards/search&card=Honchkrow', false).waitFor(); await page.waitForTimeout(150);
+  await page.getByLabel('Preço na Liga').filter({ visible: true }).fill('7'); await tapSeen('Salvar');
+  await seen('Link da página gravado', false).waitFor(); await seen('R$ 7,00').first().waitFor();
+  await seen('A cotação desta carta é lida na página da Liga que você gravou.').waitFor(); await shot('05c-liga-kept-page');
+  // The page kept is the one that opens from then on, and the one the price is read from.
+  await tapSeen('Escolher outro preço na página da Liga'); await seen('Cotar na Liga').waitFor();
+  await seen('&ed=DRI&num=068', false).waitFor(); await seen('Esta é a página que você gravou para esta carta.', false).waitFor(); await shot('05c-liga-kept-open');
+  // Forgetting it brings back the page built from the name and the numbering.
+  await tapSeen('Esquecer o link gravado'); await seen('?view=cards/card&card=Honchkrow%20(068%2F217)&num=068', false).waitFor();
+  if (await seen('Esquecer o link gravado').count()) throw new Error('kept page still offered');
+  await page.evaluate(() => { delete globalThis.__PAGE_URL_FOR__; });
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await tapSeen('Atualizar cotação'); await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor();
 });
 await step('05c-share-card', async () => {
   // The card is shared from its page: the picture comes with what the card is to the person, and the other kinds are a tap away.
@@ -1306,6 +1322,15 @@ await step('36-openings', async () => {
   // The history adds the openings up, and the cards are in the collection.
   await label('Voltar').click(); await seen('No total').waitFor(); await seen('Booster · Delta Reign').waitFor(); await shot('36-openings-list');
   await label('Voltar').click(); await tap('Coleção'); await seen('Honchkrow').first().waitFor();
+});
+
+await step('37-price-on-cards', async () => {
+  // A card with a quote from Liga shows its price over its picture, and in the menu of a long press.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção');
+  await seen('Honchkrow').first().waitFor();
+  await page.getByLabel(/Cotação R\$\s2,40/).filter({ visible: true }).first().waitFor();
+  await seen('Honchkrow').first().click({ delay: 600 });
+  await seen('Abrir a carta').waitFor(); await seen(/· R\$\s2,40/).waitFor();
 });
 
 console.log(steps.join('\n'));

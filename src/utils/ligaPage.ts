@@ -125,3 +125,26 @@ export function priceFor(q: { byCond?: Partial<Record<Condition, number>>; min?:
   if (better) return { brl: better[1], cond: better[0] };
   return { brl: q.min ?? q.brl, cond: undefined };
 }
+
+/**
+ * The address to keep for a card priced by hand on `url`: a page of one card at Liga Pokémon. A
+ * search lists many cards, so its lowest price is not the one of this card and it is not kept.
+ */
+export const ligaPageToKeep = (url?: string): string | undefined => {
+  const m = url?.trim().match(/^https:\/\/(?:[\w-]+\.)?ligapokemon\.com\.br\/[^\s]*$/i);
+  if (!m || /view=cards(\/|%2F)search/i.test(m[0]) || !/view=cards(\/|%2F)card\b/i.test(m[0])) return undefined;
+  return m[0];
+};
+
+/** True when two addresses of the store name the same page, whatever the encoding of the name. */
+export const sameLigaPage = (a?: string, b?: string): boolean => {
+  if (!a || !b) return false;
+  const norm = (u: string) => {
+    try {
+      return decodeURIComponent(u.replace(/\+/g, ' ')).replace(/#.*$/, '').replace(/^https:\/\/(www\.)?/i, '').toLowerCase();
+    } catch {
+      return u.toLowerCase();
+    }
+  };
+  return norm(a) === norm(b);
+};

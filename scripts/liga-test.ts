@@ -3,7 +3,7 @@
 import type { Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/utils/format';
 import { strayPrints } from '../src/utils/prints';
-import { ligaSummary, priceFor, pricesFor } from '../src/utils/ligaPage';
+import { ligaPageToKeep, ligaSummary, priceFor, pricesFor, sameLigaPage } from '../src/utils/ligaPage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -77,5 +77,15 @@ eq('card page: only the prices of the finish', pricesFor(cardPage, 'holo').map((
 eq('the price of the condition asked for', priceFor({ byCond: { NM: 2.4, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 2.4, cond: 'NM' });
 eq('with no offer in it, a better condition', priceFor({ byCond: { M: 5, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 5, cond: 'M' });
 eq('only worse conditions: the lowest of the page', priceFor({ byCond: { SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 1.9, cond: undefined });
+
+// The page priced on by hand is kept only when it is the page of one card at the store.
+const cardUrl = 'https://www.ligapokemon.com.br/?view=cards/card&card=Iron%20Leaves%20ex%20(018%2F208)&ed=CSV9.5C&num=018';
+eq('a card page is kept', ligaPageToKeep(cardUrl), cardUrl);
+eq('a search is not kept', ligaPageToKeep('https://www.ligapokemon.com.br/?view=cards/search&card=018%2F208'), undefined);
+eq('the front page is not kept', ligaPageToKeep('https://www.ligapokemon.com.br/'), undefined);
+eq('another site is not kept', ligaPageToKeep('https://example.com/?view=cards/card&card=x'), undefined);
+eq('nothing is not kept', ligaPageToKeep(undefined), undefined);
+eq('same page, other encoding', sameLigaPage('https://www.ligapokemon.com.br/?view=cards/card&card=Pikachu+ex+(057/191)&num=057', 'https://www.ligapokemon.com.br/?view=cards/card&card=Pikachu%20ex%20(057%2F191)&num=057'), true);
+eq('another edition is another page', sameLigaPage(cardUrl, cardUrl.replace('CSV9.5C', 'SV8a')), false);
 
 if (failed) process.exit(1);

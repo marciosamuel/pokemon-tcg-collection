@@ -12,11 +12,12 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useQuotes } from '../api/quotes';
 import { imageCandidates } from '../api/tcgdex';
 import { useCardLang, useLocalName } from '../local';
 import { chip, onColor, typeColor, usePalette } from '../theme';
 import type { Card } from '../types';
-import { cardCode } from '../utils/format';
+import { cardCode, fmtBRL } from '../utils/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../utils/finishes';
 import { isBasicEnergy } from '../utils/cardFilters';
 import { EnergyPattern } from './EnergyPattern';
@@ -413,6 +414,28 @@ function Marker({ label, value, bg, fg }: { label: string; value: number | strin
   );
 }
 
+/**
+ * The price kept from Liga Pokémon for a card, as a small pill; nothing when the card has no quote.
+ * Sits over the bottom left corner of a card picture when `over` is set.
+ */
+export function PriceTag({ cardId, over }: { cardId: string; over?: boolean }) {
+  const p = usePalette();
+  const brl = useQuotes((s) => s.liga[cardId]?.brl);
+  if (!brl) return null;
+  const price = fmtBRL(brl);
+  return (
+    <View
+      accessibilityLabel={`Cotação ${price}`}
+      style={[
+        { height: 20, paddingHorizontal: 7, borderRadius: 999, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: p.dark || over ? '#1F9D61' : '#D8F5E6' },
+        over ? { position: 'absolute', left: 4, bottom: 4 } : null,
+      ]}
+    >
+      <Text style={{ fontSize: 10.5, fontWeight: '800', color: p.dark || over ? '#FFFFFF' : '#0B5A36' }}>{price}</Text>
+    </View>
+  );
+}
+
 export function CardTile({
   card,
   owned,
@@ -456,6 +479,7 @@ export function CardTile({
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
         </View>
+        <PriceTag cardId={card.id} over />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {/* The type of the Pokémon, in its color, once the card was read. */}
