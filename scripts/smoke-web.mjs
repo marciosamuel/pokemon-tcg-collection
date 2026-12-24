@@ -1308,6 +1308,15 @@ await step('36-openings', async () => {
   await label('Voltar').click(); await tap('Coleção'); await seen('Honchkrow').first().waitFor();
 });
 
+await step('37-price-on-cards', async () => {
+  // A card with a quote from Liga shows its price over its picture, and in the menu of a long press.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção');
+  await seen('Honchkrow').first().waitFor();
+  await page.getByLabel(/Cotação R\$\s2,40/).filter({ visible: true }).first().waitFor();
+  await seen('Honchkrow').first().click({ delay: 600 });
+  await seen('Abrir a carta').waitFor(); await seen(/· R\$\s2,40/).waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

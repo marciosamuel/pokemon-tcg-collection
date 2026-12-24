@@ -1,12 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { Platform, Vibration } from 'react-native';
+import { useQuotes } from '../api/quotes';
 import { langForDb, type SetBrief } from '../api/tcgdex';
 import type { RootStackParamList } from '../navigation';
 import { localName, localSetName } from '../local';
 import { useOpenings } from '../store/openings';
 import { useStore } from '../store';
 import type { Card, Deck, Lang, UserList } from '../types';
-import { cardCode, exportTcgLive } from '../utils/format';
+import { cardCode, exportTcgLive, fmtBRL } from '../utils/format';
 import { alert, menu, toast, type DialogAction } from './Dialog';
 
 // Only what the menus use, so the navigation object of any screen fits.
@@ -94,7 +95,9 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
   // What only makes sense where the card was pressed (a pocket of a binder, a line of a deck).
   actions.push(...extra);
   actions.push({ text: 'Abrir a carta', icon: 'chevron', onPress: openCard });
-  menu(name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}`);
+  // The price kept from Liga, when the card has one.
+  const brl = useQuotes.getState().liga[card.id]?.brl;
+  menu(name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}${brl ? ` · ${fmtBRL(brl)}` : ''}`);
 }
 
 /** Long press on a binder, wherever it is listed. */

@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { alert, menu } from '../components/Dialog';
 import { ScrollTopButton, useScrollTop } from '../components/ScrollTop';
 import { Sheet, SheetAction } from '../components/Sheet';
-import { Body, Button, CardImage, Chip, Empty, Muted, Screen, Stepper, toast } from '../components/ui';
+import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../components/ui';
 import { useDeckUsage, useGridWidth, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../hooks';
 import type { StackProps } from '../navigation';
 import { localName, useLocalNames } from '../local';
@@ -400,6 +400,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                           <View style={{ position: 'absolute', right: 4, top: 4, minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 999, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
                             <Text style={{ fontSize: 13, fontWeight: '800', color: p.onPrimary }}>{r.qty}x</Text>
                           </View>
+                          <PriceTag cardId={r.card.id} over />
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
                           {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={`falta ${r.qty - r.owned}`} /> : null}
@@ -426,6 +427,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                           </Text>
                           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                             <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>
+                            <PriceTag cardId={r.card.id} />
                             {r.owned >= r.qty ? (
                               <Tag bg={st.bg} fg={st.fg} text={st.t} />
                             ) : (
@@ -494,6 +496,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text="tenho" /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
                   {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
+                  <PriceTag cardId={openRow.card.id} />
                 </View>
               </View>
             </View>
