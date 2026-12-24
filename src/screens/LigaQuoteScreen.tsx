@@ -1,9 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuotes } from '../api/quotes';
+import { ligaPageToKeep, sameLigaPage, useQuotes } from '../api/quotes';
 import { READ_PAGE, ligaPrintSearch } from '../components/LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import { useLigaPrint } from '../liga';
@@ -39,13 +39,21 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
 
   const liga = useLigaPrint(card);
   const exact = liga.page;
-  const uri = !card ? '' : byNumber && liga.print ? ligaPrintSearch(liga.print) : exact && !byName ? exact : (liga.search ?? ligaUrl(card.name));
+  // The page the person priced this card on before: it opens first, in place of the one the app builds.
+  const kept = useQuotes((s) => s.pages[cardId]);
+  const uri = !card ? '' : byNumber && liga.print ? ligaPrintSearch(liga.print) : kept && !byName ? kept : exact && !byName ? exact : (liga.search ?? ligaUrl(card.name));
+  // Where the browser below is now: the person may have followed a link from a search to the card.
+  const here = useRef(uri);
+  useEffect(() => {
+    here.current = uri;
+  }, [uri]);
 
   if (!card) return null;
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const { text: page } = JSON.parse(e.nativeEvent.data) as { text?: string };
+      const { text: page, url } = JSON.parse(e.nativeEvent.data) as { text?: string; url?: string };
+      if (url) here.current = url;
       if (page) pageText.current = page;
       // Only the prices of this finish: a foil and a normal copy are priced apart.
       const prices = pricesFor(page ?? '', ligaFinish(card));
@@ -62,7 +70,13 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
     if (!brl) return toast('Digite o preço ou toque num dos valores da página.');
     useQuotes.getState().setLiga(cardId, brl, { cond });
     if (cond) useQuotes.getState().setCond(cardId, cond);
-    toast(`${local.name(card)}: ${fmtBRL(brl)}${cond ? ` (${cond})` : ''} na Liga`);
+    // The page priced on is kept, so the next readings of the price go straight to it. The page the
+    // app builds by itself needs no keeping, and a search is not the page of a card.
+    const page = ligaPageToKeep(here.current);
+    const own = !!page && !sameLigaPage(page, exact);
+    if (own) useQuotes.getState().setPage(cardId, page);
+    else if (page) useQuotes.getState().setPage(cardId, undefined);
+    toast(`${local.name(card)}: ${fmtBRL(brl)}${cond ? ` (${cond})` : ''} na Liga${own ? '. Link da página gravado' : ''}`);
     navigation.goBack();
   };
 
@@ -90,7 +104,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
           </>
         ) : (
           <Muted style={{ fontSize: 12 }}>
-            Veja o preço na página abaixo e digite aqui. Se a página mostrar os preços, eles aparecem como botões. Se ela pedir uma verificação, passe por ela ali mesmo.
+            {kept ? 'Esta é a página que você gravou para esta carta. ' : ''}Veja o preço na página abaixo e digite aqui. Se a página mostrar os preços, eles aparecem como botões. Se ela pedir uma verificação, passe por ela ali mesmo.
           </Muted>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -123,7 +137,16 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {exact && !byNumber ? <Chip label={byName ? `Voltar para ${liga.label}` : 'Não achou? Buscar só pelo nome'} onPress={() => setByName(!byName)} /> : null}
+          {(exact || kept) && !byNumber ? <Chip label={byName ? (kept ? 'Voltar para a página gravada' : `Voltar para ${liga.label}`) : 'Não achou? Buscar só pelo nome'} onPress={() => setByName(!byName)} /> : null}
+          {kept ? (
+            <Chip
+              label="Esquecer o link gravado"
+              onPress={() => {
+                useQuotes.getState().setPage(cardId, undefined);
+                toast('Link gravado apagado. A cotação volta a procurar a carta pelo nome e número.');
+              }}
+            />
+          ) : null}
           {liga.print ? <Chip label={byNumber ? 'Voltar para a página da carta' : `Buscar pelo número ${liga.print}`} onPress={() => setByNumber(!byNumber)} /> : null}
           {/* The text the app read, to paste in the chat when a price or a condition was read wrong. */}
           <Chip
@@ -142,6 +165,9 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
         injectedJavaScript={READ_PAGE}
         onLoadEnd={() => web.current?.injectJavaScript(READ_PAGE)}
         onMessage={onMessage}
+        onNavigationStateChange={(e) => {
+          if (e.url) here.current = e.url;
+        }}
         javaScriptEnabled
         domStorageEnabled
         setSupportMultipleWindows={false}

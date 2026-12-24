@@ -98,11 +98,13 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
           if (!alive) return;
           // A stamped print shares the page of the card it reproduces, where the app cannot tell them
           // apart, and so does a card with more than one foil.
-          if (!print.page || card.stamp || !ligaFinish(card)) {
+          // The page the person priced the card on by hand is read in place of the one built here.
+          const uri = useQuotes.getState().pages[card.id] ?? print.page;
+          if (!uri || card.stamp || !ligaFinish(card)) {
             setFailed((f) => [...f, { cardId: card.id, why: 'page' }]);
             return next();
           }
-          setPage({ cardId: card.id, uri: print.page, try: ++tries.current });
+          setPage({ cardId: card.id, uri, try: ++tries.current });
         });
       },
       at === 0 ? 0 : REST,
