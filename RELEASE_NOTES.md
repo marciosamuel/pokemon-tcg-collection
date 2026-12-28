@@ -1,9 +1,14 @@
-Importar lista agora entende a versão da carta: reverse, foil e selo. Serve para montar um fichário de master set, com todas as versões de uma carta lado a lado.
+Decks agora são Pronto ou Em teste, e as cartas mostram quantas cópias estão em uso nos decks.
 
-Versão da carta na lista:
-- Depois da carta, "(reverse)" escolhe a reverse foil e "(foil)" a foil. Exemplo: "1 Totodile ASC 41 (reverse)"
-- "(selo: 1st Edition)" escolhe a carta com esse selo. Vale para qualquer selo: "(selo: Prize Pack Series Nine)", "(selo: Reverse Friend Ball)"
-- Cada versão entra como uma carta própria, igual às que você marca em "Outras versões": tem o seu Tenho, o seu Quero e o seu bolso no fichário
-- Funciona junto com o que a lista já lia: "[x]", idioma no fim da linha e "(por enquanto: ...)"
-- Na conferência antes de importar, a versão aparece ao lado do nome da carta
-- Linha sem nada depois da carta continua sendo a carta normal, como antes
+Deck Pronto e deck Em teste:
+- Pronto é o deck montado de verdade: a lista fica travada (não dá para adicionar, tirar, trocar edição, mudar quantidade nem importar lista para ele) e as cartas dele contam como em uso para todos os outros decks
+- Em teste é o deck que você ainda está mexendo: não segura carta nenhuma, então as mesmas cópias servem para qualquer deck em teste
+- Para mexer num deck Pronto, toque em "Em teste" na tela do deck (ou segure o deck na lista e escolha "Voltar para Em teste")
+- Deck Em teste só conta as cópias que nenhum deck Pronto está usando; o que falta aparece com "em uso em" e o nome do deck
+- Na lista de decks, cada deck mostra se está Pronto ou Em teste
+- Todo deck que você já tem começa como Em teste: marque como Pronto os que estão montados
+- Deck novo, importado ou duplicado também começa Em teste
+
+Em uso nas cartas:
+- Na Coleção e na Buscar, a carta mostra "Em uso 2x" (cópias em decks prontos, somadas) e "Teste 4x" (o máximo que um deck em teste pede)
+- Na página da carta, a lista "Nos decks" diz se cada deck é pronto ou em teste

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
 import { appStorage } from './storage';
+import { isReady } from '../utils/deckState';
 import { wantAfterGain } from '../utils/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
 
@@ -205,14 +206,22 @@ export const useStore = create<Store>()(
       },
 
       updateDeck: (id, patch) =>
-        set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)) })),
+        set((s) => ({
+          decks: s.decks.map((d) => {
+            if (d.id !== id) return d;
+            // The list of a ready deck is locked: it only changes once the deck is back in testing.
+            const { cards, ...rest } = patch;
+            const locked = isReady(d) && patch.built !== false;
+            return { ...d, ...(cards && !locked ? { cards } : null), ...rest, updatedAt: Date.now() };
+          }),
+        })),
 
       deleteDeck: (id) => set((s) => ({ decks: s.decks.filter((d) => d.id !== id) })),
 
       setDeckQty: (deckId, cardId, qty) =>
         set((s) => ({
           decks: s.decks.map((d) => {
-            if (d.id !== deckId) return d;
+            if (d.id !== deckId || isReady(d)) return d;
             const exists = d.cards.some((c) => c.cardId === cardId);
             let cards = exists
               ? d.cards.map((c) => (c.cardId === cardId ? { ...c, qty } : c))
@@ -226,7 +235,7 @@ export const useStore = create<Store>()(
         set((s) => ({
           decks: s.decks.map((d) => {
             const source = d.cards.find((c) => c.cardId === from);
-            if (d.id !== deckId || !source || from === to || qty <= 0) return d;
+            if (d.id !== deckId || isReady(d) || !source || from === to || qty <= 0) return d;
             const moved = Math.min(qty, source.qty);
             const listed = d.cards.some((c) => c.cardId === to);
             const cards: DeckCard[] = [];

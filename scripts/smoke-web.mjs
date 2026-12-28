@@ -505,7 +505,8 @@ await step('10b1-deck-colors', async () => {
   if (await page.getByPlaceholder('Ex.: Dragon Shield Matte Blue').count()) throw new Error('the deck still asks for a sleeve name');
   await page.getByLabel('Cor #D4283C').first().click();
   await page.getByLabel('Cor #F2B705').nth(1).click();
-  await tap('Pronto');
+  // The button that closes the panel, not the "Pronto" state of the deck under it.
+  await tapSeen('Pronto');
   await page.getByText('COR DO SHIELD').waitFor({ state: 'detached' });
   await page.waitForTimeout(500);
 });
@@ -571,21 +572,46 @@ await step('10b6-proxy', async () => {
 await step('10b8-shared-cards', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Deck importado'); await page.getByText('Adicionar cartas').waitFor();
+  // A deck starts in testing. Ready, its list is locked: nothing to add, change or take out.
+  await seen('Em teste: pode mexer à vontade', false).waitFor();
+  await tapSeen('Pronto');
+  await seen('Deck pronto: as cartas daqui contam como em uso', false).waitFor();
+  if (await page.getByText('Adicionar cartas', { exact: true }).filter({ visible: true }).count()) throw new Error('a ready deck still offers to add cards');
+  await page.getByLabel('Honchkrow no deck').filter({ visible: true }).first().click();
+  await seen('Deck pronto: para trocar ou tirar esta carta', false).waitFor();
+  if (await page.getByText('Tirar do deck', { exact: false }).filter({ visible: true }).count()) throw new Error('a ready deck still lets a card be taken out');
+  await shot('10b8-ready-sheet');
+  await page.mouse.click(215, 60);
+  await page.getByText('Cópias no deck').waitFor({ state: 'detached' });
   await page.getByLabel('Mais opções').filter({ visible: true }).click();
+  if (await page.getByText('Importar lista para este deck').filter({ visible: true }).count()) throw new Error('a ready deck still offers to import a list');
   await tap('Duplicar');
-  // The copy needs its own cards: what the first deck holds counts as missing here.
+  // The copy is a deck in testing: what the ready deck holds counts as missing here.
   await seen('Deck importado (cópia)').waitFor();
-  await page.getByText('em uso em outro deck montado (Deck importado)', { exact: false }).waitFor();
+  await page.getByText('em uso em deck pronto (Deck importado)', { exact: false }).waitFor();
   await seen('4 em uso em Deck importado · 1 para troca ou venda').waitFor();
   await page.getByText('Faltam 13', { exact: true }).filter({ visible: true }).first().waitFor();
   await page.screenshot({ path: '/tmp/smoke/10b9-shared.png' });
-  await tap('✓ Deck montado');
-  await page.getByText('em uso em outro deck montado', { exact: false }).waitFor({ state: 'detached' });
+  // The cards say where they are: copies in the ready deck and copies asked for by the tested one.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Pronto').waitFor(); await seen('Em teste').waitFor();
+  await shot('10b9-home-states');
+  await page.getByText('Coleção', { exact: true }).last().click();
+  await page.getByText(/^Em uso \d+x$/).filter({ visible: true }).first().waitFor();
+  await page.getByText(/^Teste \d+x$/).filter({ visible: true }).first().waitFor();
+  await shot('10b9-in-use-marks');
+  // Back in testing, the first deck frees its cards and the copy has all it asks for.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Deck importado'); await seen('Deck pronto: as cartas daqui contam como em uso', false).waitFor();
+  await tapSeen('Em teste');
+  await page.getByText('Adicionar cartas').filter({ visible: true }).first().waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Deck importado (cópia)');
   await page.getByText('Tenho todas').filter({ visible: true }).first().waitFor();
+  if (await page.getByText('em uso em deck pronto', { exact: false }).filter({ visible: true }).count()) throw new Error('a deck in testing still holds cards');
 });
 await step('10b10-shopping-list', async () => {
-  // With both decks built again, the Decks tab adds up what is left to buy for all of them.
-  await tap('Deck não montado'); await page.getByText('Faltam 13', { exact: true }).filter({ visible: true }).first().waitFor();
+  // Ready or in testing, the Decks tab adds up what is left to buy for all the decks.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click();
   await seen('Faltantes de todos os decks').waitFor();

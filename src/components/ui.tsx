@@ -447,7 +447,10 @@ export function CardTile({
   width,
   note,
   ownedLabel,
+  inUse,
 }: {
+  /** Copies of the card in the decks: held by ready ones, and the most a deck being tested asks for. */
+  inUse?: { ready: number; test: number };
   card: Card;
   /** What the count over the card says in place of "Tenho", where it counts something else (an opening: "Tirei"). */
   ownedLabel?: string;
@@ -478,6 +481,8 @@ export function CardTile({
           {endless || owned ? <Marker label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {inUse?.ready ? <Marker label="Em uso" value={`${inUse.ready}x`} bg="#E5484D" fg="#FFFFFF" /> : null}
+          {inUse?.test ? <Marker label="Teste" value={`${inUse.test}x`} bg="#8E6BF2" fg="#FFFFFF" /> : null}
         </View>
         <PriceTag cardId={card.id} over />
       </View>

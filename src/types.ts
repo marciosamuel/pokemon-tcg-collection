@@ -137,7 +137,10 @@ export type Deck = {
   coverStyle?: 'art' | 'pokemon';
   sleeve?: Accessory; // shields
   deckbox?: Accessory;
-  /** A built deck holds its cards: other decks see those copies as taken. Built when unset. */
+  /**
+   * A ready deck (true) holds its cards, so other decks see those copies as taken, and its list is
+   * locked. Anything else is a deck being tested: it holds nothing and can be changed.
+   */
   built?: boolean;
   cards: DeckCard[];
   createdAt: number;
