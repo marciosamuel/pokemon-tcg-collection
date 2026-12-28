@@ -1,4 +1,5 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { router, useLocalSearchParams, useNavigation as useRouterNavigation, type Href } from 'expo-router';
+import { useMemo } from 'react';
 import type { Condition, Finish, Lang, ViewKey } from './types';
 
 export type ShareKind = 'want' | 'trade' | 'sell' | 'have';
@@ -23,7 +24,7 @@ export type RootStackParamList = {
   /** `byKind`: the entries of each kind of share, when they differ (one card shared from its page). */
   /** `saveKey`: what the list is of; with it, a list changed on the screen is kept for the next time. */
   Share: { kind: ShareKind; title: string; items: ShareItem[]; saveKey?: string; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
-  /** The list of a deck for the organizer of an official tournament: message, PDF or the filled-in form. */
+  /** The list of a deck as a tournament asks for it: text, plain PDF and the official form filled in. */
   Tournament: { deckId: string };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };
   Lists: undefined;
@@ -50,12 +51,131 @@ export type TabParamList = {
   Explore: { setId?: string; at?: number; db?: string } | undefined;
 };
 
-export type StackProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;
+type Routes = RootStackParamList & TabParamList;
+export type RouteName = keyof Routes;
 
-declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
-  namespace ReactNavigation {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-    interface RootParamList extends RootStackParamList {}
+/** Where each screen lives in `src/app`. */
+const PATHS: Record<RouteName, string> = {
+  Tabs: '/',
+  Home: '/',
+  Collection: '/collection',
+  Scan: '/scan',
+  Decks: '/decks',
+  Explore: '/explore',
+  Card: '/card',
+  Deck: '/deck',
+  DeckNeeds: '/deck-needs',
+  Search: '/search',
+  Import: '/import',
+  Share: '/share',
+  Tournament: '/tournament',
+  Proxy: '/proxy',
+  Lists: '/lists',
+  ListEdit: '/list-edit',
+  Binder: '/binder',
+  Settings: '/settings',
+  LigaQuote: '/liga-quote',
+  QuoteAll: '/quote-all',
+  Openings: '/openings',
+  Opening: '/opening',
+};
+
+const TABS: readonly RouteName[] = ['Home', 'Collection', 'Scan', 'Decks', 'Explore'];
+
+/**
+ * What a screen was opened with, by the key that travels in its address (`_k`). An address only
+ * carries text, and screens are opened with lists of cards and other objects, so the address takes
+ * the key and what can be written as text, and the rest waits here for the screen.
+ */
+const session = new Map<string, object>();
+let opened = 0;
+
+type Args<K extends RouteName> = undefined extends Routes[K] ? [name: K] | [name: K, params: Routes[K]] : [name: K, params: Routes[K]];
+
+function hrefOf(name: RouteName, params?: object): Href {
+  const text: Record<string, string | number> = {};
+  if (params) {
+    const key = `${Date.now().toString(36)}${(opened++).toString(36)}`;
+    session.set(key, params);
+    text._k = key;
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === 'string' || typeof v === 'number') text[k] = v;
+    }
   }
+  return { pathname: PATHS[name], params: text } as Href;
+}
+
+function go(mode: 'push' | 'replace', name: RouteName, params?: object) {
+  if (name === 'Tabs') {
+    const to = params as RootStackParamList['Tabs'];
+    return go(mode, to?.screen ?? 'Home', to?.params);
+  }
+  if (TABS.includes(name)) {
+    // A tab is under every other screen: the ones on top of it go away first.
+    if (router.canDismiss()) router.dismissAll();
+    return router.navigate(hrefOf(name, params));
+  }
+  router[mode](hrefOf(name, params));
+}
+
+/** The way screens move around, with the names and the params of the routes above. */
+export type AppNavigation = {
+  navigate: <K extends RouteName>(...args: Args<K>) => void;
+  push: <K extends RouteName>(...args: Args<K>) => void;
+  replace: <K extends RouteName>(...args: Args<K>) => void;
+  goBack: () => void;
+  /** Back to the tabs, leaving every screen opened over them. */
+  popToTop: () => void;
+  addListener: (event: 'focus' | 'blur' | 'tabPress', callback: () => void) => () => void;
+  isFocused: () => boolean;
+};
+
+const moves: Pick<AppNavigation, 'navigate' | 'push' | 'replace' | 'goBack' | 'popToTop'> = {
+  navigate: (name, params?: object) => go('push', name, params),
+  push: (name, params?: object) => go('push', name, params),
+  replace: (name, params?: object) => go('replace', name, params),
+  goBack: () => router.back(),
+  popToTop: () => {
+    if (router.canDismiss()) router.dismissAll();
+  },
+};
+
+export function useNavigation(): AppNavigation {
+  const own = useRouterNavigation() as unknown as Pick<AppNavigation, 'addListener' | 'isFocused'>;
+  return useMemo(() => ({ ...moves, addListener: (event, callback) => own.addListener(event, callback), isFocused: () => own.isFocused() }), [own]);
+}
+
+/** Params that are numbers: an address read without its key (a page loaded again) gives them back as text. */
+const NUMBERS = ['slot', 'at', 'dir'];
+
+/** What the screen was opened with. `fallback` fills what an address without its key cannot bring. */
+export function useRouteParams<K extends RouteName>(fallback?: object): Routes[K] {
+  const raw = useLocalSearchParams() as Record<string, string | string[] | undefined>;
+  const key = typeof raw._k === 'string' ? raw._k : undefined;
+  const text = JSON.stringify(raw);
+  return useMemo(() => {
+    const kept = key ? session.get(key) : undefined;
+    if (kept) return kept as Routes[K];
+    const out: Record<string, unknown> = { ...fallback };
+    for (const [k, v] of Object.entries(JSON.parse(text) as Record<string, unknown>)) {
+      if (k === '_k' || typeof v !== 'string') continue;
+      out[k] = NUMBERS.includes(k) ? Number(v) : v;
+    }
+    return out as Routes[K];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, text]);
+}
+
+export function useRoute<K extends RouteName>(): { params: Routes[K] } {
+  const params = useRouteParams<K>();
+  return useMemo(() => ({ params }), [params]);
+}
+
+export type StackProps<K extends keyof RootStackParamList> = { navigation: AppNavigation; route: { params: RootStackParamList[K] } };
+
+/** The props a screen opened over the tabs is given. */
+export function useScreenProps<K extends keyof RootStackParamList>(fallback?: Partial<NonNullable<RootStackParamList[K]>>): StackProps<K> {
+  const navigation = useNavigation();
+  const params = useRouteParams<K>(fallback) as RootStackParamList[K];
+  return useMemo(() => ({ navigation, route: { params } }), [navigation, params]);
 }

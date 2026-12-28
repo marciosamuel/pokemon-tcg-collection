@@ -21,3 +21,12 @@ Opção 2. As rotas passam para `src/app/`, com tipos gerados. Parâmetros viram
 - A migração toca todas as chamadas de navegação e o teste de tela. Feita junto com o ADR 0013, o custo é pago uma vez.
 - Não traz ganho visível por si só. Se a opção 1 for preferida, a fase 1 fica mais curta e nada mais do plano depende disso.
 - Antes de escrever o código: ler o guia de migração do React Navigation e o guia da SDK 57 para a 58 na documentação do Expo.
+
+## Nota de implementação (28/12/2026, v1.53.0)
+
+- Rotas em `src/app/`: `(tabs)/` com as cinco abas e um arquivo por tela aberta por cima. Cada arquivo de rota só entrega à tela os props que ela já recebia.
+- `src/navigation.ts` mantém os nomes e os tipos das rotas e oferece `useNavigation`, `useRoute` e `useScreenProps`. As telas não mudaram a forma de navegar.
+- Parâmetros: o endereço leva uma chave (`_k`) e os valores em texto; o objeto inteiro fica num mapa em memória, lido pela chave. Sem a chave (página recarregada no navegador), a tela recebe só o que o endereço traz.
+- Abas com `expo-router/js-tabs`, iguais às de antes. As abas nativas ficam para a fase 3, com o visual novo.
+- `react-native-gesture-handler`, `react-native-reanimated` e `react-native-worklets` entram nas versões que a SDK 58 indica, porque o Expo Router os traz como dependência e sem fixar viriam em versões mais novas.
+- A exportação para a web (teste de tela) usa `web.output: 'single'`.

@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation } from '../../navigation';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';

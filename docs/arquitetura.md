@@ -1,4 +1,4 @@
-# Arquitetura do Pokédeck (v1.52.0)
+# Arquitetura do Pokédeck (v1.53.0)
 
 Como o app é feito hoje. As decisões por trás de cada parte estão nos [ADRs](adr/README.md).
 
@@ -8,7 +8,7 @@ Como o app é feito hoje. As decisões por trás de cada parte estão nos [ADRs]
 | --- | --- |
 | Base | Expo SDK 58, React Native 0.88, React 19.3, TypeScript 6 em modo `strict` |
 | Plataforma | Android (pasta `android/` gerada pelo `expo prebuild`, nunca editada à mão). A versão web existe só para o teste de tela. |
-| Navegação | React Navigation 7: abas embaixo e uma pilha nativa por cima (`App.tsx`, `src/navigation.ts`) |
+| Navegação | Expo Router: rotas em `src/app/`, abas em `src/app/(tabs)/` e uma pilha nativa por cima. `src/navigation.ts` guarda os nomes e os parâmetros das rotas |
 | Estado | Zustand 5 com `persist`, em três stores |
 | Imagens | `expo-image` com cache em disco |
 | Desenho | `react-native-svg` (gradientes, padrão de energia, ícones), `react-native-view-shot` (imagem do compartilhar) |
@@ -19,8 +19,8 @@ Lint com ESLint e a configuração do Expo (`npm run lint`). Não há biblioteca
 ## Pastas
 
 ```
-App.tsx                 shell: fontes, navegação, migrações de dados na abertura
-src/navigation.ts       tipos das rotas
+src/app/                rotas do Expo Router: _layout.tsx (fontes, tema, migrações de dados na abertura), (tabs)/ e uma tela por arquivo
+src/navigation.ts       nomes e parâmetros das rotas, e o adaptador que as telas usam para navegar
 src/types.ts            modelo de dados
 src/hooks.ts            dados derivados usados por várias funcionalidades
 src/store/              coleção (index.ts) e gravação em arquivo (disk.ts, storage.ts)
@@ -40,7 +40,9 @@ src/features/
 scripts/                testes de lógica (tsx) e teste de tela no navegador (Playwright)
 ```
 
-Dentro de cada funcionalidade, telas, componentes e regras ainda estão lado a lado. A divisão das telas grandes e a pasta `src/app/` das rotas vêm nos próximos passos da fase 1 (ADRs 0013 e 0014).
+Dentro de cada funcionalidade, telas, componentes e regras ainda estão lado a lado. A divisão das telas grandes vem no próximo passo da fase 1 (ADR 0013).
+
+Um endereço só leva texto, e as telas são abertas com listas de cartas e outros objetos. Por isso `src/navigation.ts` guarda em memória o que a tela recebeu e põe no endereço uma chave (`_k`) e o que cabe em texto (ids). As telas continuam chamando `navigation.navigate('Card', { cardId })`.
 
 Tamanho: cerca de 490 KB de código em `src/`. As maiores telas são `ExploreScreen` (51 KB), `CardScreen` (47 KB), `BinderScreen` (38 KB) e `DeckScreen` (34 KB). `ExploreScreen` serve à aba Buscar e a quatro modos com destino (deck, bolso, temporária, expansão).
 
@@ -84,6 +86,7 @@ O cache das consultas (`tcgdex:`, `wiki:`) fica no AsyncStorage, com o limite do
 ## Build e distribuição
 
 - Push na `main` roda o workflow `Build APK`: instala, confere os tipos, gera o projeto Android, compila o APK de release e publica a release `vX.Y.Z` com o APK.
+- A entrada do app é `expo-router/entry` (`main` em `package.json`).
 - A versão vem de `package.json`; `versionCode` é calculado dela em `app.config.ts`.
 - O app instalado consulta `releases/latest` e oferece baixar e instalar. Pré-releases não são oferecidas.
 - O APK é assinado com a chave de debug padrão, a menos que os secrets de keystore existam.
@@ -107,4 +110,4 @@ Medidos lendo o código, não em aparelho. São a base da parte de performance d
 5. A virada de página do fichário e as folhas de baixo animam na thread de JavaScript.
 6. SVG de fundo em container de altura livre já fechou o app no Android (ver ADR 0011).
 7. Telas de 30 a 50 KB misturam dados, regras e desenho, o que torna cada mudança arriscada.
-8. O `AGENTS.md` pede Expo Router e EAS; o app usa React Navigation e compila no GitHub Actions.
+8. O `AGENTS.md` pede EAS; o app compila no GitHub Actions (ADR 0003).
