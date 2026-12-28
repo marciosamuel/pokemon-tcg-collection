@@ -42,6 +42,10 @@ O APK é assinado com a chave de debug padrão, a menos que os secrets `ANDROID_
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` existam no repositório.
 Trocar de chave exige desinstalar e instalar de novo (use o backup em ZIP antes).
 
+## Documentação
+
+A pasta [docs/](docs/README.md) tem a lista de todas as funcionalidades, a arquitetura, os registros de decisão (ADR) e o plano da versão 2.
+
 ## Desenvolvimento
 
 ```bash

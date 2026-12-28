@@ -5,7 +5,7 @@ import type { Card } from '../src/types';
 import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/utils/deckRules';
 import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/utils/deckNeeds';
 import { deckImportSummary, mergeDeckImport } from '../src/utils/deckImport';
-import { deckCounts, deckUsage, isReady } from '../src/utils/deckState';
+import { deckCounts, deckUsage, isReady, sortDecks } from '../src/utils/deckState';
 import { freeCopies, planSwaps } from '../src/utils/deckSwap';
 
 let failed = 0;
@@ -101,5 +101,7 @@ eq('a deck is in testing until marked ready', [isReady(deck('x', [])), isReady(d
 const marks = deckCounts(table);
 eq('in use: ready decks add up, tested ones show the most one asks for', [marks.get('zorua-dlr'), marks.get('ball-dlr')], [{ ready: 4, test: 3 }, { ready: 0, test: 2 }]);
 eq('a card in no deck has no mark', marks.get('boss'), undefined);
+
+eq('favorite decks come first, then the ones changed last', sortDecks([{ id: 'a', updatedAt: 3 }, { id: 'b', updatedAt: 1, favorite: true }, { id: 'c', updatedAt: 5 }, { id: 'd', updatedAt: 2, favorite: true }]).map((d) => d.id), ['d', 'b', 'c', 'a']);
 
 if (failed) process.exit(1);
