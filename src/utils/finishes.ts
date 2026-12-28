@@ -80,13 +80,52 @@ export function extraFoils(card: Card): FoilKind[] {
   return out;
 }
 
+/** A stamp that names a second reverse foil pattern ("Reverse Friend Ball"), not a stamp printed on the card. */
+export const isPatternStamp = (stamp?: string): boolean => !!stamp && /^reverse\b/i.test(stamp);
+
+/**
+ * The reverse foil of a card in its second pattern, under one id whatever the pattern is called,
+ * so the print named in a list ("Reverse Friend Ball") is the one the app already shows.
+ */
+export function patternReverse(base: Card, pattern: string): Card {
+  const origin = base.origin ?? base.id;
+  return { ...base, id: `${origin}~reverse2`, origin, foil: 'reverse', stamp: pattern };
+}
+
+/**
+ * Ascended Heroes prints every Pokémon that is not an ex in two reverse foils: one with the Energy
+ * symbols and one with a Poké Ball pattern that changes with the Pokémon (Poké, Love, Friend, Quick
+ * or Dusk Ball), or with the R of Team Rocket for their Pokémon. Trainers and Energy have one,
+ * plain. (PokéBeach set guide, January 2026.) Which ball each Pokémon got is not in the app, so the
+ * second one goes by a general name until a list names it.
+ */
+export function secondReverse(card: Card): Card | undefined {
+  if (card.origin || card.db || card.setCode !== 'ASC' || card.category !== 'Pokemon' || !variantsOf(card)?.reverse) return undefined;
+  return patternReverse(card, /^Team Rocket's /i.test(card.name) ? 'Reverse R' : 'Reverse Ball');
+}
+
+/** The prints of a card besides itself: its foil, its reverse foil and, where there is one, the second reverse. */
+export function extraPrints(card: Card): Card[] {
+  const second = secondReverse(card);
+  return [...extraFoils(card).map((k) => foilCard(card, k)), ...(second ? [second] : [])];
+}
+
 /** Every print of each card, side by side: the card, then its foil and reverse foil. */
 export function withFoils(cards: Card[]): Card[] {
-  return cards.flatMap((c) => [c, ...extraFoils(c).map((k) => foilCard(c, k))]);
+  return cards.flatMap((c) => [c, ...extraPrints(c)]);
+}
+
+/** "Reverse Friend Ball" -> "Reverse foil · Friend Ball"; the general names say what the pattern is. */
+function patternLabel(stamp: string): string {
+  const what = stamp.replace(/^reverse\s*/i, '').trim();
+  return `${FOIL_LABELS.reverse} · ${/^ball$/i.test(what) ? 'padrão de bola' : /^r$/i.test(what) ? 'padrão R' : what}`;
 }
 
 /** What tells a print apart from its original card, for the line under it: "Foil", "Prize Pack 9". */
-export function printLabel(card: Pick<Card, 'foil' | 'stamp'>): string | undefined {
+export function printLabel(card: Pick<Card, 'foil' | 'stamp'> & Partial<Pick<Card, 'setCode' | 'category' | 'origin'>>): string | undefined {
+  if (isPatternStamp(card.stamp)) return patternLabel(card.stamp!);
+  // The other reverse of a card that has two is the one with the Energy symbols.
+  if (card.foil === 'reverse' && !card.stamp && card.origin && card.setCode === 'ASC' && card.category === 'Pokemon') return `${FOIL_LABELS.reverse} · padrão de Energia`;
   const parts = [card.stamp ? stampShort(card.stamp) : undefined, card.foil ? FOIL_LABELS[card.foil] : undefined].filter(Boolean);
   return parts.length ? parts.join(' · ') : undefined;
 }
@@ -127,4 +166,4 @@ export function splitFoilCopies(owned: Record<string, Owned>, cards: Record<stri
 
 /** The same, in full, for lists and exports: "Reverse foil", "Prize Pack Series Nine". */
 export const printName = (card: Pick<Card, 'foil' | 'stamp'>): string | undefined =>
-  [card.stamp, card.foil ? FOIL_LABELS[card.foil] : undefined].filter(Boolean).join(' · ') || undefined;
+  isPatternStamp(card.stamp) ? patternLabel(card.stamp!) : [card.stamp, card.foil ? FOIL_LABELS[card.foil] : undefined].filter(Boolean).join(' · ') || undefined;

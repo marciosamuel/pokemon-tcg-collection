@@ -18,7 +18,7 @@ import { useLocalNames } from '../local';
 import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../types';
-import { extraFoils, foilCard, foilId, ligaFinish, onlyFoil, printLabel, variantsOf } from '../utils/finishes';
+import { extraFoils, foilCard, foilId, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from '../utils/finishes';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 import { restamp, stampShort, stampedCard } from '../utils/stamps';
@@ -276,7 +276,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     if (!card || card.origin || card.db) return [];
     // A basic Energy is counted only in foil, so its foil print is offered even before the card was read.
     const kinds = extraFoils(card).length || !isBasicEnergy(card) ? extraFoils(card) : (['holo'] as const);
-    const out = kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k));
+    // A card printed in two reverse foils shows both; the second keeps the name of its pattern once a list gave it one.
+    const second = secondReverse(card);
+    const out = [...kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k)), ...(second ? [allCards[second.id] ?? second] : [])];
     return [...out, ...stamped.filter((c) => !out.some((o) => o.id === c.id))];
   }, [card, allCards, stamped]);
   // Prize Pack series that reprinted this card, as the wiki lists them.

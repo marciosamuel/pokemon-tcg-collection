@@ -23,7 +23,80 @@ export type ParsedLine = {
 };
 
 /** Destination written in the file itself: "# Deck: Name" or "# Fichário: Name". */
-export type ListMeta = { deck?: string; binder?: string; columns?: number; rows?: number };
+export type ListMeta = {
+  deck?: string;
+  binder?: string;
+  columns?: number;
+  rows?: number;
+  /** "# Cor: #2F7FD8": the color of the cover. */
+  color?: string;
+  /** "# Capa: Totodile ASC 41": the card on the cover; "# Capa 2:" is the second card of a deck cover. */
+  cover?: ParsedLine;
+  cover2?: ParsedLine;
+  /** "# Estilo da capa: pokemon": a deck cover that shows the Pokémon alone instead of the card art. */
+  coverStyle?: 'art' | 'pokemon';
+  /** "# Modelo: Vault X 9-Pocket": the physical binder. A color may follow the name: "Vault X | #112233". */
+  model?: ListAccessory;
+  /** "# Shield: Dragon Shield Matte" and "# Deckbox: Ultimate Guard Boulder". */
+  sleeve?: ListAccessory;
+  deckbox?: ListAccessory;
+  /** "# Montado: não": a deck that is only a list, and holds no copies. */
+  built?: boolean;
+  /** "# Página 3: Croconaw": the title of a binder page, by its position (0 is the first page). */
+  pages?: Record<number, string>;
+};
+
+/** An accessory named in a file; the color is there only when the file gives one. */
+export type ListAccessory = { name: string; color?: string };
+
+const HEX = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i;
+
+/** "Vault X Exo-Tec | #112233" -> name and color. */
+function accessory(text: string): ListAccessory | undefined {
+  const color = text.match(HEX)?.[0];
+  const name = (color ? text.replace(color, '') : text).replace(/[\s|()\-–·,]+$/, '').trim();
+  return name ? { name, ...(color ? { color: color.toUpperCase() } : null) } : undefined;
+}
+
+/**
+ * The header lines that carry the look of a binder or a deck. True when the row was one of them.
+ * Free comments that only happen to start the same way ("# Capa dura") have no colon and are left alone.
+ */
+function readConfig(row: string, meta: ListMeta): boolean {
+  const m = row.match(/^#+\s*([a-zà-ú ]+?)\s*(\d+)?\s*[:：]\s*(.+)$/i);
+  if (!m) return false;
+  const key = m[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const n = m[2];
+  const value = m[3].trim();
+  if (key === 'cor' || key === 'color') {
+    const hex = value.match(HEX)?.[0];
+    if (hex) meta.color = hex.toUpperCase();
+    return !!hex;
+  }
+  if (key === 'capa' || key === 'cover') {
+    const card = parseList(value).lines[0];
+    if (!card || card.blank) return false;
+    if (n === '2') meta.cover2 = card;
+    else meta.cover = card;
+    return true;
+  }
+  if (key === 'estilo da capa' || key === 'cover style') {
+    meta.coverStyle = /pok/i.test(value) ? 'pokemon' : 'art';
+    return true;
+  }
+  if (key === 'modelo' || key === 'model') return !!(meta.model = accessory(value));
+  if (key === 'shield' || key === 'sleeve' || key === 'shields' || key === 'sleeves') return !!(meta.sleeve = accessory(value));
+  if (key === 'deckbox' || key === 'deck box') return !!(meta.deckbox = accessory(value));
+  if (key === 'montado' || key === 'built') {
+    meta.built = !/^(n|false|0)/i.test(value);
+    return true;
+  }
+  if ((key === 'pagina' || key === 'page') && n) {
+    (meta.pages ??= {})[Number(n) - 1] = value;
+    return true;
+  }
+  return false;
+}
 
 // "Umbreon VMAX EVS 215 (por enquanto: Umbreon MEG 63)": the second card holds the pocket until the first one arrives.
 const TEMP = /\s*\(\s*(?:por enquanto|tempor[aá]ri[ao]|temp)\s*:\s*(.+)\)\s*$/i;
@@ -100,6 +173,7 @@ export function parseList(text: string): { lines: ParsedLine[]; skipped: string[
       meta.rows = Number(lay[2]);
       continue;
     }
+    if (/^#/.test(row) && readConfig(row, meta)) continue;
     if (/^#|^\/\//.test(row)) continue;
     if (BLANK.test(row)) {
       lines.push({ raw: rowRaw, qty: 1, name: '', blank: true });

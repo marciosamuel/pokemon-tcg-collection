@@ -126,7 +126,25 @@ export const LOCAL_PRINTS: Record<string, string[]> = { PT: ['pt', 'pt-br'], ES:
 export const PRINT_LANGS = ['EN', 'PT', 'ES', 'FR', 'DE', 'IT'] as const;
 const ASSETS = 'https://assets.tcgdex.net';
 
-type ImageRef = Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId'>;
+type ImageRef = Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'setName'>;
+
+const PTCGIO = 'https://images.pokemontcg.io';
+
+/**
+ * The folder of a set at the Pokémon TCG API image host, for the small sets the other sources have
+ * no picture of: the McDonald's collections ("mcd16") and the first Trainer Kits ("tk1a").
+ */
+export function ptcgioSet(card: Partial<Pick<Card, 'setId' | 'setName'>>): string | undefined {
+  const name = card.setName ?? '';
+  const year = (name.match(/20(\d\d)/) ?? card.setId?.match(/^20(\d\d)/))?.[1];
+  if ((/mc\s*donald/i.test(name) || /^20\d\d(bw|xy|sm|swsh|sv)/i.test(card.setId ?? '')) && year) return `mcd${year}`;
+  if (/ex trainer kit/i.test(name)) {
+    const second = /kit\s*2/i.test(name);
+    if (/latias|plusle/i.test(name)) return second ? 'tk2a' : 'tk1a';
+    if (/latios|minun/i.test(name)) return second ? 'tk2b' : 'tk1b';
+  }
+  return undefined;
+}
 
 /**
  * Image URLs to try for a card, best first. TCGdex has no image for promos, energies and most
@@ -156,6 +174,8 @@ export function imageCandidates(
   if (own) out.push(own);
   if (db === 'en') {
     if (onLimitless) out.push(limitless('EN'));
+    const folder = ptcgioSet(card);
+    if (folder && num) out.push(`${PTCGIO}/${folder}/${num.replace(/^0+(?=\d)/, '')}${quality === 'high' ? '_hires' : ''}.png`);
   } else if (card.serieId && card.setId && card.number && db !== 'ja') {
     out.push(`${ASSETS}/ja/${card.serieId}/${card.setId}/${card.number}/${quality}.${ext}`);
   }

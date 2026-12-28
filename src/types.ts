@@ -122,6 +122,8 @@ export type UserList = {
    * person has it another card (value) sits in that pocket.
    */
   temps?: Record<string, string>;
+  /** Titles of the pages, by position (0 is the first page): "Croconaw", "Pikachu 30 anos". */
+  pageNames?: Record<number, string>;
 };
 
 export type DeckCard = { cardId: string; qty: number };

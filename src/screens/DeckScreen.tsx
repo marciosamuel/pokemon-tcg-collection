@@ -19,6 +19,7 @@ import { ensureDetails } from '../utils/details';
 import { deckCoverCards } from '../utils/deckCover';
 import { freeCopies, planSwaps, type Swap } from '../utils/deckSwap';
 import { cardCode, categoryLabel, count, exportTcgLive } from '../utils/format';
+import { cardLine, deckHeader } from '../utils/listFile';
 
 /** `owned` is what this deck can count on; `total` is every copy in the collection. */
 type Row = { card: Card; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
@@ -216,7 +217,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         icon: 'copy',
         onPress: async () => {
           // With the "# Deck:" line the import knows which deck to update.
-          await Clipboard.setStringAsync(`# Deck: ${deck.name}\n\n${exportText}`);
+          // Its look goes too (color, cover, sleeves, deck box), and each card in the print the deck lists.
+          const cards = useStore.getState().cards;
+          await Clipboard.setStringAsync(`${deckHeader(deck, cards).join('\n')}\n\n${exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })), cardLine)}`);
           toast('Lista copiada. Importar de volta atualiza este deck.', true);
         },
       },

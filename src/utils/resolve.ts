@@ -8,7 +8,7 @@ import {
   setsWithOfficialCount,
 } from '../api/tcgdex';
 import type { Card } from '../types';
-import { foilCard, onlyFoil } from './finishes';
+import { foilCard, isPatternStamp, onlyFoil, patternReverse, secondReverse } from './finishes';
 import type { ParsedLine } from './parseList';
 import { stampedCard } from './stamps';
 
@@ -28,6 +28,8 @@ function cleanName(name: string): string {
  * of its own that points to the card found. Foil of a card printed only in foil is the card itself.
  */
 export function printOf(card: Card, line: Pick<ParsedLine, 'finish' | 'stamp'>): Card {
+  // "(selo: Reverse Friend Ball)" on a card printed in two reverse foils is its second reverse, by the name of its pattern.
+  if (isPatternStamp(line.stamp) && secondReverse(card)) return patternReverse(card, line.stamp!);
   if (line.stamp) {
     const stamped = stampedCard(card, line.stamp, line.finish === 'holo');
     return line.finish === 'reverse' ? { ...stamped, id: `${stamped.id}r`, foil: 'reverse' } : stamped;
