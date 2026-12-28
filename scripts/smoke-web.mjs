@@ -1443,6 +1443,29 @@ await step('41-favorite-decks', async () => {
   if (await page.getByLabel('Deck importado', { exact: true }).filter({ visible: true }).count()) throw new Error('only favorites should be listed');
 });
 
+await step('42-tournament-list', async () => {
+  // The list a deck is registered with at a tournament: the player's data is kept, and the text names each print.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tapSeen('Configurado');
+  await tapSeen('Lista de torneio'); await seen('Seus dados').waitFor();
+  await seen('O deck tem 3 cartas. A lista de torneio precisa ter exatamente 60.', false).waitFor();
+  await page.getByPlaceholder('Nome do jogador').fill('Ash Ketchum');
+  await page.getByPlaceholder('Player ID').fill('12a34567');
+  await page.getByPlaceholder('Nascimento (DD/MM/AAAA)').fill('24122011');
+  if ((await page.getByPlaceholder('Nascimento (DD/MM/AAAA)').inputValue()) !== '24/12/2011') throw new Error('the date should get its slashes');
+  await seen('Divisão: Sênior', false).waitFor();
+  await tapSeen('Master'); await seen('Divisão: Master', false).waitFor();
+  await tapSeen('Copiar');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const want = 'Lista de deck: Configurado\nJogador: Ash Ketchum\nPlayer ID: 1234567\nNascimento: 24/12/2011\nDivisão: Master\nFormato: Standard\n\nPokémon: 3\n2 Inkay DLR 60\n1 Umbreon DLR 63\n\nTotal Cards: 3';
+  if (text !== want) throw new Error('tournament text: ' + JSON.stringify(text));
+  await seen('Enviar ficha').waitFor(); await seen('Imprimir ficha').waitFor(); await seen('Enviar PDF').waitFor(); await seen('Imprimir PDF').waitFor();
+  // The data stays for the next deck.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tapSeen('Configurado'); await tapSeen('Lista de torneio');
+  await seen('Jogador: Ash Ketchum', false).waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

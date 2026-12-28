@@ -1,3 +1,16 @@
+Lista de torneio: a lista do deck do jeito que o organizador pede, pronta para mandar no WhatsApp ou imprimir.
+
+- No deck, botão "Lista de torneio" (também no menu de três pontinhos)
+- Seus dados ficam guardados no app: nome, Player ID, nascimento e divisão. A divisão é escolhida pelo ano de nascimento e dá para trocar
+- Texto: a lista com seus dados e cada carta com a coleção e o número da edição que está no deck. "Enviar texto" abre o WhatsApp, "Copiar" copia
+- Ficha oficial preenchida: a ficha de lista de deck do Play! Pokémon (modelo da temporada 2026) com seus dados, o formato Standard marcado e as cartas escritas nas linhas. Como a ficha pede, coleção, número e marca de regulação vão nos Pokémon; Treinadores e Energias vão por nome e quantidade
+- PDF simples: uma folha A4 com a lista inteira em tabela, com coleção, número e marca de regulação de todas as cartas
+- A ficha e o PDF têm "Enviar" (WhatsApp, e-mail, salvar) e "Imprimir"
+- A ficha tem 10 linhas de Pokémon, 18 de Treinador e 4 de Energia. Deck com mais cartas diferentes que isso sai com letra menor nessa parte, para caber tudo
+- A tela avisa se o deck não tem 60 cartas, se tem carta fora do Standard e se falta a marca de regulação de algum Pokémon
+
+Continua valendo o que veio na 1.48.2:
+
 A cotação automática da Liga agora confere idioma, estado e acabamento do anúncio, e voltou a cotar a reverse foil.
 
 Conserto:

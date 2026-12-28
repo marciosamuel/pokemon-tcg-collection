@@ -186,6 +186,8 @@ export type Settings = {
   strayNote?: boolean;
   /** Set once the numberings an older version left on the wrong cards were taken off (see utils/prints). */
   printsChecked?: boolean;
+  /** Who plays, as the deck list form of a tournament asks: name, Player ID, date of birth and age division. */
+  player?: { name?: string; id?: string; birth?: string; division?: 'Junior' | 'Senior' | 'Masters' };
   /** Foil copies counted inside a card were moved to the cards of their finish. */
   foilsSplit?: boolean;
 };

@@ -28,6 +28,7 @@ import { DeckNeedsScreen } from './src/screens/DeckNeedsScreen';
 import { OpeningScreen } from './src/screens/OpeningScreen';
 import { OpeningsScreen } from './src/screens/OpeningsScreen';
 import { ProxyScreen } from './src/screens/ProxyScreen';
+import { TournamentScreen } from './src/screens/TournamentScreen';
 import { ShareScreen } from './src/screens/ShareScreen';
 import { useStore } from './src/store';
 import { movedFromOldStorage, onSaveError } from './src/store/storage';
@@ -177,6 +178,7 @@ export default function App() {
           <Stack.Screen name="Import" component={ImportScreen} />
           <Stack.Screen name="Share" component={ShareScreen} />
           <Stack.Screen name="Proxy" component={ProxyScreen} />
+          <Stack.Screen name="Tournament" component={TournamentScreen} />
           <Stack.Screen name="Lists" component={ListsScreen} />
           <Stack.Screen name="ListEdit" component={ListEditScreen} />
           <Stack.Screen name="Binder" component={BinderScreen} />
