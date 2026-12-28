@@ -419,6 +419,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
           {standing ? <Chip label="Ver as oficiais" active={official} onPress={() => setOfficial(!official)} /> : null}
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
+          {!master && !organize ? <Chip label="Importar lista" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} /> : null}
         </View>
         {!organize && pages.length ? (
           <Muted style={{ fontSize: 12 }}>
@@ -524,6 +525,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         <View style={{ gap: 4 }}>
           <Button label="Proxy das que faltam" icon="printer" variant="secondary" onPress={proxyMissing} />
           <Muted style={{ fontSize: 12 }}>Folhas para imprimir e pôr no bolso até a carta de verdade chegar. Dá para tirar ou trocar a arte antes de gerar.</Muted>
+        </View>
+      ) : null}
+      {slots.length && !onlyMissing && !master ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Importar lista para este fichário" icon="download" variant="secondary" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
+          <Muted style={{ fontSize: 12 }}>Um arquivo com "# Fichário:" troca as cartas, as páginas, a capa e o nome pelos do arquivo. Uma lista simples entra depois das cartas que já estão aqui.</Muted>
         </View>
       ) : null}
       {slots.length && !onlyMissing ? (

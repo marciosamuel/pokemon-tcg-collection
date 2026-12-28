@@ -23,7 +23,8 @@ export function printMark(card: Pick<Card, 'id' | 'foil' | 'stamp' | 'origin'>):
 /** "1 Totodile ASC 41 (reverse)": one line of a list, with the print of the card. */
 export const cardLine = (qty: number, card: Card) => tcgLiveLine(qty, card) + printMark(card);
 
-const accessoryLine = (label: string, a?: Accessory) => (a?.name ? [`# ${label}: ${a.name}${a.color ? ` | ${a.color}` : ''}`] : []);
+// The color is what counts; the name goes along only when the person wrote one.
+const accessoryLine = (label: string, a?: Accessory) => (a?.name || a?.color ? [`# ${label}: ${[a.name, a.color].filter(Boolean).join(' | ')}`] : []);
 const coverLine = (label: string, card?: Card) => (card ? [`# ${label}: ${cardLine(1, card).replace(/^1 /, '')}`] : []);
 
 /** The header of a binder file. */
@@ -55,7 +56,7 @@ export function deckHeader(deck: Deck, cards: Record<string, Card>): string[] {
 }
 
 const toAccessory = (a: ListAccessory | undefined, prev?: Accessory): Accessory | undefined =>
-  a ? { name: a.name, color: a.color ?? prev?.color ?? ACCESSORY_COLOR } : undefined;
+  a ? { name: a.name || prev?.name || '', color: a.color ?? prev?.color ?? ACCESSORY_COLOR } : undefined;
 
 /** Drops what the file did not say, so a patch never erases what the binder or the deck already has. */
 function said<T extends object>(o: T): Partial<T> {
