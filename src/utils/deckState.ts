@@ -86,3 +86,8 @@ export function deckCounts(decks: Deck[]): Map<string, DeckCount> {
   }
   return out;
 }
+
+/** The decks as they are listed: favorites first, then the ones changed last. */
+export function sortDecks<T extends Pick<Deck, 'favorite' | 'updatedAt'>>(decks: T[]): T[] {
+  return [...decks].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.updatedAt - a.updatedAt);
+}

@@ -1420,7 +1420,30 @@ await step('40-import-into-filled-binder', async () => {
   await seen('Página 1 de 2').waitFor({ timeout: 8000 }); await seen(/de 5 cartas/).waitFor();
 });
 
-await step('41-tournament-list', async () => {
+await step('41-favorite-decks', async () => {
+  // A favorite deck carries a star, and the Decks tab can show only the favorites.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('Novo deck').waitFor();
+  if (await page.getByText(/^Favoritos · /).filter({ visible: true }).count()) throw new Error('no deck is a favorite yet');
+  const all = await page.getByLabel('Deck favorito').filter({ visible: true }).count();
+  if (all) throw new Error('a deck already shows the star');
+  await tapSeen('Configurado'); await page.getByLabel('Favoritar deck').filter({ visible: true }).click();
+  await seen('Deck favorito: fica no topo da lista de decks').waitFor();
+  await page.getByLabel('Tirar dos favoritos').filter({ visible: true }).waitFor();
+  await shot('41-deck-star');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('Novo deck').waitFor();
+  await page.getByLabel('Deck favorito').filter({ visible: true }).first().waitFor();
+  // The favorite comes first in the list.
+  const names = await page.getByLabel(/^(Configurado|Deck importado)/).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  if (names[0] !== 'Configurado') throw new Error('the favorite deck should come first: ' + JSON.stringify(names));
+  await shot('41-decks-list');
+  await tapSeen('Favoritos · 1');
+  await seen('Configurado').waitFor();
+  if (await page.getByLabel('Deck importado', { exact: true }).filter({ visible: true }).count()) throw new Error('only favorites should be listed');
+});
+
+await step('42-tournament-list', async () => {
   // The list a deck is registered with at a tournament: the player's data is kept, and the text names each print.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Decks'); await tapSeen('Configurado');

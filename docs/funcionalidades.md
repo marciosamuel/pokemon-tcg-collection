@@ -1,0 +1,152 @@
+# Funcionalidades do Pokédeck (v1.47.1)
+
+Levantamento feito no código em 28/12/2026. Cada item diz o que a pessoa consegue fazer e onde isso mora no código. Três mudanças estavam em andamento em outras frentes nesse dia e ainda não estão aqui: decks "Pronto" e "Em teste" (1.48.0), visão em grade e Coleção por edição, e exportação da lista oficial de torneio. Elas entram nesta lista quando chegarem à `main`.
+
+Ordem de importância para quem usa o app, que guia a v2:
+
+1. Elencar as cartas que tem.
+2. Guardar os decks montados, montar decks e saber o que tem e o que falta.
+3. Cotar o preço das cartas.
+4. Buscar cartas com facilidade para montar deck.
+5. Compartilhar no WhatsApp o que tem para troca e o que procura.
+6. Exportar o deck para o TCG Live.
+7. Exportar para a Liga Pokémon, para comprar lá.
+
+## 1. Navegação
+
+- Barra de baixo com cinco abas: Início, Coleção, Escanear (botão central em destaque), Decks e Buscar. O botão voltar do Android retorna à aba anterior (`App.tsx`).
+- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, fichários, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas e abertura (`src/navigation.ts`).
+- Tema claro, escuro ou o do sistema.
+
+## 2. Início (`HomeScreen`)
+
+- Primeira abertura: três jeitos de começar (marcar por expansão, escanear, importar lista).
+- Aviso de versão nova com "Baixar e instalar".
+- Valor da coleção pela cotação da Liga, com botão para cotar as cartas sem cotação.
+- Atalhos: abrir booster, importar lista, pedir cartas, trocar cartas, vender cartas, ajustes.
+- Fichários (capas, progresso, "Novo fichário", "Gerenciar") e decks recentes.
+- Progresso por expansão ("Tenho X de Y").
+- Aviso "Cartas que podem ter sumido": cartas com cotação gravada que não estão na coleção, depois de uma gravação perdida em versão antiga.
+
+## 3. Coleção (`CollectionScreen`, `useViewItems`)
+
+- Visões: Todas, Tenho, Quero, Troca e venda, e cada fichário.
+- Busca por nome (em português ou inglês, sem depender de acento ou maiúscula) ou por código ("DLR 69").
+- Linha de tipos para filtrar com um toque.
+- Ordenar e filtrar: idioma da cópia, expansão, marca de regulação, e os filtros de carta da seção 5.
+- Agrupar por expansão, com progresso de cada uma.
+- Preço da cotação na miniatura; marcadores de Tenho, Troca e Quero sobre a carta; energia básica normal aparece como "∞".
+- Segurar uma carta abre atalhos: abrir a carta, +1 Tenho, tirar 1, pôr 1 para troca ou venda, adicionar a um deck, fichários (`quickMenu.ts`).
+- Exportar o que está na tela: lista simples, lista com idioma, estado e preço, formato da Compra por Lista da Liga, planilha CSV, imagem e mensagem para o WhatsApp. Dá para escolher só algumas cartas.
+- Botão de voltar ao topo.
+
+## 4. Carta (`CardScreen`)
+
+- Imagem grande (toque para ampliar), texto da carta, navegação para a carta anterior e a próxima da lista de onde veio.
+- Tenho por idioma (PT, EN, JP, ZH, KO, ES, FR, DE, IT, outro), com "+ Outro idioma".
+- Quero ter, com quantidade. Cópia que entra em Tenho desconta do Quero.
+- Para troca ou venda: quantidade, estado (M, NM, SP, MP, HP, D), acabamento e preço por carta, com "Usar a cotação".
+- Outras versões da mesma carta: foil, reverse foil, segunda reverse (Heróis Excelsos), cartas com selo (Prize Pack por série, 1ª Edição, pré-lançamento). Cada versão é uma carta própria, com contagem e preço próprios.
+- Cotação: Liga Pokémon lida pelo app (mínimo, médio, máximo e por estado), preço digitado à mão, TCGplayer e Cardmarket convertidos para reais, link para a MYP Cards.
+- Numeração da cópia da pessoa quando difere da carta do app (carta chinesa ou japonesa guardada como a internacional).
+- Fichários em que a carta está, com "+ Novo fichário"; decks em que a carta está; "Adicionar a um deck".
+- Compartilhar a carta (imagem e texto) ou só a foto.
+
+## 5. Buscar (`ExploreScreen`)
+
+- Expansões em cards, agrupadas por série, com capa, progresso e busca por nome da expansão. Prize Packs aparecem como coleções próprias, uma por série.
+- Dentro da expansão: grade das cartas, "Marcar rápido" (um toque marca Tenho), filtro Tenho / Não tenho, versões foil e reverse lado a lado.
+- Busca por nome em qualquer idioma, por código de coleção e número ("MEG 131") ou pela numeração impressa ("068/217"). Procura na base internacional e nas asiáticas (japonês, chinês tradicional e simplificado, coreano).
+- Quando a base não tem a numeração, o app pergunta à Liga Pokémon e à Bulbapedia.
+- Filtros (`CardFilterSheet`, `cardFilters.ts`): tipo de carta, tipo do Pokémon, energia que os ataques pedem, estágio, Mega, ex, habilidade, custo de recuo, PS, fraqueza, tipo de Treinador e de Energia, raridade, legais no Standard, na coleção ou não.
+- Ordem dos resultados à escolha.
+- Modos com destino: montar deck (bandeja do deck à vista, um toque põe, um toque tira, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
+- Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
+
+## 6. Escanear (`ScanScreen`, `utils/scan.ts`)
+
+- Foto pela câmera ou da galeria; o app lê o rodapé da carta (OCR no aparelho) e procura pela numeração e pelo nome.
+- Mostra o melhor resultado e as alternativas, com +1 Tenho, +1 Quero e +1 Troca, no idioma escolhido.
+
+## 7. Decks (`DecksScreen`, `DeckScreen`, `DeckNeedsScreen`)
+
+- Criar deck, importar lista, duplicar, renomear, excluir.
+- Capa com cor, uma ou duas cartas em destaque (ilustração recortada ou só o Pokémon), shield e deckbox com cor.
+- Cartas em grade ou em lista, por Pokémon, Treinador e Energia, com abas Todas e Faltam.
+- Validação: total de 60, limite de 4 cópias por nome, cartas fora do Standard, aviso das cartas que saem na próxima rotação.
+- O que falta: cópias para troca ou venda não contam; deck montado reserva as cópias pela ordem de criação; deck não montado olha a coleção inteira; energia básica nunca falta; foil, reverse e carta com selo contam como a carta que reproduzem.
+- Troca por edição que a pessoa tem: o app oferece trocar a carta faltante por outra impressão da mesma carta, e dá para trocar a arte à mão.
+- Painel da carta dentro do deck: cópias, preço, "Tenho mais 1", ver a carta, trocar por outra versão, tirar do deck.
+- Faltantes: pôr em Quero, marcar como Tenho, pedir no WhatsApp, proxy das faltantes.
+- Exportar: copiar para o TCG Live; copiar a lista com o nome e a configuração do deck (ida e volta por arquivo).
+- Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
+- Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy.
+- Lista de torneio (`TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`, `deckListFormImage.ts`): dados do jogador guardados nos ajustes (nome, Player ID, nascimento, divisão pelo ano de nascimento); a lista em texto com coleção e número de cada edição (enviar ou copiar); a ficha de lista de deck do Play! Pokémon da temporada 2026 preenchida por cima da figura da ficha (coleção, número e marca de regulação só nos Pokémon; lista maior que as linhas da ficha sai mais apertada); PDF simples em A4 com todas as cartas. Ficha e PDF podem ser enviados ou impressos. Avisa deck sem 60 cartas, carta fora do Standard e Pokémon sem marca de regulação.
+
+## 8. Fichários (`ListsScreen`, `BinderScreen`, `Cover.tsx`)
+
+- Personalizado ou master set de uma expansão.
+- Bolsos por página (2x2, 3x3, 3x4, 4x3, 4x4 ou colunas e linhas à escolha).
+- Ordem: Pokédex, tipo, expansão, raridade, número, nome ou manual.
+- Capa por tipo, cor ou carta favorita; modelo do fichário e shield com cor.
+- Páginas que viram com o dedo, setas, pulo para uma página, título por página.
+- Organizar: mover, trocar de lugar, tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, trocar a carta do bolso.
+- Carta temporária: outra carta ocupa o bolso até a oficial chegar; a temporária pode virar a oficial.
+- Tocar em bolso vago abre a busca para aquele bolso.
+- Só as que faltam, faltantes para Quero, pedir as que faltam, proxy das que faltam.
+- Copiar a lista do fichário e importar lista para ele.
+
+## 9. Importar (`ImportScreen`, `parseList.ts`, `resolve.ts`, `listFile.ts`)
+
+- Colar ou abrir arquivo. Formatos: TCG Live, Liga Pokémon, Limitless e CSV (`qty,name,set,number`).
+- Destino: Tenho, Quero, Troca, deck novo, deck existente, fichário novo ou existente.
+- Arquivo de fichário ou de deck com tudo: nome, bolsos, páginas e títulos, cor, capa, modelo, shield, deckbox, montado ou não. O formato está no `README.md`.
+- Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Tenho, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
+- Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.
+- Em fichário existente: substituir pelo arquivo ou acrescentar no fim.
+
+## 10. Compartilhar (`ShareScreen`)
+
+- Quatro tipos: Procurando, Para troca, Vendendo e Tenho.
+- Imagem com as cartas (clara ou escura, título à escolha, dividida em várias quando a lista é longa) e mensagem pronta.
+- Texto: completo, simples, personalizado (com `{lista}` e `{simples}`) ou sem texto. Modelos de abertura e fecho em Ajustes.
+- O que vai de cada carta: preço, estado, idioma, acabamento, código.
+- Editar a lista na tela (tirar, mudar quantidade, adicionar carta); a lista editada fica guardada.
+- Enviar no WhatsApp, outros apps, copiar o texto, copiar para a Compra por Lista da Liga, abrir a compra na Liga, proxy destas cartas.
+
+## 11. Proxy (`ProxyScreen`, `proxySheet.ts`, `proxy.ts`)
+
+- Folha A4 com 3 colunas em tamanho real (63 x 88 mm), marcas de corte e régua de conferência.
+- Espaço entre as cartas: sem espaço, 1 mm ou 2 mm. Colorido ou preto e branco. Idioma das cartas.
+- Tirar, repetir e trocar a arte de cada carta antes de gerar o PDF.
+- Entradas: deck inteiro, faltantes de um deck, faltantes de todos os decks, faltantes de um fichário, lista do compartilhar.
+
+## 12. Cotação (`LigaQuoteScreen`, `QuoteAllScreen`, `LigaAuto.tsx`, `ligaPage.ts`, `api/quotes.ts`)
+
+- O app abre a página da carta na Liga Pokémon dentro dele e lê os preços: por estado e por acabamento, com mínimo, médio e máximo.
+- Cotar em fila as cartas sem cotação, uma após a outra, com a tela ligada e pausa quando o aparelho bloqueia.
+- Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
+- Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
+- Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
+
+## 13. Abrir booster (`OpeningsScreen`, `OpeningScreen`)
+
+- Registrar uma abertura: booster, blister, combo, Elite Trainer Box, caixa de boosters, lata ou outro; edição, quantidade de boosters, quanto custou, idioma.
+- Marcar as cartas que saíram tocando nelas; elas entram em Tenho.
+- "Valeu a pena?": valor das cartas pela cotação contra o gasto. Botão para cotar as que saíram.
+- Apagar a abertura, com opção de tirar as cartas da coleção.
+
+## 14. Ajustes, backup e atualização (`SettingsScreen`, `backup.ts`, `updater.ts`)
+
+- Idioma em que as cartas aparecem e idioma padrão das cópias.
+- Mensagens do WhatsApp para procurar, trocar e vender.
+- Backup em ZIP (exportar e restaurar), com a hora da última gravação.
+- Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
+
+## 15. Regras que valem em todo o app
+
+- Dados só no aparelho. Sem conta e sem servidor.
+- Energia básica normal é infinita; só a foil é contada.
+- Foil, reverse e carta com selo são cartas próprias, ligadas à carta que reproduzem.
+- A mesma informação não aparece em várias etiquetas: quando está tudo certo, uma só ("Completo"); fora disso, só o que falta.
+- Nomes de carta no idioma da tela, com busca que entende português e inglês.
