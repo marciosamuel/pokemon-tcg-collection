@@ -23,7 +23,10 @@ export function SetTile({
   width,
   onPress,
   onLongPress,
+  note,
 }: {
+  /** One more line, e.g. how many cards of the set are on the screen that lists it. */
+  note?: string;
   set: SetBrief;
   db?: CardDb;
   owned: number;
@@ -92,9 +95,11 @@ export function SetTile({
           {db === 'en' ? setName(set.id, set.name) : set.name}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
-          {[extra.code, extra.year, count(total, 'carta', 'cartas')].filter(Boolean).join(' · ')}
+          {[extra.code, extra.year, total ? count(total, 'carta', 'cartas') : ''].filter(Boolean).join(' · ')}
         </Text>
-        <ProgressBar value={owned} total={total} />
+        {note ? <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: p.link }}>{note}</Text> : null}
+        {/* A set whose size is not known has no bar to fill. */}
+        {total ? <ProgressBar value={owned} total={total} /> : null}
       </View>
     </Pressable>
   );

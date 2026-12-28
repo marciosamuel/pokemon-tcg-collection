@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../components/ui';
-import { useDeckNeeds } from '../hooks';
+import { Button, CardImage, CardTile, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, ViewToggle } from '../components/ui';
+import { useDeckNeeds, useGridWidth, useLayout } from '../hooks';
 import { useLocalNames } from '../local';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
@@ -29,6 +29,9 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const { rows: needs, picked } = useDeckNeeds();
   const local = useLocalNames();
   const [only, setOnly] = useState(true);
+  const [layout, toggleLayout] = useLayout('needs');
+  const grid = layout === 'grid';
+  const w = useGridWidth(3);
 
   const rows = useMemo(
     () =>
@@ -79,7 +82,10 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 60 }}
         data={shown}
         keyExtractor={(r) => r.cardId}
-        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        key={layout}
+        numColumns={grid ? 3 : 1}
+        columnWrapperStyle={grid ? { gap: 12 } : undefined}
+        ItemSeparatorComponent={() => <View style={{ height: grid ? 12 : 8 }} />}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -121,11 +127,20 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                         : 'Na próxima tela dá para tirar, pôr e mudar a quantidade de cada carta antes de enviar ou copiar para a Liga.'}
                     </Muted>
                     <Button label="Proxy das faltantes" icon="printer" variant="secondary" onPress={proxy} />
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Chip label={`Faltam · ${lacking.length}`} active={only} onPress={() => setOnly(true)} />
-                      <Chip label={`Todas · ${rows.length}`} active={!only} onPress={() => setOnly(false)} />
-                    </View>
                   </>
+                ) : null}
+                {rows.length ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
+                      {lacking.length ? (
+                        <>
+                          <Chip label={`Faltam · ${lacking.length}`} active={only} onPress={() => setOnly(true)} />
+                          <Chip label={`Todas · ${rows.length}`} active={!only} onPress={() => setOnly(false)} />
+                        </>
+                      ) : null}
+                    </View>
+                    <ViewToggle layout={layout} onToggle={toggleLayout} />
+                  </View>
                 ) : null}
               </>
             ) : null}
@@ -140,9 +155,19 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
         }
         renderItem={({ item: r }) => {
           const badge = chip(r.missing ? 'blue' : 'green', p);
+          const open = () => navigation.navigate('Card', { cardId: r.cardId, around: shown.map((x) => x.cardId) });
+          if (grid)
+            return (
+              <CardTile
+                card={r.card}
+                width={w}
+                onPress={open}
+                note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : `Tenho ${r.need === 1 ? 'a' : `as ${r.need}`}`}
+              />
+            );
           return (
             <Pressable
-              onPress={() => navigation.navigate('Card', { cardId: r.cardId, around: shown.map((x) => x.cardId) })}
+              onPress={open}
               accessibilityLabel={local.name(r.card)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 10 })}
             >

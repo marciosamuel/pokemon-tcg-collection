@@ -171,6 +171,10 @@ export type Settings = {
   shareCustomText?: Record<string, string>;
   /** How a deck shows its cards: pictures in a grid, as TCG Live does, or one row per card. Grid when unset. */
   deckView?: 'grid' | 'list';
+  /** Screens that can show their rows as a grid of pictures, and how each was left; each screen has its own default. */
+  layouts?: Partial<Record<LayoutKey, Layout>>;
+  /** The collection as all its cards together or as the editions they come from; cards when unset. */
+  collectionBy?: 'cards' | 'sets';
   /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */
   shareHide?: ShareField[];
   /** Proxy sheet: print language, ink-saving black and white, and the gap between cards in mm. */
@@ -191,6 +195,10 @@ export type Settings = {
   /** Foil copies counted inside a card were moved to the cards of their finish. */
   foilsSplit?: boolean;
 };
+
+export type Layout = 'grid' | 'list';
+/** The screens with a grid and list switch of their own. */
+export type LayoutKey = 'decks' | 'binders' | 'needs' | 'series';
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';
 /** What a shared list can say about each card, besides its name and quantity. */

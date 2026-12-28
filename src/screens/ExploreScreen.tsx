@@ -39,8 +39,8 @@ import { TypeBar } from '../components/TypeBar';
 import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SerieTile } from '../components/SerieTile';
 import { SetTile } from '../components/SetTile';
-import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
-import { useDeckCounts, useGridWidth, useOwnedIndex, useSetProgress } from '../hooks';
+import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../components/ui';
+import { useDeckCounts, useGridWidth, useLayout, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
 import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../local';
 import { useStore } from '../store';
@@ -109,6 +109,7 @@ export function ExploreScreen() {
   const defaultLang = useStore((s) => s.settings.defaultLang);
   const progress = useSetProgress();
   const setW = useGridWidth(2);
+  const [seriesLayout, toggleSeries] = useLayout('series');
   const [db, setDb] = useState<CardDb>('en');
   const cardLang = useCardLang();
   const setName = useLocalSetNames();
@@ -743,7 +744,10 @@ export function ExploreScreen() {
           ) : null}
         </View>
       ) : (
-        <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
+          {series && !openSerie ? <ViewToggle layout={seriesLayout} onToggle={toggleSeries} /> : null}
+        </View>
       )}
     </View>
   );
@@ -791,16 +795,18 @@ export function ExploreScreen() {
         {header}
         {filterSheet}
         <FlatList
-          key="series"
+          key={`series-${seriesLayout}`}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
           data={allSeries}
+          numColumns={seriesLayout === 'grid' ? 2 : 1}
+          columnWrapperStyle={seriesLayout === 'grid' ? { gap: 12 } : undefined}
           keyExtractor={(g) => g.id || 'rest'}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           renderItem={({ item }) => (
-            <SerieTile serie={item} name={item.id === PRIZE_SERIE ? item.name : nameOfSerie(item)} started={item.sets.filter((x) => ownedIn(x.id) > 0).length} onPress={() => setOpenSerie(item)} />
+            <SerieTile width={seriesLayout === 'grid' ? setW : undefined} serie={item} name={item.id === PRIZE_SERIE ? item.name : nameOfSerie(item)} started={item.sets.filter((x) => ownedIn(x.id) > 0).length} onPress={() => setOpenSerie(item)} />
           )}
         />
         {tray}

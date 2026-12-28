@@ -1,9 +1,10 @@
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { listSets } from '../api/tcgdex';
+import { listSets, type CardDb, type SetBrief } from '../api/tcgdex';
+import { SetTile } from '../components/SetTile';
 import { alert, menu } from '../components/Dialog';
 import { FilterSheet } from '../components/FilterSheet';
 import { TypeBar } from '../components/TypeBar';
@@ -25,6 +26,11 @@ import { needsDetail, sortCards } from '../utils/sort';
 
 const COLS = 3;
 
+/** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
+type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
+
+const editionKey = (it: ViewItem) => `${it.card.db ?? 'en'}:${it.card.setId}`;
+
 export function CollectionScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
@@ -42,21 +48,63 @@ export function CollectionScreen() {
   const [sort, setSort] = useState<SortKey>('name');
   const [groupBySet, setGroupBySet] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  // All the cards together, or the editions they come from, each one opening its own cards.
+  const by = useStore((s) => s.settings.collectionBy) ?? 'cards';
+  const [openSet, setOpenSet] = useState<string | null>(null);
+  const setBy = (v: 'cards' | 'sets') => {
+    useStore.getState().setSettings({ collectionBy: v });
+    setOpenSet(null);
+  };
   const gridRef = useRef<FlatList<ViewItem>>(null);
+  const setsRef = useRef<FlatList<Edition>>(null);
   const sectionsRef = useRef<SectionList<any, any>>(null);
   const top = useScrollTop();
   const resetTop = top.reset;
   // Grouping swaps the list for another one, which starts at its top.
-  useEffect(resetTop, [resetTop, groupBySet]);
+  useEffect(resetTop, [resetTop, groupBySet, by, openSet]);
+  // The back button of the phone leaves the open edition before it leaves the screen.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!openSet) return false;
+        setOpenSet(null);
+        return true;
+      });
+      return () => sub.remove();
+    }, [openSet]),
+  );
   const order = useSetOrder();
   const allSets = useSets();
   const setTotals = useMemo(() => new Map(allSets.map((s) => [s.id, s.cardCount?.total ?? 0])), [allSets]);
   const setProgress = useSetProgress();
   const w = useGridWidth(COLS);
+  const setW = useGridWidth(2);
   const inUse = useDeckCounts();
 
   const raw = useViewItems(view, query, filters);
-  const items = useMemo(() => sortCards(raw, sort, order), [raw, sort, order]);
+  const sorted = useMemo(() => sortCards(raw, sort, order), [raw, sort, order]);
+  // The editions of the cards that pass the search and the filters, the newest first.
+  const editions = useMemo(() => {
+    const by = new Map<string, Edition>();
+    for (const it of sorted) {
+      const key = editionKey(it);
+      const e = by.get(key);
+      if (e) e.cards += 1;
+      else {
+        const db = (it.card.db ?? 'en') as CardDb;
+        // An edition the list of sets does not have (another base, a Prize Pack) still gets its tile.
+        const set = (db === 'en' ? allSets.find((s) => s.id === it.card.setId) : undefined) ?? { id: it.card.setId, name: it.card.setName ?? it.card.setCode };
+        by.set(key, { key, set, db, cards: 1, code: it.card.setCode });
+      }
+    }
+    return Array.from(by.values()).sort((a, b) => (order.get(b.set.id) ?? -1) - (order.get(a.set.id) ?? -1) || a.code.localeCompare(b.code));
+  }, [sorted, allSets, order]);
+  const bySets = by === 'sets';
+  const edition = bySets && openSet ? editions.find((e) => e.key === openSet) : undefined;
+  // Inside an edition the screen works as always, over the cards of that edition only.
+  const items = useMemo(() => (bySets && openSet ? sorted.filter((it) => editionKey(it) === openSet) : sorted), [bySets, openSet, sorted]);
+  const showSets = bySets && !openSet;
+  const grouped = groupBySet && !bySets;
 
   useEffect(() => {
     if (needsDetail(sort)) ensureDetails(raw.map((i) => i.card));
@@ -81,7 +129,7 @@ export function CollectionScreen() {
   const canShare = view !== 'all' && items.length > 0;
 
   const sections = useMemo(() => {
-    if (!groupBySet) return [];
+    if (!grouped) return [];
     const by = new Map<string, ViewItem[]>();
     for (const it of items) {
       const k = it.card.setCode;
@@ -98,10 +146,10 @@ export function CollectionScreen() {
       for (let i = 0; i < its.length; i += COLS) rows.push(its.slice(i, i + COLS));
       return { title: `${k} · ${setName(its[0].card.setId, its[0].card.setName ?? '')}`, count: its.length, setId: its[0].card.setId, data: rows };
     });
-  }, [groupBySet, items, order, setName]);
+  }, [grouped, items, order, setName]);
 
   // The card page can go on to the next card, in the order the cards are on this screen.
-  const around = useMemo(() => (groupBySet ? sections.flatMap((s) => s.data.flat()) : items).map((it) => it.card.id), [groupBySet, sections, items]);
+  const around = useMemo(() => (grouped ? sections.flatMap((s) => s.data.flat()) : items).map((it) => it.card.id), [grouped, sections, items]);
 
   // Exporting: `picked` holds the cards chosen while the person is choosing; null the rest of the time.
   const [picked, setPicked] = useState<Set<string> | null>(null);
@@ -195,7 +243,7 @@ export function CollectionScreen() {
           <Muted>
             {count(totalCopies, 'carta', 'cartas')} · {count(items.length, 'única', 'únicas')}
           </Muted>
-          {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
+          {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : showSets ? `${count(editions.length, 'edição', 'edições')}. Toque numa para ver as suas cartas dela.` : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />
         {items.length ? <IconButton icon="upload" label="Exportar lista" onPress={startExport} /> : null}
@@ -248,6 +296,23 @@ export function CollectionScreen() {
         ))}
         <Chip label="+ Fichário" onPress={() => nav.navigate('ListEdit', {})} />
       </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label="Todas as cartas" active={!bySets} onPress={() => setBy('cards')} />
+        <Chip label="Por edição" active={bySets} onPress={() => setBy('sets')} />
+      </View>
+      {bySets && openSet ? (
+        // The way back to the editions, with the one that is open and how much of it is owned.
+        <View style={{ gap: 6 }}>
+          <Pressable accessibilityLabel="Voltar às edições" onPress={() => setOpenSet(null)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="chevronLeft" size={18} color={p.link} />
+            <Body style={{ fontSize: 13, fontWeight: '700', color: p.link }}>Edições</Body>
+            <Body numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
+              {edition ? `${edition.code} · ${edition.db === 'en' ? setName(edition.set.id, edition.set.name) : edition.set.name}` : 'Nenhuma carta desta edição aqui'}
+            </Body>
+          </Pressable>
+          {edition?.set.cardCount?.total ? <ProgressBar value={setProgress.get(edition.set.id) ?? 0} total={edition.set.cardCount.total} /> : null}
+        </View>
+      ) : null}
       {currentList ? (
         <Button
           variant="secondary"
@@ -276,11 +341,38 @@ export function CollectionScreen() {
   const toTop = () => {
     gridRef.current?.scrollToOffset({ offset: 0, animated: true });
     sectionsRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true });
+    setsRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
   return (
     <Screen>
-      {groupBySet ? (
+      {showSets ? (
+        <FlatList
+          {...common}
+          ref={setsRef}
+          onScroll={top.onScroll}
+          scrollEventThrottle={top.scrollEventThrottle}
+          style={{ flex: 1 }}
+          data={editions}
+          key="editions"
+          numColumns={2}
+          columnWrapperStyle={{ gap: 12 }}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          keyExtractor={(e) => e.key}
+          ListHeaderComponent={header}
+          ListEmptyComponent={empty}
+          renderItem={({ item: e }) => (
+            <SetTile
+              set={e.set}
+              db={e.db}
+              width={setW}
+              owned={e.db === 'en' ? (setProgress.get(e.set.id) ?? 0) : 0}
+              note={view === 'all' || view === 'have' ? undefined : count(e.cards, 'carta aqui', 'cartas aqui')}
+              onPress={() => setOpenSet(e.key)}
+            />
+          )}
+        />
+      ) : grouped ? (
         <SectionList
           {...common}
           ref={sectionsRef}

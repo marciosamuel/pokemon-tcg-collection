@@ -4,7 +4,7 @@ import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './local';
 import { samePrints } from './api/samePrints';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
-import type { Card, Deck, UserList, ViewKey } from './types';
+import type { Card, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './utils/deckNeeds';
 import { deckCounts, deckUsage } from './utils/deckState';
@@ -15,6 +15,16 @@ import { fold, hasText } from './utils/text';
 export function useGridWidth(columns = 3, padding = 20, gap = 12) {
   const { width } = useWindowDimensions();
   return Math.floor((width - padding * 2 - gap * (columns - 1)) / columns);
+}
+
+/** How a screen shows its rows, as the person left it, and the way to switch it. */
+export function useLayout(key: LayoutKey, fallback: Layout = 'list'): [Layout, () => void] {
+  const layout = useStore((s) => s.settings.layouts?.[key]) ?? fallback;
+  const toggle = () => {
+    const s = useStore.getState();
+    s.setSettings({ layouts: { ...s.settings.layouts, [key]: layout === 'grid' ? 'list' : 'grid' } });
+  };
+  return [layout, toggle];
 }
 
 export function useOwnedIndex() {
