@@ -1,6 +1,6 @@
 # 0019. Lint, testes automáticos e conferência no pull request
 
-- Estado: Proposto (28/12/2026). Amplia o ADR 0010.
+- Estado: Aceito (28/12/2026). Amplia o ADR 0010.
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # 0018. Nova organização das abas e das ações da carta
 
-- Estado: Proposto (28/12/2026). Os detalhes são fechados no protótipo.
+- Estado: Aceito (28/12/2026). Os detalhes são fechados no protótipo.
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # 0017. Sistema de design com tokens, movimento e toque
 
-- Estado: Proposto (28/12/2026). Evolui o ADR 0011.
+- Estado: Aceito (28/12/2026). Evolui o ADR 0011.
 
 ## Contexto
 

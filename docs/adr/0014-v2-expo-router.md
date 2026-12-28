@@ -1,6 +1,6 @@
 # 0014. Navegação com Expo Router
 
-- Estado: Proposto (28/12/2026). É a decisão mais opcional da v2.
+- Estado: Aceito (28/12/2026). É a decisão mais opcional da v2.
 
 ## Contexto
 

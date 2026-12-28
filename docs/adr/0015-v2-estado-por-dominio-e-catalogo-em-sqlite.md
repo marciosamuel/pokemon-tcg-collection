@@ -1,6 +1,6 @@
 # 0015. Estado por domínio e catálogo de cartas em SQLite
 
-- Estado: Proposto (28/12/2026)
+- Estado: Aceito (28/12/2026)
 
 ## Contexto
 

@@ -6,7 +6,7 @@ Retrato do app na versão 1.47.1 (28/12/2026) e o plano da versão 2.
 | --- | --- |
 | [funcionalidades.md](funcionalidades.md) | Tudo o que o app faz hoje, tela por tela. É a lista de conferência da v2: nada daqui pode sumir sem decisão. |
 | [arquitetura.md](arquitetura.md) | Como o app é feito hoje: pastas, dados, gravação, fontes externas, build e testes. |
-| [adr/](adr/README.md) | Registros de decisão (ADR). De 0001 a 0011, o que já foi decidido e vale. De 0012 em diante, o que a v2 propõe e espera aprovação. |
+| [adr/](adr/README.md) | Registros de decisão (ADR). De 0001 a 0011, o que já foi decidido e vale. De 0012 em diante, o que foi decidido para a v2 e ainda não está no código. |
 | [v2/plano.md](v2/plano.md) | O plano da v2 em fases: o que muda em performance, usabilidade e design, e o que precisa ser decidido antes. |
 
 ## Como manter

@@ -1,6 +1,6 @@
 # 0012. Reforma incremental na `main`, sem reescrever do zero
 
-- Estado: Proposto (28/12/2026)
+- Estado: Aceito (28/12/2026)
 
 ## Contexto
 

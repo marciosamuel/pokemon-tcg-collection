@@ -1,6 +1,6 @@
 # 0020. Migração dos dados da v1 sem perda
 
-- Estado: Proposto (28/12/2026)
+- Estado: Aceito (28/12/2026)
 
 ## Contexto
 

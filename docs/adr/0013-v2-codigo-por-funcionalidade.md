@@ -1,6 +1,6 @@
 # 0013. Código organizado por funcionalidade e telas pequenas
 
-- Estado: Proposto (28/12/2026)
+- Estado: Aceito (28/12/2026)
 
 ## Contexto
 

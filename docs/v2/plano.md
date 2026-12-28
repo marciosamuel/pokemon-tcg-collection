@@ -1,6 +1,6 @@
 # Plano da versão 2 do Pokédeck
 
-Escrito em 28/12/2026, sobre a versão 1.47.1. Espera aprovação: nenhuma linha de código da v2 foi escrita.
+Escrito em 28/12/2026, sobre a versão 1.47.1, e aprovado no mesmo dia com as quatro decisões como propostas: reforma incremental, Expo Router, abas novas e protótipo antes do código da fase 3.
 
 ## Objetivo
 
@@ -76,7 +76,7 @@ Cada fase vai para a `main` em pull requests pequenos e termina com: tipos, lint
 - Ajustes finos com o uso: o que ficou lento, escondido ou estranho no aparelho.
 - Revisão de acessibilidade e do tema claro.
 
-## O que precisa ser decidido
+## O que foi decidido
 
 1. **Caminho**: reforma incremental (proposto) ou reescrita do zero ([0012](../adr/0012-v2-reforma-incremental.md)).
 2. **Expo Router**: migrar (proposto) ou manter React Navigation ([0014](../adr/0014-v2-expo-router.md)).

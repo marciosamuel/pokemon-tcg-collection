@@ -1,6 +1,6 @@
 # Registros de decisão (ADR)
 
-Cada arquivo registra uma decisão: o contexto, o que foi decidido e o que isso custa. Estados: **Aceito** (vale hoje), **Proposto** (espera aprovação), **Substituído por NNNN**.
+Cada arquivo registra uma decisão: o contexto, o que foi decidido e o que isso custa. Estados: **Aceito** (vale), **Proposto** (espera aprovação), **Substituído por NNNN**.
 
 ## Decisões que já valem
 
@@ -18,7 +18,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e o que isso 
 | [0010](0010-testes-de-logica-e-de-tela.md) | Testes de lógica em scripts e teste de tela no navegador |
 | [0011](0011-identidade-visual.md) | Identidade visual e limite para SVG de fundo |
 
-## Decisões propostas para a v2
+## Decisões da v2 (aceitas em 28/12/2026, ainda não implementadas)
 
 | Nº | Decisão | Fase do plano |
 | --- | --- | --- |

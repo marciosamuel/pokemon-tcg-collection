@@ -1,6 +1,6 @@
 # 0016. Listas recicladas, células memoizadas e seletores estreitos
 
-- Estado: Proposto (28/12/2026)
+- Estado: Aceito (28/12/2026)
 
 ## Contexto
 
