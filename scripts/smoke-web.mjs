@@ -171,7 +171,7 @@ await step('05b-liga-quote', async () => {
   // The card had no quote, so the app read the page of Liga Pokémon on its own: the lowest offer in
   // near mint, which is the condition asked for when no copy is offered, and what the other conditions cost.
   await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 2,40').first().waitFor();
-  await seen('SP R$ 1,90').waitFor(); await shot('05b-liga-auto');
+  await seen('SP R$ 1,90').waitFor(); await seen('Idioma não conferido', false).waitFor(); await shot('05b-liga-auto');
   // Another condition is priced from what the page had; one without offers gets the lowest price of all.
   await page.getByLabel('Cotar no estado SP').filter({ visible: true }).click();
   await seen('Menor preço SP na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 1,90').first().waitFor(); await seen('NM R$ 2,40').waitFor();

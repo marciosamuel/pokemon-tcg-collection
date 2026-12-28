@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brlRates, priceFor, useQuotes } from '../api/quotes';
+import { brlRates, priceFor, quoteNote, useQuotes } from '../api/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../components/LigaAuto';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../api/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../api/setCodes';
@@ -252,7 +252,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const onLigaRead = (found: LigaSummary | null) => {
     if (!found) return setLigaState('failed');
     const { brl, cond: of } = priceFor(found, wantCond.current);
-    useQuotes.getState().setLiga(cardId, brl, { auto: true, cond: of, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
+    useQuotes.getState().setLiga(cardId, brl, { auto: true, cond: of, byCond: found.byCond, lang: found.lang, about: found.about, min: found.min, avg: found.avg, max: found.max });
     setLigaState('idle');
   };
   useEffect(() => {
@@ -773,15 +773,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Muted style={{ fontSize: 12 }}>
               {!ligaQuote.auto
                 ? `Liga Pokémon · preço${ligaQuote.cond ? ` ${ligaQuote.cond}` : ''} que você escolheu`
-                : ligaQuote.cond && ligaQuote.cond !== cond
-                  ? `Sem anúncio ${cond} na Liga · menor preço ${ligaQuote.cond}, estado melhor`
-                  : ligaQuote.cond
-                  ? `Menor preço ${ligaQuote.cond} na Liga Pokémon`
-                  : otherConds.length
-                    ? `Sem anúncio ${cond} na Liga · menor preço em qualquer estado`
-                    : 'Menor preço na Liga Pokémon, em qualquer estado'}{' '}
+                : quoteNote(ligaQuote, cond)}{' '}
               · {stamp(ligaQuote.at)}
             </Muted>
+            {ligaQuote.auto && !ligaQuote.lang ? <Muted style={{ fontSize: 12 }}>Idioma não conferido: a página não disse o idioma de cada anúncio.</Muted> : null}
             {ligaQuote.auto && otherConds.length ? (
               <Muted style={{ fontSize: 12 }}>{otherConds.map((c) => `${c} ${fmtBRL(ligaQuote.byCond![c]!)}`).join(' · ')}</Muted>
             ) : ligaQuote.auto && (ligaQuote.avg || ligaQuote.max) ? (
@@ -792,7 +787,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={ligaFinishOf} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
         <Button
           small
           variant="secondary"
