@@ -19,6 +19,7 @@ import { offerItems, ownedKey, useStore } from '../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../types';
 import { extraFoils, foilCard, foilId, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from '../utils/finishes';
+import { isReady } from '../utils/deckState';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 import { restamp, stampShort, stampedCard } from '../utils/stamps';
@@ -349,9 +350,15 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       alert('Nenhum deck', 'Crie um deck na aba Decks primeiro.');
       return;
     }
+    // A ready deck is locked, so only the ones being tested take a card.
+    const open = decks.filter((d) => !isReady(d));
+    if (!open.length) {
+      alert('Só há decks prontos', 'Deck pronto tem a lista travada. Abra o deck e volte para Em teste para pôr esta carta nele.');
+      return;
+    }
     menu(
       'Adicionar ao deck',
-      decks.map((d) => ({
+      open.map((d) => ({
         text: d.name,
         icon: 'decks' as const,
         onPress: () => {
@@ -368,12 +375,12 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const heroW = Math.min(Math.round(width * 0.52), 300);
   const totalOwned = mine.reduce((a, o) => a + o.qty, 0);
   const endless = isBasicEnergy(card);
-  // Decks that use this card; built ones add up, since each needs its own copies.
+  // Decks that use this card; ready ones add up, since each holds its own copies.
   const inDecks = decks
-    .map((d) => ({ id: d.id, name: d.name, built: d.built !== false, qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
+    .map((d) => ({ id: d.id, name: d.name, built: isReady(d), qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
     .filter((d) => d.qty > 0);
   const deckNeed = inDecks.filter((d) => d.built).reduce((a, d) => a + d.qty, 0);
-  // Every copy has one place: a built deck, the trade pile or the free ones.
+  // Every copy has one place: a ready deck, the trade pile or the free ones.
   const totalTrade = mine.reduce((a, o) => a + o.trade, 0);
   const short = Math.max(0, deckNeed + totalTrade - totalOwned);
   // The three counters at the top are also the fastest way to change them.
@@ -635,7 +642,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         {totalTrade > 0 && short > 0 ? (
           <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
             <Text style={{ color: p.warnText, fontSize: 13 }}>
-              {`${deckNeed} ${deckNeed === 1 ? 'cópia está' : 'cópias estão'} em decks montados (${inDecks.filter((d) => d.built).map((d) => d.name).join(', ')}). Com ${totalTrade} para troca ou venda, ${short === 1 ? 'falta 1 cópia' : `faltam ${short} cópias`} nos decks.`}
+              {`${deckNeed} ${deckNeed === 1 ? 'cópia está' : 'cópias estão'} em decks prontos (${inDecks.filter((d) => d.built).map((d) => d.name).join(', ')}). Com ${totalTrade} para troca ou venda, ${short === 1 ? 'falta 1 cópia' : `faltam ${short} cópias`} nos decks.`}
             </Text>
           </View>
         ) : null}
@@ -859,13 +866,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 {d.name}
               </Body>
               <Muted>
-                {d.qty}x{d.built ? '' : ' · não montado'}
+                {d.qty}x · {d.built ? 'pronto' : 'em teste'}
               </Muted>
               <Icon name="chevron" size={16} color={p.muted} />
             </Pressable>
           ))}
           <Muted style={{ color: short ? p.warnText : p.muted }}>
-            {`Decks montados pedem ${deckNeed}${totalTrade ? `, ${totalTrade} para troca ou venda` : ''} e você tem ${totalOwned}: `}
+            {`${deckNeed} em uso em decks prontos${totalTrade ? `, ${totalTrade} para troca ou venda` : ''} e você tem ${totalOwned}: `}
             {short ? (short === 1 ? 'falta 1 cópia.' : `faltam ${short} cópias.`) : totalOwned - deckNeed - totalTrade === 1 ? 'sobra 1 livre.' : `sobram ${totalOwned - deckNeed - totalTrade} livres.`}
           </Muted>
         </Card_>

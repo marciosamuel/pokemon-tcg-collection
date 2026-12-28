@@ -56,6 +56,7 @@ const dm = parseList(deckFile).meta;
 eq('deck config', deckConfig(dm, ex, toto), { color: '#7A4A2B', coverCardId: 'me05-069', coverCardId2: 'me04-041', coverStyle: 'pokemon', sleeve: { name: 'Dragon Shield Matte', color: '#0A0F1F' }, deckbox: { name: 'Ultimate Guard Boulder', color: '#0A0F1F' }, built: false });
 eq('deck name', dm.deck, 'Mega Malamar');
 eq('"Montado: sim"', parseList('# Deck: a\n# Montado: sim').meta.built, true);
+eq('"Pronto: sim"', parseList('# Deck: a\n# Pronto: sim').meta.built, true);
 
 // The way back: what the app writes, it reads the same.
 eq('mark of a reverse', printMark(printOf(toto, { finish: 'reverse' })), ' (reverse)');
@@ -73,8 +74,8 @@ const cards = { 'me04-041~reverse': printOf(toto, { finish: 'reverse' }), 'me05-
 eq('binder header', binderHeader(list, cards), ['# Fichário: Totodile', '# Bolsos: 3x3', '# Cor: #2F7FD8', '# Capa: Totodile ASC 41 (reverse)', '# Modelo: Vault X | #112233']);
 const back = parseList(binderHeader(list, cards).join('\n')).meta;
 eq('binder header read back', binderConfig(back, cards['me04-041~reverse']), { columns: 3, pockets: 9, color: '#2F7FD8', coverCardId: 'me04-041~reverse', binder: { name: 'Vault X', color: '#112233' } });
-const deck: Deck = { id: 'd', name: 'Malamar', color: '#7A4A2B', coverCardId: 'me05-069', coverStyle: 'pokemon', deckbox: { name: 'Boulder', color: '#D4283C' }, built: false, cards: [], createdAt: 0, updatedAt: 0 };
-eq('deck header', deckHeader(deck, cards), ['# Deck: Malamar', '# Cor: #7A4A2B', '# Capa: Mega Malamar ex DLR 69', '# Estilo da capa: pokemon', '# Deckbox: Boulder | #D4283C', '# Montado: não']);
+const deck: Deck = { id: 'd', name: 'Malamar', color: '#7A4A2B', coverCardId: 'me05-069', coverStyle: 'pokemon', deckbox: { name: 'Boulder', color: '#D4283C' }, built: true, cards: [], createdAt: 0, updatedAt: 0 };
+eq('deck header', deckHeader(deck, cards), ['# Deck: Malamar', '# Cor: #7A4A2B', '# Capa: Mega Malamar ex DLR 69', '# Estilo da capa: pokemon', '# Deckbox: Boulder | #D4283C', '# Pronto: sim']);
 
 // Ascended Heroes: a Pokémon that is not an ex has two reverse foils, and a list names the second by its pattern.
 const asc: Card = { ...toto, category: 'Pokemon' };

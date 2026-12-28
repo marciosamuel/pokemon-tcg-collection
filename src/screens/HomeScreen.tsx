@@ -16,6 +16,7 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
+import { isReady } from '../utils/deckState';
 import { count, fmtBRL, stamp } from '../utils/format';
 import { strayCards, strayIds } from '../utils/recover';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
@@ -46,9 +47,10 @@ export function DeckRow({ deck }: { deck: Deck }) {
   const known = useStore((s) => s.cards);
   const [cover, second] = deckCoverCards(deck, known);
   const total = deck.cards.reduce((a, c) => a + c.qty, 0);
-  // Copies held by other built decks do not count here.
+  // Copies held by ready decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
   const missing = total - have;
+  const ready = isReady(deck);
   const size = chip('orange', p);
   const status = chip(missing ? 'blue' : 'green', p);
   return (
@@ -76,7 +78,10 @@ export function DeckRow({ deck }: { deck: Deck }) {
         <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>
           {deck.name}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ready ? p.primary : p.surface2 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: ready ? p.onPrimary : p.muted }}>{ready ? 'Pronto' : 'Em teste'}</Text>
+          </View>
           {total !== 60 ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: size.bg }}>
               <Text style={{ fontSize: 11, fontWeight: '600', color: size.fg }}>{`${total} de 60 cartas`}</Text>
