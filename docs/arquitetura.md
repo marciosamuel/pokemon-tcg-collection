@@ -1,4 +1,4 @@
-# Arquitetura do Pokédeck (v1.47.1)
+# Arquitetura do Pokédeck (v1.52.0)
 
 Como o app é feito hoje. As decisões por trás de cada parte estão nos [ADRs](adr/README.md).
 
@@ -19,21 +19,28 @@ Lint com ESLint e a configuração do Expo (`npm run lint`). Não há biblioteca
 ## Pastas
 
 ```
-App.tsx              shell: fontes, navegação, migrações de dados na abertura
-src/navigation.ts    tipos das rotas
-src/types.ts         modelo de dados
-src/store/           coleção (index.ts), aberturas, gravação em arquivo (disk.ts, storage.ts)
-src/api/             TCGdex, cache, cotações, Prize Packs, Bulbapedia, códigos de coleção
-src/liga.ts          numeração e nome da carta na Liga Pokémon
-src/local.ts         nomes das cartas e expansões no idioma da tela
-src/hooks.ts         dados derivados: visões da coleção, uso das cópias nos decks, fichário
-src/utils/           lógica pura: listas, filtros, proxy, regras de deck, acabamentos, backup
-src/components/      ui.tsx (base), Cover.tsx (capas), folhas de filtro, diálogos, LigaAuto
-src/screens/         18 telas
-src/theme/           paleta clara e escura, cores dos tipos
-src/native/          módulos com versão própria para a web (share, webview)
-scripts/             testes de lógica (tsx) e teste de tela no navegador (Playwright)
+App.tsx                 shell: fontes, navegação, migrações de dados na abertura
+src/navigation.ts       tipos das rotas
+src/types.ts            modelo de dados
+src/hooks.ts            dados derivados usados por várias funcionalidades
+src/store/              coleção (index.ts) e gravação em arquivo (disk.ts, storage.ts)
+src/data/               TCGdex, cache, fontes reserva, códigos de coleção, nomes no idioma da tela
+src/lib/                texto, formato, atualização do app
+src/ui/                 componentes base, diálogos, ícones, tema
+src/native/             módulos com versão própria para a web (share, webview)
+src/features/
+  cards/                página da carta, filtros, acabamentos, selos, ordenação
+  collection/           Início, Coleção, Quero, ofertas, exportar lista
+  search/               Buscar e expansões
+  scan/                 escanear
+  decks/                decks, faltantes, regras, lista de torneio
+  binders/              fichários e capas
+  quotes/               cotação da Liga
+  share/  proxy/  import/  openings/  settings/
+scripts/                testes de lógica (tsx) e teste de tela no navegador (Playwright)
 ```
+
+Dentro de cada funcionalidade, telas, componentes e regras ainda estão lado a lado. A divisão das telas grandes e a pasta `src/app/` das rotas vêm nos próximos passos da fase 1 (ADRs 0013 e 0014).
 
 Tamanho: cerca de 490 KB de código em `src/`. As maiores telas são `ExploreScreen` (51 KB), `CardScreen` (47 KB), `BinderScreen` (38 KB) e `DeckScreen` (34 KB). `ExploreScreen` serve à aba Buscar e a quatro modos com destino (deck, bolso, temporária, expansão).
 

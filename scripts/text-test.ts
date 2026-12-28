@@ -1,6 +1,6 @@
 // Checks of the search without accents.
 // Run: npx tsx scripts/text-test.ts
-import { accentedForms, englishAccents, fold, hasText } from '../src/utils/text';
+import { accentedForms, englishAccents, fold, hasText } from '../src/lib/text';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
 import { appStorage } from './storage';
-import { isReady } from '../utils/deckState';
-import { wantAfterGain } from '../utils/want';
+import { isReady } from '../features/decks/deckState';
+import { wantAfterGain } from '../features/collection/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =

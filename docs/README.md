@@ -1,6 +1,6 @@
 # Documentação do Pokédeck
 
-Retrato do app na versão 1.47.1 (28/12/2026) e o plano da versão 2.
+Retrato do app (versão 1.52.0, 28/12/2026) e o plano da versão 2.
 
 | Documento | Para que serve |
 | --- | --- |

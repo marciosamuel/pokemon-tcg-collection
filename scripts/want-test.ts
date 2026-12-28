@@ -1,7 +1,7 @@
 // Checks of the wanted count when a copy arrives.
 // Run: npx tsx scripts/want-test.ts
 import type { CardState } from '../src/types';
-import { wantAfterGain } from '../src/utils/want';
+import { wantAfterGain } from '../src/features/collection/want';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

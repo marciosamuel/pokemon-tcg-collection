@@ -2,11 +2,11 @@
 // Run: npx tsx scripts/deck-test.ts
 import type { Deck } from '../src/types';
 import type { Card } from '../src/types';
-import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/utils/deckRules';
-import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/utils/deckNeeds';
-import { deckImportSummary, mergeDeckImport } from '../src/utils/deckImport';
-import { deckCounts, deckUsage, isReady, sortDecks } from '../src/utils/deckState';
-import { freeCopies, planSwaps } from '../src/utils/deckSwap';
+import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/features/decks/deckRules';
+import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/features/decks/deckNeeds';
+import { deckImportSummary, mergeDeckImport } from '../src/features/decks/deckImport';
+import { deckCounts, deckUsage, isReady, sortDecks } from '../src/features/decks/deckState';
+import { freeCopies, planSwaps } from '../src/features/decks/deckSwap';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

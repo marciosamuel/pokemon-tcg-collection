@@ -1,7 +1,7 @@
 // Checks of the card filters: `npx tsx scripts/filters-test.ts`.
 import type { Card } from '../src/types';
-import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/utils/cardFilters';
-import { extraFoils, foilCard, ligaFinish, onlyFoil, splitFoilCopies, withFoils } from '../src/utils/finishes';
+import { filterParams, inStandard, isBasicEnergy, isEx, isMega, noCardFilters, passes, rarityOf, readsCards } from '../src/features/cards/cardFilters';
+import { extraFoils, foilCard, ligaFinish, onlyFoil, splitFoilCopies, withFoils } from '../src/features/cards/finishes';
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
