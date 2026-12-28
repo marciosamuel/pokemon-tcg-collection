@@ -46,16 +46,16 @@ export type ListMeta = {
   pages?: Record<number, string>;
 };
 
-/** An accessory named in a file; the color is there only when the file gives one. */
+/** An accessory in a file: its color, its name, or both ("# Shield: #D4283C" is enough). */
 export type ListAccessory = { name: string; color?: string };
 
 const HEX = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i;
 
-/** "Vault X Exo-Tec | #112233" -> name and color. */
+/** "Vault X Exo-Tec | #112233" -> name and color; "#112233" alone -> the color, with no name. */
 function accessory(text: string): ListAccessory | undefined {
   const color = text.match(HEX)?.[0];
   const name = (color ? text.replace(color, '') : text).replace(/[\s|()\-–·,]+$/, '').trim();
-  return name ? { name, ...(color ? { color: color.toUpperCase() } : null) } : undefined;
+  return name || color ? { name, ...(color ? { color: color.toUpperCase() } : null) } : undefined;
 }
 
 /**

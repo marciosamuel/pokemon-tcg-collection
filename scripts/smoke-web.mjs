@@ -1373,6 +1373,27 @@ await step('39-deck-file-config', async () => {
   if (!text.startsWith(head) || !text.includes('2 Inkay DLR 60')) throw new Error('exported deck: ' + JSON.stringify(text));
 });
 
+await step('40-import-into-filled-binder', async () => {
+  // A binder that already has cards offers the import itself, and a file with another name renames it.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Sonhos'); await seen('Página 1 de 2').waitFor({ timeout: 8000 });
+  await tap('Importar lista para este fichário');
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Sonhos de verdade\n# Bolsos: 2x2\n# Cor: #3FA65A\n# Página 1: Só o Umbreon\n1 Umbreon DLR 63\n1 Inkay DLR 60');
+  await seen('passa a ter esse nome', false).waitFor();
+  if (await page.getByText('Novo fichário Sonhos de verdade').count()) throw new Error('the file should go into the open binder');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Atualizar o fichário'); await tap('Abrir fichário');
+  await seen('Sonhos de verdade').waitFor({ timeout: 8000 }); await seen('Página 1 de 1').waitFor(); await seen('Só o Umbreon').waitFor();
+  if (await page.getByText('Zoroark', { exact: true }).filter({ visible: true }).count()) throw new Error('Zoroark should have left the binder');
+  // A plain list, without the name of a binder, comes after what is there. The chip at the top leads to the same place.
+  await page.getByText('Importar lista', { exact: true }).filter({ visible: true }).first().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Zorua DLR 70\n1 Zoroark DLR 71\n1 Deino DLR 72');
+  await seen('As cartas do arquivo entram depois das que já estão no fichário', false).waitFor();
+  await tap('Procurar cartas'); await page.getByText('3 de 3 encontradas').waitFor({ timeout: 10000 });
+  await tap('Adicionar ao fichário'); await tap('Abrir fichário');
+  await seen('Página 1 de 2').waitFor({ timeout: 8000 }); await seen(/de 5 cartas/).waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

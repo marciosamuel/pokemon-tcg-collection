@@ -1,3 +1,14 @@
+Correção: importar lista em fichário que já tem cartas.
+
+- O botão de importar só aparecia no fichário vazio. Agora o fichário com cartas tem "Importar lista" em cima, ao lado de Organizar, e "Importar lista para este fichário" embaixo das páginas
+- Arquivo aberto de dentro de um fichário vai para esse fichário, mesmo que o arquivo use outro nome. Com "# Fichário:", o fichário fica igual ao arquivo e passa a ter o nome, a cor, a capa e as páginas dele
+- O mesmo no deck: arquivo com "# Deck:" importado de dentro de um deck troca a lista e o nome
+- Lista simples, sem "# Fichário:", entra depois das cartas que já estão no fichário
+- Lista grande em fichário entra de uma vez só, sem gravar a coleção a cada carta (era lento e podia travar)
+- No arquivo, shield, deckbox e modelo do fichário podem ser só a cor: "# Shield: #D4283C". Nome e modelo não são necessários
+
+Continua valendo o que veio na 1.47.0:
+
 O arquivo de um fichário ou de um deck agora leva tudo: nome, páginas, cor, capa, modelo, shield e o título de cada página. Importar o arquivo monta o fichário inteiro, e copiar a lista devolve tudo igual.
 
 Fichário pelo arquivo:

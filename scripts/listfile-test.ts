@@ -99,6 +99,12 @@ eq('no wiki title for an Asian card', wikiTitles({ name: 'x', setName: 'y', numb
 eq('the wiki answer follows the redirect', pickImage(['Totodile (Gyarados Half Deck 1)'], { normalized: [], redirects: [{ from: 'Totodile (Gyarados Half Deck 1)', to: 'Totodile (HeartGold & SoulSilver 86)' }], pages: { 84598: { title: 'Totodile (HeartGold & SoulSilver 86)', thumbnail: { source: 'https://archives.bulbagarden.net/t.jpg' } } } }), 'https://archives.bulbagarden.net/t.jpg');
 eq('a missing page gives nothing', pickImage(['A (B 1)'], { pages: { '-1': { title: 'A (B 1)' } } }), undefined);
 
+// Only the color of an accessory: no name or model is needed.
+const onlyColor = parseList('# Fichário: x\n# Modelo: #112233\n# Shield: #d4283c').meta;
+eq('an accessory by its color alone', [onlyColor.model, onlyColor.sleeve], [{ name: '', color: '#112233' }, { name: '', color: '#D4283C' }]);
+eq('the color changes and the name the binder had stays', binderConfig(onlyColor, undefined, prev).sleeve, { name: 'Old', color: '#D4283C' });
+eq('written back as a color', binderHeader({ id: 'c', name: 'x', color: '#000000', sleeve: { name: '', color: '#D4283C' } }, {}), ['# Fichário: x', '# Bolsos: 3x3', '# Cor: #000000', '# Shield: #D4283C']);
+
 if (failed) {
   console.log(`${failed} failed`);
   process.exit(1);
