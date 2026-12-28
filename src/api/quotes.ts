@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { appStorage } from '../store/storage';
-import type { Condition } from '../types';
+import type { Condition, Lang } from '../types';
 import { cacheSet } from './cache';
 
 /**
@@ -26,11 +26,15 @@ export type LigaQuote = {
   auto?: boolean;
   cond?: Condition;
   byCond?: Partial<Record<Condition, number>>;
+  /** Language of the offers in `byCond`, when the page told it; without it the language was not checked. */
+  lang?: Lang;
+  /** Conditions whose price is an estimate: the offer shows its price as a picture. */
+  about?: Condition[];
   min?: number;
   avg?: number;
   max?: number;
 };
-type Read = Pick<LigaQuote, 'auto' | 'cond' | 'byCond' | 'min' | 'avg' | 'max'>;
+type Read = Pick<LigaQuote, 'auto' | 'cond' | 'byCond' | 'lang' | 'about' | 'min' | 'avg' | 'max'>;
 
 type QuoteState = {
   /** Price the person saw at Liga Pokémon and kept, by card id, with the time it was kept. */
@@ -128,4 +132,4 @@ export async function brlRates(): Promise<Rates | null> {
   }
 }
 
-export { ligaPageToKeep, priceFor, sameLigaPage } from '../utils/ligaPage';
+export { ligaPageToKeep, priceFor, quoteNote, sameLigaPage } from '../utils/ligaPage';

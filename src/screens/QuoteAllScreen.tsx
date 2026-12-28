@@ -11,7 +11,7 @@ import { useLocalNames } from '../local';
 import type { StackProps } from '../navigation';
 import { useStore } from '../store';
 import { usePalette } from '../theme';
-import type { Card, Condition } from '../types';
+import { LANGS, type Card, type Condition, type Lang } from '../types';
 import { cardCode, count, fmtBRL } from '../utils/format';
 import { fillEmptyPrices } from '../utils/offers';
 
@@ -39,6 +39,13 @@ function missingQuotes(only?: string[]): Card[] {
  * out of sight, as on the page of a card. When the store asks for its check that a person is
  * browsing, the queue stops and the page is shown, for the person to answer it.
  */
+/** The language of the copy a quote is for: the one of a copy the person has, else the usual one. */
+const copyLang = (cardId: string): Lang => {
+  const { owned, settings } = useStore.getState();
+  const mine = Object.values(owned).filter((o) => o.cardId === cardId && o.qty > 0);
+  return LANGS.find((l) => mine.some((o) => o.lang === l)) ?? settings.defaultLang;
+};
+
 export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -124,7 +131,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
       const mine = Object.values(useStore.getState().owned).filter((o) => o.cardId === card.id);
       const cond: Condition = conds[card.id] ?? mine.find((o) => o.condition)?.condition ?? 'NM';
       const { brl, cond: of } = priceFor(found, cond);
-      useQuotes.getState().setLiga(card.id, brl, { auto: true, cond: of, byCond: found.byCond, min: found.min, avg: found.avg, max: found.max });
+      useQuotes.getState().setLiga(card.id, brl, { auto: true, cond: of, byCond: found.byCond, lang: found.lang, about: found.about, min: found.min, avg: found.avg, max: found.max });
       fillEmptyPrices(card.id);
       streak.current = 0;
       return next();
@@ -170,7 +177,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
 
   return (
     <Screen>
-      {page && running && front ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} /> : null}
+      {page && running && front ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} lang={card ? copyLang(card.id) : undefined} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />

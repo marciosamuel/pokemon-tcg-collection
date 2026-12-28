@@ -1,3 +1,17 @@
+A cotação automática da Liga agora confere idioma, estado e acabamento do anúncio, e voltou a cotar a reverse foil.
+
+Conserto:
+- Carta com normal e reverse foil (comum e incomum, como o Bronzong PBL 064) não cotava a reverse: a Liga mostra a faixa dela com a letra "RF", que o app não lia. Agora lê, na cotação automática e nos botões de preço de "Cotar na Liga"
+
+Cotação conferida:
+- O idioma de cada anúncio na Liga é uma bandeira, não texto. O app passou a ler a bandeira e só usa anúncio no idioma da sua cópia (a que você tem; sem cópia, o idioma padrão)
+- Embaixo do preço aparece o que ele vale: "Menor preço NM em português na Liga Pokémon". Sem anúncio igual, o app diz o que usou no lugar (estado melhor, ou o menor preço da página em qualquer estado e idioma)
+- Se a página não disser o idioma dos anúncios, o preço vem com o aviso "Idioma não conferido"
+- Muitos anúncios mostram o preço em imagem. Como a lista vem do menor preço para o maior, o app usa para esses o próximo preço escrito e avisa que o valor é aproximado (o anúncio custa no máximo isso)
+- Em "Cotar na Liga", os botões de preço mostram o idioma do anúncio junto do estado, e "Copiar o texto da página" leva também o que o app leu de cada anúncio
+
+Continua valendo o que veio na 1.48.0:
+
 Decks agora são Pronto ou Em teste, e as cartas mostram quantas cópias estão em uso nos decks.
 
 Deck Pronto e deck Em teste:
