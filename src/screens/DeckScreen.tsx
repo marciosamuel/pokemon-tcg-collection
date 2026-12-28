@@ -17,6 +17,7 @@ import { chip, HEADING, onColor, usePalette } from '../theme';
 import type { Card, Category } from '../types';
 import { ensureDetails } from '../utils/details';
 import { deckCoverCards } from '../utils/deckCover';
+import { isReady } from '../utils/deckState';
 import { freeCopies, planSwaps, type Swap } from '../utils/deckSwap';
 import { cardCode, categoryLabel, count, exportTcgLive } from '../utils/format';
 import { cardLine, deckHeader } from '../utils/listFile';
@@ -74,8 +75,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const total = rows.reduce((a, r) => a + r.qty, 0);
   const have = rows.reduce((a, r) => a + Math.min(r.qty, r.owned), 0);
   const missing = rows.filter((r) => r.owned < r.qty);
-  const built = deck.built !== false;
-  // Copies the collection has but another built deck holds.
+  // A ready deck is put together: it holds its cards and its list does not change.
+  const ready = isReady(deck);
+  // Copies the collection has but a ready deck holds.
   const shared = missing.filter((r) => r.taken > 0 && r.others.length);
   const sharedCopies = shared.reduce((a, r) => a + Math.min(r.qty - r.owned, r.taken), 0);
   const sharedDecks = Array.from(new Set(shared.flatMap((r) => r.others.map((o) => o.name))));
@@ -99,7 +101,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   // Other prints the person has of what the deck misses, and the copies of them no deck counts on.
   const free = (id: string) => freeCopies(id, deck.id, decks, pool);
-  const plan = planSwaps(
+  const plan = ready ? [] : planSwaps(
     missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
     Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])),
     free,
@@ -203,7 +205,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const more = () =>
     menu(deck.name, [
       { text: 'Renomear', icon: 'edit', onPress: () => setEditing(true) },
-      { text: 'Importar lista para este deck', icon: 'download', onPress: importList },
+      ...(ready ? [] : [{ text: 'Importar lista para este deck', icon: 'download' as const, onPress: importList }]),
       { text: 'Lista de torneio', icon: 'file', onPress: () => navigation.navigate('Tournament', { deckId: deck.id }) },
       {
         text: 'Duplicar',
@@ -273,6 +275,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         >
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {/* One label when there is nothing left to do; otherwise only what is still open. */}
+            {ready ? <CoverPill text="Pronto" color={color} solid /> : null}
             {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} solid /> : null}
             {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} solid /> : null}
             {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} solid={total === 60} /> : null}
@@ -308,7 +311,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 ? `${count(rotating.reduce((a, r) => a + r.qty, 0), 'carta', 'cartas')} de marca ${ROTATING_NEXT.join('/')} ${rotating.reduce((a, r) => a + r.qty, 0) === 1 ? 'sai' : 'saem'} na próxima rotação: ${Array.from(new Set(rotating.map((r) => r.card.name))).join(', ')}.`
                 : '',
               shared.length
-                ? `${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em outro deck montado (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`
+                ? `${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em deck pronto (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`
                 : '',
               offered
                 ? `${offered} ${offered === 1 ? 'cópia que este deck usa está marcada' : 'cópias que este deck usa estão marcadas'} para troca ou venda, e por isso ${offered === 1 ? 'aparece' : 'aparecem'} como faltando.`
@@ -317,26 +320,25 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           />
 
           <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row' }}>
-              <Chip
-                label={built ? '✓ Deck montado' : 'Deck não montado'}
-                active={built}
-                onPress={() => updateDeck(deck.id, { built: !built })}
-              />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip label="Em teste" active={!ready} onPress={() => (ready ? updateDeck(deck.id, { built: false }) : undefined)} />
+              <Chip label="Pronto" active={ready} onPress={() => (ready ? undefined : updateDeck(deck.id, { built: true }))} />
             </View>
             <Muted style={{ fontSize: 12 }}>
-              {built
-                ? 'Montado reserva as cartas: o que está aqui conta como em uso para os decks criados depois.'
-                : 'Não montado: usa a coleção inteira e não tira cartas de nenhum deck. Bom para variações do mesmo deck.'}
+              {ready
+                ? 'Deck pronto: as cartas daqui contam como em uso para os outros decks e a lista está travada. Para mexer nas cartas, volte para Em teste.'
+                : 'Em teste: pode mexer à vontade e as cartas daqui continuam livres para qualquer deck. Quando montar o deck de verdade, marque como Pronto.'}
             </Muted>
           </View>
 
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label="Adicionar cartas" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('Search', { deckId: deck.id })} />
-            <Button label="Importar" icon="download" variant="secondary" onPress={importList} />
-          </View>
+          {ready ? null : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label="Adicionar cartas" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('Search', { deckId: deck.id })} />
+              <Button label="Importar" icon="download" variant="secondary" onPress={importList} />
+            </View>
+          )}
 
-          {!rows.length ? <Empty icon="decks" title="Deck vazio" text="Adicione cartas pela busca ou importe uma lista." /> : null}
+          {!rows.length ? <Empty icon="decks" title="Deck vazio" text={ready ? 'Volte para Em teste para adicionar cartas.' : 'Adicione cartas pela busca ou importe uma lista.'} /> : null}
 
           {plan.length ? (
             <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12, gap: 10 }}>
@@ -443,7 +445,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                             {mark && ROTATING_NEXT.includes(mark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${mark}`} /> : null}
                           </View>
                         </View>
-                        <Stepper value={r.qty} onChange={(v) => setDeckQty(deck.id, r.card.id, v)} />
+                        {ready ? (
+                          <Text style={{ fontSize: 15, fontWeight: '800', color: p.text, paddingHorizontal: 8 }}>{r.qty}x</Text>
+                        ) : (
+                          <Stepper value={r.qty} onChange={(v) => setDeckQty(deck.id, r.card.id, v)} />
+                        )}
                       </Pressable>
                     );
                   })
@@ -507,9 +513,14 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 6 }}>
               <Body style={{ fontWeight: '600' }}>Cópias no deck</Body>
-              <Stepper value={openRow.qty} min={1} onChange={(v) => setDeckQty(deck.id, openRow.card.id, v)} />
+              {ready ? (
+                <Body style={{ fontWeight: '800' }}>{openRow.qty}x</Body>
+              ) : (
+                <Stepper value={openRow.qty} min={1} onChange={(v) => setDeckQty(deck.id, openRow.card.id, v)} />
+              )}
             </View>
-            {(alts[openRow.card.id] ?? [])
+            {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou tirar esta carta, volte o deck para Em teste.</Muted> : null}
+            {(ready ? [] : alts[openRow.card.id] ?? [])
               .map((card) => ({ card, free: free(card.id) }))
               .filter((x) => x.free > 0)
               .map(({ card, free: copies }) => {
@@ -554,15 +565,17 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 />
               </>
             ) : null}
-            <SheetAction
-              icon="image"
-              text="Trocar por outra versão"
-              hint="Outra arte ou edição da mesma carta, mesmo que você não tenha"
-              onPress={() => {
-                setOpen(null);
-                setArtOf(openRow.card.id);
-              }}
-            />
+            {ready ? null : (
+              <SheetAction
+                icon="image"
+                text="Trocar por outra versão"
+                hint="Outra arte ou edição da mesma carta, mesmo que você não tenha"
+                onPress={() => {
+                  setOpen(null);
+                  setArtOf(openRow.card.id);
+                }}
+              />
+            )}
             <SheetAction
               icon="info"
               text="Ver a carta"
@@ -571,15 +584,17 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 navigation.navigate('Card', { cardId: openRow.card.id, around });
               }}
             />
-            <SheetAction
-              icon="trash"
-              destructive
-              text={`Tirar do deck (${openRow.qty})`}
-              onPress={() => {
-                setOpen(null);
-                setDeckQty(deck.id, openRow.card.id, 0);
-              }}
-            />
+            {ready ? null : (
+              <SheetAction
+                icon="trash"
+                destructive
+                text={`Tirar do deck (${openRow.qty})`}
+                onPress={() => {
+                  setOpen(null);
+                  setDeckQty(deck.id, openRow.card.id, 0);
+                }}
+              />
+            )}
           </View>
         ) : null}
       </Sheet>

@@ -40,7 +40,7 @@ export type ListMeta = {
   /** "# Shield: Dragon Shield Matte" and "# Deckbox: Ultimate Guard Boulder". */
   sleeve?: ListAccessory;
   deckbox?: ListAccessory;
-  /** "# Montado: não": a deck that is only a list, and holds no copies. */
+  /** "# Pronto: sim" (or the older "# Montado: sim"): a ready deck, which holds its copies and is locked. */
   built?: boolean;
   /** "# Página 3: Croconaw": the title of a binder page, by its position (0 is the first page). */
   pages?: Record<number, string>;
@@ -87,7 +87,7 @@ function readConfig(row: string, meta: ListMeta): boolean {
   if (key === 'modelo' || key === 'model') return !!(meta.model = accessory(value));
   if (key === 'shield' || key === 'sleeve' || key === 'shields' || key === 'sleeves') return !!(meta.sleeve = accessory(value));
   if (key === 'deckbox' || key === 'deck box') return !!(meta.deckbox = accessory(value));
-  if (key === 'montado' || key === 'built') {
+  if (key === 'pronto' || key === 'montado' || key === 'built') {
     meta.built = !/^(n|false|0)/i.test(value);
     return true;
   }

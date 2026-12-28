@@ -12,6 +12,7 @@ import { usePalette } from '../theme';
 import { LANGS, type Card, type Lang, type UserList } from '../types';
 import { deckImportSummary, mergeDeckImport, type DeckImportMode } from '../utils/deckImport';
 import { printLabel } from '../utils/finishes';
+import { isReady } from '../utils/deckState';
 import { cardCode, count } from '../utils/format';
 import { binderConfig, configSummary, deckConfig } from '../utils/listFile';
 import { parseList } from '../utils/parseList';
@@ -142,6 +143,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       }
       if (target.startsWith('deck:') && !editDeck) return;
       if (editDeck) {
+        // A ready deck is locked: the list only goes in once it is back in testing.
+        if (isReady(editDeck)) return alert('Deck pronto', `"${editDeck.name}" está marcado como Pronto e a lista dele está travada. Abra o deck, volte para Em teste e importe de novo.`);
         const before = editDeck.cards;
         const next = mergeDeckImport(before, cards, deckMode);
         s.updateDeck(editDeck.id, { ...deckConfig(parsed.meta, covers.cover, covers.cover2, editDeck), ...(deckRenamed ? { name: metaDeck } : null), cards: next });
@@ -297,6 +300,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 {newDeck ? `Cria um segundo deck chamado "${sameDeck.name}".` : `O deck "${sameDeck.name}" já existe: a lista entra nele. Capa e cores continuam.`}
               </Muted>
             </View>
+          ) : null}
+          {editDeck && isReady(editDeck) ? (
+            <Muted style={{ fontSize: 12, color: p.warnText }}>{`O deck "${editDeck.name}" está Pronto e a lista dele está travada. Volte o deck para Em teste antes de importar${fromDeck ? '' : ', ou escolha "Criar outro"'}.`}</Muted>
           ) : null}
           {editDeck ? (
             <View style={{ gap: 6 }}>

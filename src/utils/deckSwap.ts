@@ -1,3 +1,4 @@
+import { isReady } from './deckState';
 import type { Deck } from '../types';
 
 /** `qty` copies of the card `from` of a deck give their place to the print `to`. */
@@ -5,11 +6,11 @@ export type Swap = { from: string; to: string; qty: number };
 
 /**
  * Copies of a card that no deck counts on, seen from one deck: what the collection has, less what
- * is offered for trade or sale, less what the built decks and this deck itself already list.
+ * is offered for trade or sale, less what the ready decks and this deck itself already list.
  */
 export function freeCopies(cardId: string, deckId: string, decks: Deck[], owned: Map<string, { qty: number; trade: number }>): number {
   const o = owned.get(cardId);
-  const listed = decks.reduce((a, d) => a + (d.built !== false || d.id === deckId ? (d.cards.find((c) => c.cardId === cardId)?.qty ?? 0) : 0), 0);
+  const listed = decks.reduce((a, d) => a + (isReady(d) || d.id === deckId ? (d.cards.find((c) => c.cardId === cardId)?.qty ?? 0) : 0), 0);
   return Math.max(0, (o?.qty ?? 0) - (o?.trade ?? 0) - listed);
 }
 

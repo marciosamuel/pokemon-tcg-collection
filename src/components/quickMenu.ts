@@ -1,3 +1,4 @@
+import { isReady } from '../utils/deckState';
 import * as Clipboard from 'expo-clipboard';
 import { Platform, Vibration } from 'react-native';
 import { useQuotes } from '../api/quotes';
@@ -73,14 +74,15 @@ export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAct
         toast(`${name}: 1 para troca ou venda`);
       },
     });
-  if (s.decks.length)
+  if (s.decks.some((d) => !isReady(d)))
     actions.push({
       text: 'Adicionar a um deck',
       icon: 'decks',
       onPress: () =>
         menu(
           `${name} em qual deck?`,
-          useStore.getState().decks.map((d) => ({
+          // A ready deck is locked, so only the ones being tested are offered.
+          useStore.getState().decks.filter((d) => !isReady(d)).map((d) => ({
             text: d.name,
             icon: 'decks' as const,
             onPress: () => {
@@ -134,7 +136,12 @@ export function deckMenu(deck: Deck, nav: Nav) {
     deck.name,
     [
       { text: 'Abrir', icon: 'decks', onPress: () => nav.navigate('Deck', { deckId: deck.id }) },
-      { text: 'Adicionar cartas', icon: 'plus', onPress: () => nav.navigate('Search', { deckId: deck.id }) },
+      ...(isReady(deck)
+        ? [{ text: 'Voltar para Em teste', icon: 'edit' as const, onPress: () => useStore.getState().updateDeck(deck.id, { built: false }) }]
+        : [
+            { text: 'Adicionar cartas', icon: 'plus' as const, onPress: () => nav.navigate('Search', { deckId: deck.id }) },
+            { text: 'Marcar como Pronto', icon: 'check' as const, onPress: () => useStore.getState().updateDeck(deck.id, { built: true }) },
+          ]),
       {
         text: 'Copiar para o TCG Live',
         icon: 'copy',
@@ -164,7 +171,7 @@ export function deckMenu(deck: Deck, nav: Nav) {
           ]),
       },
     ],
-    `${total} de 60 cartas`,
+    `${total} de 60 cartas · ${isReady(deck) ? 'pronto, lista travada' : 'em teste'}`,
   );
 }
 
