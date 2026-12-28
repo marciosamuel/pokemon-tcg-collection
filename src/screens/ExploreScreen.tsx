@@ -40,7 +40,7 @@ import { cardQuickMenu, setMenu } from '../components/quickMenu';
 import { SerieTile } from '../components/SerieTile';
 import { SetTile } from '../components/SetTile';
 import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../components/ui';
-import { useGridWidth, useLayout, useOwnedIndex, useSetProgress } from '../hooks';
+import { useDeckCounts, useGridWidth, useLayout, useOwnedIndex, useSetProgress } from '../hooks';
 import type { RootStackParamList } from '../navigation';
 import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../local';
 import { useStore } from '../store';
@@ -48,6 +48,7 @@ import { HEADING, usePalette } from '../theme';
 import { LANG_NAMES, type Card, type Lang } from '../types';
 import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../utils/cardFilters';
 import { COPY_LIMIT, fitsCopyLimit } from '../utils/deckRules';
+import { isReady } from '../utils/deckState';
 import { ensureDetails, skipDetails } from '../utils/details';
 import { withFoils } from '../utils/finishes';
 
@@ -73,6 +74,7 @@ export function ExploreScreen() {
   const nav = useNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'Search'>>();
   const deckId = route.params?.deckId;
+  const inUse = useDeckCounts();
   const listId = route.params?.listId;
   const slot = route.params?.slot;
   const tempFor = route.params?.tempFor;
@@ -489,6 +491,7 @@ export function ExploreScreen() {
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
+      if (isReady(deck)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
       // As in a deck builder: a tap puts one copy in, up to four of the same name.
       if (!fitsCopyLimit(deck, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
       const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
@@ -972,6 +975,7 @@ export function ExploreScreen() {
                 dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
+                inUse={inUse.get(item.id)}
                 onPress={() => onTile(item)}
                 onLongPress={() => onHold(item)}
                 note={mixed ? found?.[item.id]?.source : undefined}

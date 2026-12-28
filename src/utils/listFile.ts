@@ -51,7 +51,8 @@ export function deckHeader(deck: Deck, cards: Record<string, Card>): string[] {
     ...(deck.coverStyle === 'pokemon' ? ['# Estilo da capa: pokemon'] : []),
     ...accessoryLine('Shield', deck.sleeve),
     ...accessoryLine('Deckbox', deck.deckbox),
-    ...(deck.built === false ? ['# Montado: não'] : []),
+    // Only a ready deck says so: a file without the line is a deck in testing.
+    ...(deck.built === true ? ['# Pronto: sim'] : []),
   ];
 }
 
@@ -101,7 +102,7 @@ export function configSummary(meta: ListMeta): string {
     meta.model ? 'modelo' : '',
     meta.sleeve ? 'shield' : '',
     meta.deckbox ? 'deckbox' : '',
-    meta.built !== undefined ? (meta.built ? 'montado' : 'não montado') : '',
+    meta.built !== undefined ? (meta.built ? 'pronto' : 'em teste') : '',
     pages ? (pages === 1 ? 'título de 1 página' : `títulos de ${pages} páginas`) : '',
   ].filter(Boolean);
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : parts.join('');

@@ -11,7 +11,7 @@ import { TypeBar } from '../components/TypeBar';
 import { Icon } from '../components/Icon';
 import { cardQuickMenu } from '../components/quickMenu';
 import { Body, Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../components/ui';
-import { emptyFilters, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
+import { emptyFilters, useDeckCounts, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../hooks';
 import type { TabParamList } from '../navigation';
 import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
@@ -77,6 +77,7 @@ export function CollectionScreen() {
   const setProgress = useSetProgress();
   const w = useGridWidth(COLS);
   const setW = useGridWidth(2);
+  const inUse = useDeckCounts();
 
   const raw = useViewItems(view, query, filters);
   const sorted = useMemo(() => sortCards(raw, sort, order), [raw, sort, order]);
@@ -219,6 +220,7 @@ export function CollectionScreen() {
           owned={it.owned}
           trade={it.trade}
           want={it.want}
+          inUse={inUse.get(it.card.id)}
           dim={!!picked && !on}
           onPress={() => (picked ? toggle(it.card.id) : nav.navigate('Card', { cardId: it.card.id, around }))}
           onLongPress={() => (picked ? toggle(it.card.id) : cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id, around })))}

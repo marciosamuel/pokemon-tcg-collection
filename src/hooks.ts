@@ -7,6 +7,7 @@ import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, ty
 import type { Card, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './utils/deckNeeds';
+import { deckCounts, deckUsage } from './utils/deckState';
 import { ensureDetails } from './utils/details';
 import { needsDetail, sortCards } from './utils/sort';
 import { fold, hasText } from './utils/text';
@@ -32,61 +33,6 @@ export function useOwnedIndex() {
 }
 
 /**
- * What one deck can count on for one card: `avail` copies out of the `owned` ones, after the
- * `trade` copies offered for trade or sale and the `taken` ones held by the `others` built decks.
- */
-export type DeckUse = { avail: number; owned: number; trade: number; taken: number; others: { name: string; qty: number }[]; /** A basic Energy: never missing, whatever is marked. */ endless?: boolean };
-
-/**
- * Shares the owned copies among the decks. Copies offered for trade or sale are on their way out,
- * so no deck counts on them. Built decks take what is left in the order they were created, so two
- * decks that need 2 copies each only come out complete with 4. A deck that is not built neither
- * reserves cards nor loses them to the others.
- */
-export function deckUsage(decks: Deck[], owned: Map<string, { qty: number; trade: number }>, endless: (cardId: string) => boolean = () => false): Map<string, Map<string, DeckUse>> {
-  const out = new Map<string, Map<string, DeckUse>>();
-  const built = decks.filter((d) => d.built !== false).sort((a, b) => a.createdAt - b.createdAt);
-  const left = new Map<string, number>();
-  for (const d of built) {
-    const use = new Map<string, DeckUse>();
-    for (const c of d.cards) {
-      const o = owned.get(c.cardId);
-      const have = o?.qty ?? 0;
-      const trade = o?.trade ?? 0;
-      if (endless(c.cardId)) {
-        use.set(c.cardId, { avail: c.qty, owned: have, trade, taken: 0, others: [], endless: true });
-        continue;
-      }
-      const pool = Math.max(0, have - trade);
-      const free = left.get(c.cardId) ?? pool;
-      const avail = Math.min(c.qty, free);
-      left.set(c.cardId, free - avail);
-      const others = built
-        .filter((x) => x.id !== d.id)
-        .map((x) => ({ name: x.name, qty: x.cards.find((y) => y.cardId === c.cardId)?.qty ?? 0 }))
-        .filter((x) => x.qty > 0);
-      use.set(c.cardId, { avail, owned: have, trade, taken: pool - free, others });
-    }
-    out.set(d.id, use);
-  }
-  for (const d of decks.filter((x) => x.built === false)) {
-    out.set(
-      d.id,
-      new Map(
-        d.cards.map((c) => {
-          const o = owned.get(c.cardId);
-          const have = o?.qty ?? 0;
-          const trade = o?.trade ?? 0;
-          if (endless(c.cardId)) return [c.cardId, { avail: c.qty, owned: have, trade, taken: 0, others: [], endless: true }];
-          return [c.cardId, { avail: Math.max(0, have - trade), owned: have, trade, taken: 0, others: [] }];
-        }),
-      ),
-    );
-  }
-  return out;
-}
-
-/**
  * What the person has of each card to play with: a foil, reverse foil or stamped print (Prize
  * Pack) plays as the card it is a print of, so its copies count for that card too.
  */
@@ -105,6 +51,14 @@ export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   return useMemo(() => playPool(idx, cards), [idx, cards]);
+}
+
+export { deckUsage, type DeckUse } from './utils/deckState';
+
+/** Copies of each card in use in the decks, for the mark over the card pictures. */
+export function useDeckCounts() {
+  const decks = useStore((s) => s.decks);
+  return useMemo(() => deckCounts(decks), [decks]);
 }
 
 export function useDeckUsage() {
