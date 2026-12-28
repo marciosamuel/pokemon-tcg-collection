@@ -96,3 +96,23 @@ Cada fase vai para a `main` em pull requests pequenos e termina com: tipos, lint
 ## Fora da v2
 
 Conta, servidor e sincronização entre aparelhos (ADR 0002), iOS (ADR 0001) e Play Store (ADR 0003) continuam fora. Qualquer um deles pede um ADR novo.
+
+## Andamento
+
+| Versão | O que entrou |
+| --- | --- |
+| 1.52.0 | Fase 1: código em pastas por funcionalidade |
+| 1.53.0 | Fase 1: Expo Router |
+| 1.54.0 | Fase 2: gravação adiada, `upsertCards` sem mudança não redesenha |
+| 2.0.0 | Fase 3: abas novas, Início como painel, folha única de ações da carta, Desfazer, vibração, tokens, "O que mudou de lugar" |
+
+Mudanças de rota em relação ao plano, com o motivo:
+
+- **Dividir as telas grandes** (fase 1) passa a ser feito tela a tela, junto com o redesenho de cada uma na fase 3, para não reescrever duas vezes o mesmo arquivo.
+- **Jest** (fase 1) fica para quando houver teste de componente; os testes de lógica seguem em `npm test`.
+- **Arquivo por domínio e catálogo em SQLite** (fase 2) esperam uma medição no aparelho: a gravação adiada já tirou o custo por toque, e essas duas mexem na gravação (ver nota no ADR 0015).
+- **Abas congeladas** entraram na 1.54.0 e saíram na 2.0.0: no aparelho a troca de abas ficou lenta.
+- **Escanear dentro da busca** foi retirado a pedido; escanear é um atalho do Início.
+
+Falta: grade de cartas reciclada (FlashList) com célula única, Deck, Fichário, Coleção e Buscar no desenho do protótipo, movimento, e a fase 4.
+

@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { menu } from '../../ui/Dialog';
+import { menu, toastUndo } from '../../ui/Dialog';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
 import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -218,11 +218,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   };
 
   const removeAt = (index: number, leaveBlank: boolean) => {
-    const order = ids();
+    const before = ids();
+    const order = [...before];
     if (leaveBlank) order[index] = blankId();
     else order.splice(index, 1);
     saveOrder(order);
     setPicked(null);
+    // Taking a pocket out can be taken back for a few seconds.
+    toastUndo(leaveBlank ? 'Carta tirada, bolso vago' : 'Tirado do fichário', () => saveOrder(before));
   };
 
   const removeBlank = (index: number) => removeAt(index, false);

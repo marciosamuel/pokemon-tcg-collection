@@ -9,7 +9,7 @@ import { binderMenu } from '../cards/quickMenu';
 import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title, ViewToggle } from '../../ui/ui';
 import { binderLabel, useGridWidth, useLayout, useListProgress } from '../../hooks';
 import { BinderTile } from '../collection/HomeScreen';
-import type { StackProps } from '../../navigation';
+import { useNavigation, type StackProps } from '../../navigation';
 import { useLocalSetNames } from '../../data/local';
 import { useStore } from '../../store';
 import { HEADING, TYPE_COLORS, usePalette } from '../../ui/theme';
@@ -46,7 +46,8 @@ function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: (
   );
 }
 
-export function ListsScreen({ navigation }: StackProps<'Lists'>) {
+export function ListsScreen() {
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const lists = useStore((s) => s.lists);
   const [layout, toggleLayout] = useLayout('binders');
@@ -55,7 +56,7 @@ export function ListsScreen({ navigation }: StackProps<'Lists'>) {
   return (
     <Screen>
       <FlatList
-        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 40 }}
         data={lists}
         keyExtractor={(l) => l.id}
         key={layout}
@@ -65,7 +66,6 @@ export function ListsScreen({ navigation }: StackProps<'Lists'>) {
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
               <View style={{ flex: 1 }}>
                 <Title>Fichários</Title>
                 <Muted>{grid ? 'Toque para abrir. Segure para editar e mais opções.' : 'Toque para abrir. Segure para mais opções.'}</Muted>

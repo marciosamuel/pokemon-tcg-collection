@@ -1,4 +1,4 @@
-# Funcionalidades do Pokédeck (v1.52.0)
+# Funcionalidades do Pokédeck (v2.0.0)
 
 Levantamento feito no código em 28/12/2026, na versão 1.47.1, e atualizado no mesmo dia com o que entrou até a 1.51.0. Cada item diz o que a pessoa consegue fazer e onde isso mora no código.
 
@@ -14,17 +14,17 @@ Ordem de importância para quem usa o app, que guia a v2:
 
 ## 1. Navegação
 
-- Barra de baixo com cinco abas: Início, Coleção, Escanear (botão central em destaque), Decks e Buscar. O botão voltar do Android retorna à aba anterior (`App.tsx`).
-- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, fichários, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas e abertura (`src/navigation.ts`).
+- Barra de baixo com cinco abas: Início, Coleção, Buscar, Decks e Fichários. O botão voltar do Android retorna à aba anterior (`src/app/(tabs)/_layout.tsx`).
+- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas, abertura, escanear e "o que mudou de lugar" (`src/navigation.ts`).
 - Tema claro, escuro ou o do sistema.
 
 ## 2. Início (`HomeScreen`)
 
 - Primeira abertura: três jeitos de começar (marcar por expansão, escanear, importar lista).
 - Aviso de versão nova com "Baixar e instalar".
-- Valor da coleção pela cotação da Liga, com botão para cotar as cartas sem cotação.
-- Atalhos: abrir booster, importar lista, pedir cartas, trocar cartas, vender cartas, ajustes.
-- Fichários (capas, progresso, "Novo fichário", "Gerenciar") e decks recentes.
+- Painel: valor da coleção pela cotação da Liga com o número de cartas sem cotação e o botão para cotá-las; três contadores que levam a faltantes dos decks, cartas para troca e cartas que procuro.
+- Atalhos: escanear, abrir booster, importar lista; enviar pelo WhatsApp (pedir, trocar, vender). Ajustes no botão do topo.
+- Os quatro primeiros decks e fichários como cartões coloridos com progresso; "Ver todos" leva à aba; "Novo fichário" enquanto há menos de quatro.
 - Progresso por expansão ("Tenho X de Y").
 - Aviso "Cartas que podem ter sumido": cartas com cotação gravada que não estão na coleção, depois de uma gravação perdida em versão antiga.
 
@@ -37,7 +37,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Agrupar por expansão, com progresso de cada uma.
 - Coleção por edição (1.51.0): ver todas as cartas ou a lista das edições de onde elas vêm, cada edição abrindo as suas cartas.
 - Preço da cotação na miniatura; marcadores de Tenho, Troca e Quero sobre a carta; energia básica normal aparece como "∞".
-- Segurar uma carta abre atalhos: abrir a carta, +1 Tenho, tirar 1, pôr 1 para troca ou venda, adicionar a um deck, fichários (`quickMenu.ts`).
+- Segurar uma carta abre a folha de ações da carta, a mesma na Coleção, na Buscar e no fichário: Tenho, Quero e Para troca ou venda com contadores, pôr no deck, fichário, cotar, enviar e abrir a carta, mais as ações do lugar onde ela foi segurada (`CardActions.tsx`).
 - Exportar o que está na tela: lista simples, lista com idioma, estado e preço, formato da Compra por Lista da Liga, planilha CSV, imagem e mensagem para o WhatsApp. Dá para escolher só algumas cartas.
 - Botão de voltar ao topo.
 
@@ -66,6 +66,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 
 ## 6. Escanear (`ScanScreen`, `scan.ts`)
 
+- Aberto pelo atalho do Início (saiu da barra de abas na 2.0.0 e, a pedido, não tem botão no campo de busca).
 - Foto pela câmera ou da galeria; o app lê o rodapé da carta (OCR no aparelho) e procura pela numeração e pelo nome.
 - Mostra o melhor resultado e as alternativas, com +1 Tenho, +1 Quero e +1 Troca, no idioma escolhido.
 
@@ -150,6 +151,10 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
 ## 15. Regras que valem em todo o app
+
+- Tirar uma carta de um deck ou de um fichário mostra "Desfazer" por alguns segundos (2.0.0).
+- Vibração leve ao marcar pela folha de ações e ao segurar uma carta (2.0.0).
+- Na primeira abertura da 2.0.0, quem já tem cartas ou decks vê uma vez a tela "O que mudou de lugar".
 
 - Dados só no aparelho. Sem conta e sem servidor.
 - Energia básica normal é infinita; só a foil é contada.

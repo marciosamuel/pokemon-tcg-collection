@@ -33,7 +33,7 @@ Primeiro passo, sem mudar o formato dos arquivos e portanto sem migração:
 
 - O estado só é serializado quando o arquivo é escrito (`lazyStorage` em `src/store/storage.ts`, 300 ms depois da última mudança ou quando o app sai da frente). Antes, cada mudança escolhia as cartas a guardar e serializava tudo. As cartas a guardar (`keptCards`) também são escolhidas só na hora de escrever.
 - `upsertCards` não troca o mapa de cartas quando o que chega não traz nada novo (`src/store/cardMerge.ts`). Passar por uma lista de cartas já conhecidas deixa de redesenhar as telas que leem as cartas.
-- As abas fora de vista ficam congeladas (`freezeOnBlur`) e só redesenham ao voltar.
+- As abas fora de vista ficam congeladas (`freezeOnBlur`) e só redesenham ao voltar. Retirado na 2.0.0: no aparelho a troca de abas ficou lenta e travada, porque acordar uma aba congelada redesenha a tela inteira de uma vez.
 
 Ficam para depois de uma medição no aparelho, porque mexem na gravação e o ganho depende do tamanho real da coleção: um arquivo por domínio e o catálogo em SQLite. Com a serialização adiada, o custo de um toque já não depende do tamanho da coleção; se a medição mostrar que a escrita do arquivo inteiro ainda pesa, o passo seguinte é o arquivo por domínio, com a migração do ADR 0020.
 

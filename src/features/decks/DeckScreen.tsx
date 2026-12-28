@@ -5,7 +5,7 @@ import { LEGAL_MARKS, ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
-import { alert, menu } from '../../ui/Dialog';
+import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
@@ -33,6 +33,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const cards = useStore((s) => s.cards);
   const usage = useDeckUsage().get(deckId);
   const { setDeckQty, swapInDeck, updateDeck, deleteDeck, addWant, addOwned, createDeck, setSettings } = useStore.getState();
+  // A card that leaves the deck can come back for a few seconds, with the copies it had.
+  const changeQty = (card: Card, from: number, to: number) => {
+    setDeckQty(deckId, card.id, to);
+    if (to === 0) toastUndo(`${localName(card)} saiu do deck`, () => setDeckQty(deckId, card.id, from));
+  };
   const decks = useStore((s) => s.decks);
   const idx = useOwnedIndex();
   // Foil, reverse foil and stamped copies count for the card they are a print of.
@@ -457,7 +462,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                         {ready ? (
                           <Text style={{ fontSize: 15, fontWeight: '800', color: p.text, paddingHorizontal: 8 }}>{r.qty}x</Text>
                         ) : (
-                          <Stepper value={r.qty} onChange={(v) => setDeckQty(deck.id, r.card.id, v)} />
+                          <Stepper value={r.qty} onChange={(v) => changeQty(r.card, r.qty, v)} />
                         )}
                       </Pressable>
                     );
@@ -600,7 +605,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 text={`Tirar do deck (${openRow.qty})`}
                 onPress={() => {
                   setOpen(null);
-                  setDeckQty(deck.id, openRow.card.id, 0);
+                  changeQty(openRow.card, openRow.qty, 0);
                 }}
               />
             )}

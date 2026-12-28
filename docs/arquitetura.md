@@ -1,4 +1,4 @@
-# Arquitetura do Pokédeck (v1.53.0)
+# Arquitetura do Pokédeck (v2.0.0)
 
 Como o app é feito hoje. As decisões por trás de cada parte estão nos [ADRs](adr/README.md).
 

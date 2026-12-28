@@ -27,7 +27,10 @@ export type RootStackParamList = {
   /** The list of a deck as a tournament asks for it: text, plain PDF and the official form filled in. */
   Tournament: { deckId: string };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };
-  Lists: undefined;
+  /** The camera that reads a card; opened from the search field and from the home screen. */
+  Scan: undefined;
+  /** Once, on the first run of version 2: where the things that moved are now. */
+  WhatsNew: undefined;
   ListEdit: { listId?: string };
   Binder: { listId: string };
   Settings: undefined;
@@ -46,9 +49,10 @@ export type TabParamList = {
   Home: undefined;
   /** `at` makes repeated jumps to the same view count as a change. */
   Collection: { view?: ViewKey; at?: number } | undefined;
-  Scan: undefined;
-  Decks: undefined;
   Explore: { setId?: string; at?: number; db?: string } | undefined;
+  Decks: undefined;
+  /** The binders. */
+  Lists: undefined;
 };
 
 type Routes = RootStackParamList & TabParamList;
@@ -70,7 +74,8 @@ const PATHS: Record<RouteName, string> = {
   Share: '/share',
   Tournament: '/tournament',
   Proxy: '/proxy',
-  Lists: '/lists',
+  Lists: '/binders',
+  WhatsNew: '/whats-new',
   ListEdit: '/list-edit',
   Binder: '/binder',
   Settings: '/settings',
@@ -80,7 +85,7 @@ const PATHS: Record<RouteName, string> = {
   Opening: '/opening',
 };
 
-const TABS: readonly RouteName[] = ['Home', 'Collection', 'Scan', 'Decks', 'Explore'];
+const TABS: readonly RouteName[] = ['Home', 'Collection', 'Explore', 'Decks', 'Lists'];
 
 /**
  * What a screen was opened with, by the key that travels in its address (`_k`). An address only
@@ -139,6 +144,9 @@ const moves: Pick<AppNavigation, 'navigate' | 'push' | 'replace' | 'goBack' | 'p
     if (router.canDismiss()) router.dismissAll();
   },
 };
+
+/** The same moves for what is drawn outside the screens (a sheet at the root of the app). */
+export const navigation = moves;
 
 export function useNavigation(): AppNavigation {
   const own = useRouterNavigation() as unknown as Pick<AppNavigation, 'addListener' | 'isFocused'>;

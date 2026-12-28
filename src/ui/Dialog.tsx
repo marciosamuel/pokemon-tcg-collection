@@ -16,7 +16,7 @@ export type DialogAction = {
 };
 
 type DialogState = { title: string; message?: string; actions: DialogAction[]; menu: boolean };
-type ToastState = { id: number; message: string; long: boolean };
+type ToastState = { id: number; message: string; long: boolean; undo?: () => void };
 
 let setDialog: ((d: DialogState | null) => void) | null = null;
 let setToast: ((t: ToastState | null) => void) | null = null;
@@ -37,6 +37,11 @@ export function toast(message: string, long = false) {
   setToast?.({ id: ++toastId, message, long });
 }
 
+/** A note of something that was just done, with "Desfazer" beside it for a few seconds. */
+export function toastUndo(message: string, undo: () => void) {
+  setToast?.({ id: ++toastId, message, long: true, undo });
+}
+
 function ToastView({ state }: { state: ToastState | null }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -49,7 +54,7 @@ function ToastView({ state }: { state: ToastState | null }) {
     opacity.setValue(0);
     const anim = Animated.sequence([
       Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-      Animated.delay(state.long ? 3400 : 1700),
+      Animated.delay(state.undo ? 5000 : state.long ? 3400 : 1700),
       Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
     ]);
     anim.start(({ finished }) => finished && setShown(null));
@@ -58,7 +63,7 @@ function ToastView({ state }: { state: ToastState | null }) {
 
   if (!shown) return null;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 92, alignItems: 'center', paddingHorizontal: 24 }}>
+    <View pointerEvents={shown.undo ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 92, alignItems: 'center', paddingHorizontal: 24 }}>
       <Animated.View
         style={{
           opacity,
@@ -66,11 +71,27 @@ function ToastView({ state }: { state: ToastState | null }) {
           backgroundColor: p.dark ? '#F4F6FF' : '#0E1430',
           borderRadius: 999,
           paddingHorizontal: 16,
-          paddingVertical: 10,
+          paddingVertical: shown.undo ? 4 : 10,
           maxWidth: 420,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
         }}
       >
-        <Text style={{ color: p.dark ? '#0A0F1F' : '#FFFFFF', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{shown.message}</Text>
+        <Text style={{ flexShrink: 1, color: p.dark ? '#0A0F1F' : '#FFFFFF', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{shown.message}</Text>
+        {shown.undo ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              shown.undo?.();
+              setShown(null);
+            }}
+            style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}
+          >
+            <Text style={{ color: p.dark ? '#2443B8' : '#FFD23F', fontSize: 13, fontWeight: '800' }}>Desfazer</Text>
+          </Pressable>
+        ) : null}
       </Animated.View>
     </View>
   );

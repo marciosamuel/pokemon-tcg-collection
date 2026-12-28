@@ -125,7 +125,7 @@ const tapSeen = async (text) => { await seen(text).click(); };
 const steps = [];
 // A third argument runs only the steps whose name matches it: `node scripts/smoke-web.mjs dark '^28-'`.
 const only = process.argv[3];
-const step = async (name, fn) => { if (only && !new RegExp(only).test(name)) return; try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
+const step = async (name, fn) => { if (only && !new RegExp(only).test(name)) return; try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { await page.screenshot({ path: `/tmp/smoke/FAIL-${name}.png` }).catch(() => undefined); steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
 
 await page.goto('http://localhost:8099/');
 await step('01-home', async () => { await page.getByText('Fichários').first().waitFor({ timeout: 8000 }); });
@@ -144,10 +144,13 @@ await step('04b-quick-menu', async () => {
     await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
     await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
   };
-  await hold(); await seen('Tirar 1 de Tenho').waitFor(); await tapSeen('Pôr em Quero');
-  await seen('Ultra Ball em Quero').waitFor();
-  await hold(); await tapSeen('Tirar de Quero'); await seen('Ultra Ball saiu de Quero').waitFor();
-  await hold(); await seen('Abrir a carta').waitFor(); await shot('04b-quick-menu-open'); await tapSeen('Cancelar');
+  // The sheet of the card: the counts change in place, and it closes by its own button.
+  const sheet = (name) => page.getByLabel(name, { exact: true }).filter({ visible: true }).last();
+  await hold(); await seen('Abrir a carta').waitFor(); await seen('Novas cópias entram em PT').waitFor();
+  await sheet('Aumentar Quero').click(); await sheet('Diminuir Quero').click();
+  await sheet('Aumentar Tenho').click(); await sheet('Diminuir Tenho').click();
+  await seen('Fichário').waitFor(); await seen('Cotar').waitFor(); await seen('Enviar').waitFor();
+  await shot('04b-quick-menu-open'); await tapSeen('Fechar');
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
@@ -365,8 +368,8 @@ await step('09e-chinese-card', async () => {
   await seen('Estas são as versões internacionais: a que você marcar entra como ZH.', false).waitFor(); await seen('Absol').waitFor();
   await shot('09e-not-in-database'); await page.waitForTimeout(400);
   await hold(seen('Absol'));
-  await seen('(ZH)', false).waitFor(); await shot('09e-mark-as-chinese'); await seen('(ZH)', false).click();
-  await seen('Absol: tenho', false).waitFor();
+  await seen('Novas cópias entram em ZH').waitFor(); await shot('09e-mark-as-chinese');
+  await page.getByLabel('Aumentar Tenho', { exact: true }).filter({ visible: true }).last().click(); await tapSeen('Fechar');
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
   // A numbering nobody knows: it is kept and goes with the card found by name.
   await input.fill('019/208');
@@ -745,7 +748,7 @@ await step('11h-hold-everywhere', async () => {
   await hold(seen('Favoritos'));
   await seen('Importar lista para ele').waitFor(); await tapSeen('Abrir'); await seen('Página 1 de 1').waitFor({ timeout: 8000 });
   await hold(seen('Honchkrow'));
-  await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await closed();
+  await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await tapSeen('Fechar'); await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
   // The counters of the card page: a tap adds one, a long press takes it back.
   await seen('Honchkrow').click(); await page.getByText('Cotação', { exact: true }).waitFor();
   const want = page.getByLabel(/^Quero: \d+/);
@@ -784,7 +787,7 @@ await step('11i-share-in-pages', async () => {
 await step('11j-collection-value', async () => {
   // The cards quoted at Liga Pokémon add up on the home screen.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await seen('Valor da coleção').waitFor();
+  await seen('Valor da coleção na Liga').waitFor();
   await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().waitFor(); await seen('Última atualização: hoje às', false).waitFor();
   await seen('≈ R$', false).first().waitFor();
   await shot('11j-value');
@@ -810,11 +813,11 @@ await step('11k-export-list', async () => {
   if (!/• \d+x Honchkrow \(DLR 068\) · Delta Reign · PT/.test(all) || all.split('\n').length < 5) throw new Error('detailed list: ' + all);
 });
 await step('12-settings', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor(); });
-await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Escanear carta').first().click(); await page.getByText('Tirar foto').waitFor(); });
+await step('13-scan', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Escanear'); await page.getByText('Tirar foto').waitFor(); });
 await step('14-home-final', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); });
 await step('15-decks-tab', async () => { await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor(); });
-await step('16-lists', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Gerenciar'); await page.waitForTimeout(500); });
-await step('17-list-edit', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Novo fichário'); await page.getByText('Criar fichário').waitFor(); });
+await step('16-lists', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ver todos: Fichários').first().click(); await page.waitForTimeout(500); });
+await step('17-list-edit', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByLabel('Ver todos: Fichários').first().click(); await tapSeen('Novo fichário'); await page.getByText('Criar fichário').waitFor(); });
 await step('18-filters', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção'); await page.getByLabel('Ordenar e filtrar').first().click(); await page.waitForTimeout(500); });
 await step('19-home-bottom', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByText('Vender cartas').scrollIntoViewIfNeeded(); });
 await step('20-stray-note', async () => {
@@ -845,7 +848,7 @@ await step('21-quote-all', async () => {
   if (had >= all) throw new Error('nothing left to quote: ' + before);
   // The store answers with its check: the queue stops and offers the page, for the person to answer it.
   await page.evaluate(() => localStorage.setItem('smoke-block', '1'));
-  await page.getByText(/^Cotar \d+ cartas? que faltam?$/).filter({ visible: true }).click();
+  await page.getByText(/^Cotar as \d+$|^Cotar a que falta$/).filter({ visible: true }).click();
   await seen('Cotar as que faltam').waitFor(); await seen(`Carta 1 de ${all - had}`).waitFor(); await shot('21-quoting');
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
@@ -1037,7 +1040,7 @@ await step('25d-deck-cover', async () => {
 await step('26-cover-pick', async () => {
   // The featured card of a binder: first thing of the cover panel, then a search and a grid of all its cards.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Reserva'); await seen('Página 1 de 7').waitFor({ timeout: 8000 });
+  await page.getByLabel('Ver todos: Fichários').first().click(); await tapSeen('Reserva'); await seen('Página 1 de 7').waitFor({ timeout: 8000 });
   await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
   await seen('CARTA EM DESTAQUE').waitFor(); await seen('Nenhuma carta na capa').waitFor();
   // The panel slides in: its places are only right once it has stopped.
@@ -1357,7 +1360,7 @@ await step('37-price-on-cards', async () => {
   await seen('Honchkrow').first().waitFor();
   await page.getByLabel(/Cotação R\$\s2,40/).filter({ visible: true }).first().waitFor();
   await seen('Honchkrow').first().click({ delay: 600 });
-  await seen('Abrir a carta').waitFor(); await seen(/· R\$\s2,40/).waitFor();
+  await seen('Abrir a carta').waitFor(); await seen(/R\$\s2,40 na Liga/).waitFor();
 });
 
 await step('38-binder-file-config', async () => {
@@ -1452,7 +1455,7 @@ await step('43-grid-views', async () => {
   await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
   await shot('43-needs-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Gerenciar'); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
+  await page.getByLabel('Ver todos: Fichários').first().click(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
   await shot('43-binders-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Séries').waitFor(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click();
@@ -1478,7 +1481,7 @@ await step('44-collection-by-edition', async () => {
 await step('42-tournament-list', async () => {
   // The list a deck is registered with at a tournament: the player's data is kept, and the text names each print.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Decks'); await tapSeen('Configurado');
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('formato Standard', false).waitFor(); await page.getByLabel('Configurado', { exact: true }).filter({ visible: true }).last().click();
   await tapSeen('Lista de torneio'); await seen('Seus dados').waitFor();
   await seen('O deck tem 3 cartas. A lista de torneio precisa ter exatamente 60.', false).waitFor();
   await page.getByPlaceholder('Nome do jogador').fill('Ash Ketchum');
@@ -1494,7 +1497,7 @@ await step('42-tournament-list', async () => {
   await seen('Enviar ficha').waitFor(); await seen('Imprimir ficha').waitFor(); await seen('Enviar PDF').waitFor(); await seen('Imprimir PDF').waitFor();
   // The data stays for the next deck.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Decks'); await tapSeen('Configurado'); await tapSeen('Lista de torneio');
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('formato Standard', false).waitFor(); await page.getByLabel('Configurado', { exact: true }).filter({ visible: true }).last().click(); await tapSeen('Lista de torneio');
   await seen('Jogador: Ash Ketchum', false).waitFor();
 });
 
