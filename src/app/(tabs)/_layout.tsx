@@ -22,6 +22,8 @@ export default function TabsLayout() {
       backBehavior="history"
       screenOptions={({ route }) => ({
         headerShown: false,
+        // A tab that is not in sight does not redraw while another one changes the collection.
+        freezeOnBlur: true,
         // Without this the bar sits on top of the keyboard and eats half of the screen.
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: p.dark ? p.accent : p.link,

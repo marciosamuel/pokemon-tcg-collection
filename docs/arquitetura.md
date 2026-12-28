@@ -103,7 +103,7 @@ O cache das consultas (`tcgdex:`, `wiki:`) fica no AsyncStorage, com o limite do
 
 Medidos lendo o código, não em aparelho. São a base da parte de performance do [plano da v2](v2/plano.md).
 
-1. Cada mudança no store serializa o estado inteiro em JSON (todas as cartas, cópias, fichários e decks), mesmo num toque de +1.
+1. Cada mudança no store serializa o estado inteiro em JSON (todas as cartas, cópias, fichários e decks), mesmo num toque de +1. Resolvido na 1.54.0: o estado só vira texto no momento de gravar o arquivo, uma vez por rajada de mudanças (`lazyStorage` em `src/store/storage.ts`).
 2. Várias telas e hooks assinam o mapa inteiro de cartas (`s.cards`) ou de estados. Como a busca grava no store as cartas que passam pela tela, cada página de resultados refaz as contas da Coleção, do Início e dos decks.
 3. As células de carta (`CardTile`, `CardImage`) não são memoizadas e as grades usam `FlatList` sem reciclagem de células.
 4. Telas longas (carta, deck, compartilhar, início) são um `ScrollView` com tudo montado de uma vez.

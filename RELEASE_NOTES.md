@@ -1,7 +1,6 @@
-Segundo passo da versão 2: navegação nova por dentro.
+Terceiro passo da versão 2: marcar cartas ficou mais leve.
 
-- As telas continuam as mesmas. O que mudou foi o motor que leva de uma tela à outra (Expo Router), que prepara as abas e os atalhos da versão 2
-- Confira ao atualizar: as cinco abas, abrir uma carta e passar para a próxima, abrir um deck e um fichário, voltar com o botão do aparelho, compartilhar uma lista e gerar um proxy
-- Se alguma tela não abrir ou o botão voltar se comportar diferente, avise
-
-Continua valendo o que veio na 1.52.0: o código foi reorganizado em pastas por funcionalidade, sem mudar o que o app faz.
+- Cada toque em Tenho, Quero ou Troca gravava a coleção inteira na hora. Agora o app junta as mudanças e grava uma vez só, logo depois. O arquivo da coleção é o mesmo de antes, nada é convertido
+- Passar por cartas que o app já conhece na Buscar não refaz mais as contas da Coleção, do Início e dos decks
+- As abas que não estão na tela ficam paradas e só se atualizam quando você volta para elas
+- Confira ao atualizar: marque algumas cartas, feche o app pelos recentes, abra de novo e veja se as marcações ficaram
