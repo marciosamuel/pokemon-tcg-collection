@@ -23,7 +23,8 @@ export type Saved = { at: number; bytes: number };
 
 export type SlotStorage = {
   getItem: (name: string) => Promise<string | null>;
-  setItem: (name: string, value: string) => void;
+  /** `value` may be a function that writes the text: it is only called when the file is written. */
+  setItem: (name: string, value: string | (() => string)) => void;
   removeItem: (name: string) => Promise<void>;
   /** Writes right away what is waiting to be saved. */
   flush: () => Promise<void>;
@@ -60,7 +61,9 @@ export function slotStorage(
   delay = 300,
 ): SlotStorage {
   const seqs = new Map<string, number>();
-  const waiting = new Map<string, string>();
+  // What waits to be written. A function is turned into text at the moment of writing, so a burst
+  // of changes costs one serialization and not one per change.
+  const waiting = new Map<string, string | (() => string)>();
   const saved: Record<string, Saved> = {};
   const moved = new Set<string>();
   // Stores whose saved state was already read. Before that the app only holds its empty starting
@@ -82,7 +85,7 @@ export function slotStorage(
     chain = chain.then(async () => {
       for (const [name, value] of Array.from(waiting)) {
         try {
-          await writeOne(name, value);
+          await writeOne(name, typeof value === 'function' ? value() : value);
           // Something newer may have arrived while this was being written; it stays for the next turn.
           if (waiting.get(name) === value) waiting.delete(name);
         } catch (e) {

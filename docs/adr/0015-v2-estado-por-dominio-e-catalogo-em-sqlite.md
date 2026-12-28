@@ -26,3 +26,14 @@ Um store só guarda as cartas (dados da TCGdex), as cópias, os estados, os fich
 - É a mudança mais delicada da v2, porque toca na gravação. Exige a migração do ADR 0020, backup automático antes e confirmação no aparelho.
 - Os dados da pessoa não vão para o SQLite: os arquivos com dois slots já provaram resistir a gravação interrompida e são simples de levar no backup.
 - A exportação para a web (teste de tela) precisa do `expo-sqlite` na web ou de um catálogo em memória para o teste.
+
+## Nota de implementação (28/12/2026, v1.54.0)
+
+Primeiro passo, sem mudar o formato dos arquivos e portanto sem migração:
+
+- O estado só é serializado quando o arquivo é escrito (`lazyStorage` em `src/store/storage.ts`, 300 ms depois da última mudança ou quando o app sai da frente). Antes, cada mudança escolhia as cartas a guardar e serializava tudo. As cartas a guardar (`keptCards`) também são escolhidas só na hora de escrever.
+- `upsertCards` não troca o mapa de cartas quando o que chega não traz nada novo (`src/store/cardMerge.ts`). Passar por uma lista de cartas já conhecidas deixa de redesenhar as telas que leem as cartas.
+- As abas fora de vista ficam congeladas (`freezeOnBlur`) e só redesenham ao voltar.
+
+Ficam para depois de uma medição no aparelho, porque mexem na gravação e o ganho depende do tamanho real da coleção: um arquivo por domínio e o catálogo em SQLite. Com a serialização adiada, o custo de um toque já não depende do tamanho da coleção; se a medição mostrar que a escrita do arquivo inteiro ainda pesa, o passo seguinte é o arquivo por domínio, com a migração do ADR 0020.
+

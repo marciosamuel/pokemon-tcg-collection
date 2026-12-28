@@ -55,6 +55,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   assert((await early.getItem('store')) === '{"old":169}' && early.moved.has('store'), 'so the old place is still read, and marked as moved');
   early.setItem('store', '{"n":170}'); await early.flush();
   assert((await mk().getItem('store')) === '{"n":170}', 'and saves go through after it');
+  // A value given as a function is only turned into text when the file is written.
+  let calls = 0;
+  const lazy = mk();
+  await lazy.getItem('lazy');
+  for (let i = 1; i <= 50; i++) lazy.setItem('lazy', () => { calls++; return `{"n":${i}}`; });
+  await lazy.flush();
+  assert(calls === 1 && (await mk().getItem('lazy')) === '{"n":50}', 'fifty quick changes are serialized once, and the last one is written');
   const broken = slotStorage(disk, { getItem: async () => { throw new Error('row too big'); } }, (e) => errors.push(e.message), 5);
   files.clear();
   const failed = await broken.getItem('store').then(() => false, () => true);

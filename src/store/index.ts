@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
-import { appStorage } from './storage';
+import { lazyStorage } from './storage';
+import { addsNothing } from './cardMerge';
 import { isReady } from '../features/decks/deckState';
 import { wantAfterGain } from '../features/collection/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
@@ -84,12 +85,15 @@ export const useStore = create<Store>()(
 
       upsertCards: (cards) =>
         set((s) => {
-          const next = { ...s.cards };
+          let next: Record<string, Card> | null = null;
           for (const c of cards) {
-            const prev = next[c.id];
+            const prev = (next ?? s.cards)[c.id];
+            // A card that says nothing new changes nothing: the screens that read the cards stay as they are.
+            if (prev && addsNothing(prev, c)) continue;
+            next ??= { ...s.cards };
             next[c.id] = prev ? { ...prev, ...stripUndefined(c), detailed: prev.detailed || c.detailed } : c;
           }
-          return { cards: next };
+          return next ? { cards: next } : s;
         }),
 
       addOwned: (cardId, lang, delta) =>
@@ -274,9 +278,10 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'pokedeck-store-v1',
-      storage: createJSONStorage(() => appStorage),
+      // The cards worth keeping are picked when the file is written, not at every change.
+      storage: lazyStorage<PersistedData>((s) => ({ ...s, cards: keptCards(s) })),
       partialize: (s): PersistedData => ({
-        cards: keptCards(s),
+        cards: s.cards,
         owned: s.owned,
         states: s.states,
         lists: s.lists,

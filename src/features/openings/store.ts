@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { Lang, Opening, OpeningKind } from '../../types';
 import { pullsAfter } from './openings';
-import { appStorage } from '../../store/storage';
+import { lazyStorage } from '../../store/storage';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -31,7 +31,7 @@ export const useOpenings = create<OpeningsState>()(
     }),
     {
       name: 'pokedeck-openings-v1',
-      storage: createJSONStorage(() => appStorage),
+      storage: lazyStorage(),
       partialize: (s) => ({ openings: s.openings }),
     },
   ),

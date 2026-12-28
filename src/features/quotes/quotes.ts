@@ -1,8 +1,8 @@
 import { priceFor } from './ligaPage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { appStorage } from '../../store/storage';
+import { persist } from 'zustand/middleware';
+import { lazyStorage } from '../../store/storage';
 import type { Condition, Lang } from '../../types';
 import { cacheSet } from '../../data/cache';
 
@@ -100,7 +100,7 @@ export const useQuotes = create<QuoteState>()(
     }),
     {
       name: 'pokedeck-quotes-v1',
-      storage: createJSONStorage(() => appStorage),
+      storage: lazyStorage(),
       // Only the quotes are kept; what earlier versions stored about other stores is dropped.
       partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds, pages: s.pages }),
     },

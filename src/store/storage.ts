@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
-import type { StateStorage } from 'zustand/middleware';
+import type { PersistStorage, StateStorage, StorageValue } from 'zustand/middleware';
 import { slotStorage, type Disk, type Saved } from './disk';
 
 /** Files next to the app's own data: they stay through updates and have no size limit. */
@@ -34,6 +34,23 @@ const slots =
  * in the browser, where the app only runs for tests, the browser storage.
  */
 export const appStorage: StateStorage = slots ?? AsyncStorage;
+
+/**
+ * Storage for a persisted store that turns the state into text only when the file is written.
+ * The store hands over its state at every change; serializing it each time made a single tap
+ * cost as much as the whole collection. `prepare` trims the state right before it is written.
+ */
+export function lazyStorage<S>(prepare: (state: S) => S = (s) => s): PersistStorage<S> {
+  const text = (value: StorageValue<S>) => JSON.stringify({ ...value, state: prepare(value.state) });
+  return {
+    getItem: async (name) => {
+      const raw = await appStorage.getItem(name);
+      return raw ? (JSON.parse(raw) as StorageValue<S>) : null;
+    },
+    setItem: (name, value) => (slots ? slots.setItem(name, () => text(value)) : AsyncStorage.setItem(name, text(value))),
+    removeItem: (name) => appStorage.removeItem(name),
+  };
+}
 
 /** When a store was last written to the phone; nothing in the browser. */
 export const lastSaved = (name: string): Saved | undefined => slots?.saved[name];
