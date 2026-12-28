@@ -8,9 +8,11 @@ import {
   setsWithOfficialCount,
 } from '../api/tcgdex';
 import type { Card } from '../types';
+import { foilCard, onlyFoil } from './finishes';
 import type { ParsedLine } from './parseList';
+import { stampedCard } from './stamps';
 
-export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The stand-in named on the line, when it was found. */ temp?: Card | null };
+export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The card the print of the line is a finish or a stamp of. */ origin?: Card; /** The stand-in named on the line, when it was found. */ temp?: Card | null };
 
 const BASIC_ENERGY: Record<string, string> = {
   G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy',
@@ -21,7 +23,27 @@ function cleanName(name: string): string {
   return name.replace(/\{([GRWLPFDMY])\}/g, (_, t: string) => BASIC_ENERGY[t] ?? t).trim();
 }
 
+/**
+ * The print a line names after its card: "(reverse)", "(foil)", "(selo: 1st Edition)". Each is a card
+ * of its own that points to the card found. Foil of a card printed only in foil is the card itself.
+ */
+export function printOf(card: Card, line: Pick<ParsedLine, 'finish' | 'stamp'>): Card {
+  if (line.stamp) {
+    const stamped = stampedCard(card, line.stamp, line.finish === 'holo');
+    return line.finish === 'reverse' ? { ...stamped, id: `${stamped.id}r`, foil: 'reverse' } : stamped;
+  }
+  if (!line.finish || (line.finish === 'holo' && onlyFoil(card))) return card;
+  return foilCard(card, line.finish);
+}
+
 export async function resolveLine(line: ParsedLine): Promise<Resolved> {
+  const found = await findLine(line);
+  if (!found.card) return found;
+  const card = printOf(found.card, line);
+  return card === found.card ? found : { ...found, card, origin: found.card };
+}
+
+async function findLine(line: ParsedLine): Promise<Resolved> {
   if (line.blank) return { line, card: null, approximate: false };
   const name = cleanName(line.name);
   if (line.code && line.number && line.code !== 'ENERGY') {
