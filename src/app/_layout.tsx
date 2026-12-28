@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
 import { alert, DialogHost, toast } from '../ui/Dialog';
+import { CardActionsHost } from '../features/cards/CardActions';
 import { useStore } from '../store';
 import { movedFromOldStorage, onSaveError } from '../store/storage';
 import { splitFoilCopies } from '../features/cards/finishes';
@@ -87,6 +88,7 @@ export default function RootLayout() {
         {/* Going to the previous card of a list slides the other way. */}
         <Stack.Screen name="card" options={({ route }) => ({ animationTypeForReplace: String((route.params as { dir?: unknown } | undefined)?.dir) === '-1' ? 'pop' : 'push' })} />
       </Stack>
+      <CardActionsHost />
       <DialogHost />
     </ThemeProvider>
   );

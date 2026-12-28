@@ -1,15 +1,15 @@
 import { isReady } from '../decks/deckState';
 import * as Clipboard from 'expo-clipboard';
-import { Platform, Vibration } from 'react-native';
-import { useQuotes } from '../quotes/quotes';
-import { langForDb, type SetBrief } from '../../data/tcgdex';
+import type { SetBrief } from '../../data/tcgdex';
 import type { RootStackParamList } from '../../navigation';
-import { localName, localSetName } from '../../data/local';
+import { localSetName } from '../../data/local';
 import { useOpenings } from '../openings/store';
 import { useStore } from '../../store';
 import type { Card, Deck, Lang, UserList } from '../../types';
-import { cardCode, exportTcgLive, fmtBRL } from '../../lib/format';
+import { exportTcgLive } from '../../lib/format';
 import { alert, menu, toast, type DialogAction } from '../../ui/Dialog';
+import { thud } from '../../ui/haptics';
+import { openCardActions } from './CardActions';
 
 // Only what the menus use, so the navigation object of any screen fits.
 type Route = { [K in keyof RootStackParamList]: [K, RootStackParamList[K]] }[keyof RootStackParamList];
@@ -17,89 +17,15 @@ type Nav = { navigate: (...args: Route) => void };
 
 /** A short buzz that tells a long press was taken. */
 export function haptic() {
-  if (Platform.OS === 'android') Vibration.vibrate(12);
+  thud();
 }
 
 /**
- * The shortcuts behind a long press on a card: mark it as owned, wanted or for trade and put it in
- * a deck without opening the card page.
+ * What a long press on a card opens: the sheet of actions of the card, the same in every screen.
+ * `extra` brings what only makes sense where the card was pressed.
  */
 export function cardQuickMenu(card: Card, openCard: () => void, extra: DialogAction[] = [], asLang?: Lang) {
-  haptic();
-  const s = useStore.getState();
-  const name = localName(card);
-  // A copy is marked in the language asked for, or the one of the card's database, or the usual one.
-  const lang = asLang ?? langForDb(card.db) ?? s.settings.defaultLang;
-  const mine = Object.values(s.owned).filter((o) => o.cardId === card.id && o.qty > 0);
-  const have = mine.reduce((a, o) => a + o.qty, 0);
-  const want = s.states[card.id]?.want ?? 0;
-  // Copies come off, and go to the trade pile, from the default language first.
-  const from = mine.find((o) => o.lang === lang) ?? mine[0];
-  const free = mine.find((o) => o.qty > o.trade);
-  const actions: DialogAction[] = [
-    {
-      text: have ? `Tenho mais 1 (${lang})` : `Marcar como Tenho (${lang})`,
-      icon: 'plus',
-      onPress: () => {
-        useStore.getState().upsertCards([card]);
-        useStore.getState().addOwned(card.id, lang, 1);
-        toast(want ? `${name}: tenho ${have + 1}, quero ${want - 1}` : `${name}: tenho ${have + 1}`);
-      },
-    },
-  ];
-  if (from)
-    actions.push({
-      text: 'Tirar 1 de Tenho',
-      icon: 'minus',
-      onPress: () => {
-        useStore.getState().addOwned(card.id, from.lang, -1);
-        toast(`${name}: tenho ${have - 1}`);
-      },
-    });
-  actions.push({
-    text: want ? 'Tirar de Quero' : 'Pôr em Quero',
-    icon: 'search',
-    onPress: () => {
-      useStore.getState().upsertCards([card]);
-      useStore.getState().setWant(card.id, want ? 0 : 1);
-      toast(want ? `${name} saiu de Quero` : `${name} em Quero`);
-    },
-  });
-  if (free)
-    actions.push({
-      text: 'Pôr 1 para troca ou venda',
-      icon: 'share',
-      onPress: () => {
-        useStore.getState().addTrade(card.id, free.lang, 1);
-        toast(`${name}: 1 para troca ou venda`);
-      },
-    });
-  if (s.decks.some((d) => !isReady(d)))
-    actions.push({
-      text: 'Adicionar a um deck',
-      icon: 'decks',
-      onPress: () =>
-        menu(
-          `${name} em qual deck?`,
-          // A ready deck is locked, so only the ones being tested are offered.
-          useStore.getState().decks.filter((d) => !isReady(d)).map((d) => ({
-            text: d.name,
-            icon: 'decks' as const,
-            onPress: () => {
-              const cur = d.cards.find((c) => c.cardId === card.id)?.qty ?? 0;
-              useStore.getState().upsertCards([card]);
-              useStore.getState().setDeckQty(d.id, card.id, cur + 1);
-              toast(`${name}: ${cur + 1} em ${d.name}`);
-            },
-          })),
-        ),
-    });
-  // What only makes sense where the card was pressed (a pocket of a binder, a line of a deck).
-  actions.push(...extra);
-  actions.push({ text: 'Abrir a carta', icon: 'chevron', onPress: openCard });
-  // The price kept from Liga, when the card has one.
-  const brl = useQuotes.getState().liga[card.id]?.brl;
-  menu(name, actions, `${cardCode(card)}${have ? ` · tenho ${have}` : ''}${brl ? ` · ${fmtBRL(brl)}` : ''}`);
+  openCardActions(card, openCard, extra, asLang);
 }
 
 /** Long press on a binder, wherever it is listed. */

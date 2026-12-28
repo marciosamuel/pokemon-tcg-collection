@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { Icon } from '../../ui/Icon';
 import { alert } from '../../ui/Dialog';
-import { Body, Button, CardImage, Card_, Chip, Empty, H2, Muted, Screen, Title, toast } from '../../ui/ui';
+import { Body, Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
 import { useOwnedIndex } from '../../hooks';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -75,9 +75,12 @@ export function ScanScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 40, gap: 16 }}>
-        <View>
-          <Title>Escanear</Title>
-          <Muted>Fotografe a carta inteira, com o rodapé bem visível.</Muted>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <IconButton icon="back" label="Voltar" onPress={() => nav.goBack()} />
+          <View style={{ flex: 1 }}>
+            <Title>Escanear</Title>
+            <Muted>Fotografe a carta inteira, com o rodapé bem visível.</Muted>
+          </View>
         </View>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -194,6 +194,8 @@ export type Settings = {
   player?: { name?: string; id?: string; birth?: string; division?: 'Junior' | 'Senior' | 'Masters' };
   /** Foil copies counted inside a card were moved to the cards of their finish. */
   foilsSplit?: boolean;
+  /** Set once the person saw where things went in version 2. */
+  seenV2?: boolean;
 };
 
 export type Layout = 'grid' | 'list';

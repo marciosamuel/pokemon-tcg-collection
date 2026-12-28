@@ -1,6 +1,9 @@
-Terceiro passo da versão 2: marcar cartas ficou mais leve.
+Pokédeck 2.0: navegação e Início novos.
 
-- Cada toque em Tenho, Quero ou Troca gravava a coleção inteira na hora. Agora o app junta as mudanças e grava uma vez só, logo depois. O arquivo da coleção é o mesmo de antes, nada é convertido
-- Passar por cartas que o app já conhece na Buscar não refaz mais as contas da Coleção, do Início e dos decks
-- As abas que não estão na tela ficam paradas e só se atualizam quando você volta para elas
-- Confira ao atualizar: marque algumas cartas, feche o app pelos recentes, abra de novo e veja se as marcações ficaram
+- Abas novas: Início, Coleção, Buscar, Decks e Fichários. Os fichários ganharam aba própria
+- Início virou painel: valor da coleção na Liga, cartas sem cotação, o que falta para os decks, o que está para troca e o que você procura
+- Segurar uma carta abre uma folha só, igual em todo o app: Tenho, Quero, Troca, deck, fichário, cotar e enviar
+- Ao tirar uma carta de um deck ou de um fichário aparece "Desfazer" por alguns segundos
+- Escanear saiu da barra e ficou como atalho no Início
+- A troca de abas voltou a ser leve: tirei um ajuste da 1.54.0 que deixava a navegação lenta
+- Suas cartas, decks e fichários são os mesmos. Na primeira abertura aparece uma tela curta com o que mudou de lugar

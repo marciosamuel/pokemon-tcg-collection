@@ -21,3 +21,11 @@ A identidade aprovada (azul-noite, amarelo, cores dos tipos) vale. O que falta �
 - As telas ficam coerentes e uma mudança de visual passa a ser feita num lugar só.
 - A fase de design reescreve o desenho de todas as telas; por isso vem depois da reorganização (ADR 0013), quando as telas já são pequenas.
 - Entra o `expo-haptics`.
+
+## Nota de implementação (28/12/2026, v2.0.0)
+
+- Tokens em `src/ui/tokens.ts` (espaço, raio, tamanhos de texto, alvo de toque, margem de tela). As telas novas da 2.0.0 (Início, folha de ações, "O que mudou de lugar") só usam esses valores; as demais migram quando forem redesenhadas.
+- Vibração em `src/ui/haptics.ts` (`expo-haptics`): leve ao marcar, média ao segurar.
+- Aviso com "Desfazer": `toastUndo` em `src/ui/Dialog.tsx`.
+- Fica para as versões seguintes: Deck, Fichário, Coleção e Buscar no desenho do protótipo, célula de carta única, esqueleto de carregamento e movimento.
+

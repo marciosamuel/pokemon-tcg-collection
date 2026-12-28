@@ -28,3 +28,16 @@ Pela ordem de uso (ver `funcionalidades.md`): elencar cartas, decks, cotar, busc
 - Menos lugares para procurar a mesma coisa; os usos principais a um ou dois toques.
 - Quem já usa o app vai encontrar coisas em outro lugar: a 2.0.0 abre com uma tela curta de "o que mudou de lugar".
 - Nenhuma funcionalidade é retirada sem decisão registrada; a lista de `funcionalidades.md` é conferida item por item.
+
+## Nota de implementação (28/12/2026, v2.0.0)
+
+Feito na 2.0.0:
+
+- Abas Início, Coleção, Buscar, Decks, Fichários. Escanear virou tela aberta por cima, com atalho no Início. O botão de escanear dentro do campo de busca chegou a ser feito e foi retirado antes de sair, a pedido de quem usa o app ("não uso muito essa funcionalidade").
+- Início como painel, no desenho do protótipo aprovado.
+- Folha única de ações da carta (`src/features/cards/CardActions.tsx`), aberta ao segurar a carta na Coleção, na Buscar e no fichário.
+- "Desfazer" ao tirar carta de deck e de fichário. As confirmações que ficaram são as de excluir e restaurar.
+- Tela "O que mudou de lugar", uma vez, para quem já tinha dados.
+
+Fica para as versões seguintes: marcar rápido em qualquer grade, busca única com expansões na mesma tela, montar deck com busca e deck juntos, um botão só de exportar e compartilhar por tela.
+
