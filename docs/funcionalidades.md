@@ -1,6 +1,6 @@
-# Funcionalidades do Pokédeck (v1.47.1)
+# Funcionalidades do Pokédeck (v1.52.0)
 
-Levantamento feito no código em 28/12/2026. Cada item diz o que a pessoa consegue fazer e onde isso mora no código. Três mudanças estavam em andamento em outras frentes nesse dia e ainda não estão aqui: decks "Pronto" e "Em teste" (1.48.0), visão em grade e Coleção por edição, e exportação da lista oficial de torneio. Elas entram nesta lista quando chegarem à `main`.
+Levantamento feito no código em 28/12/2026, na versão 1.47.1, e atualizado no mesmo dia com o que entrou até a 1.51.0. Cada item diz o que a pessoa consegue fazer e onde isso mora no código.
 
 Ordem de importância para quem usa o app, que guia a v2:
 
@@ -35,6 +35,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Linha de tipos para filtrar com um toque.
 - Ordenar e filtrar: idioma da cópia, expansão, marca de regulação, e os filtros de carta da seção 5.
 - Agrupar por expansão, com progresso de cada uma.
+- Coleção por edição (1.51.0): ver todas as cartas ou a lista das edições de onde elas vêm, cada edição abrindo as suas cartas.
 - Preço da cotação na miniatura; marcadores de Tenho, Troca e Quero sobre a carta; energia básica normal aparece como "∞".
 - Segurar uma carta abre atalhos: abrir a carta, +1 Tenho, tirar 1, pôr 1 para troca ou venda, adicionar a um deck, fichários (`quickMenu.ts`).
 - Exportar o que está na tela: lista simples, lista com idioma, estado e preço, formato da Compra por Lista da Liga, planilha CSV, imagem e mensagem para o WhatsApp. Dá para escolher só algumas cartas.
@@ -63,7 +64,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Modos com destino: montar deck (bandeja do deck à vista, um toque põe, um toque tira, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
 
-## 6. Escanear (`ScanScreen`, `utils/scan.ts`)
+## 6. Escanear (`ScanScreen`, `scan.ts`)
 
 - Foto pela câmera ou da galeria; o app lê o rodapé da carta (OCR no aparelho) e procura pela numeração e pelo nome.
 - Mostra o melhor resultado e as alternativas, com +1 Tenho, +1 Quero e +1 Troca, no idioma escolhido.
@@ -81,6 +82,10 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Exportar: copiar para o TCG Live; copiar a lista com o nome e a configuração do deck (ida e volta por arquivo).
 - Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
 - Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy.
+- Deck Pronto ou Em teste (1.48.0, `deckState.ts`): o deck Pronto trava a lista e ocupa as cópias; o Em teste é livre. As cartas mostram quantas cópias estão em uso em decks prontos e em teste.
+- Decks favoritos (1.48.1): estrela no deck, favoritos primeiro e filtro na aba Decks.
+- Lista de torneio (1.50.0, `TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`): dados do jogador guardados em Ajustes, a lista como mensagem com coleção e número de cada carta, PDF A4 simples e a ficha oficial Play! Pokémon preenchida, para enviar ou imprimir.
+- Lista ou grade (1.51.0): Decks, Fichários, Faltantes dos decks e Séries têm um botão que troca entre lista e grade, e cada tela guarda a escolha.
 - Lista de torneio (`TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`, `deckListFormImage.ts`): dados do jogador guardados nos ajustes (nome, Player ID, nascimento, divisão pelo ano de nascimento); a lista em texto com coleção e número de cada edição (enviar ou copiar); a ficha de lista de deck do Play! Pokémon da temporada 2026 preenchida por cima da figura da ficha (coleção, número e marca de regulação só nos Pokémon; lista maior que as linhas da ficha sai mais apertada); PDF simples em A4 com todas as cartas. Ficha e PDF podem ser enviados ou impressos. Avisa deck sem 60 cartas, carta fora do Standard e Pokémon sem marca de regulação.
 
 ## 8. Fichários (`ListsScreen`, `BinderScreen`, `Cover.tsx`)
@@ -121,13 +126,14 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Tirar, repetir e trocar a arte de cada carta antes de gerar o PDF.
 - Entradas: deck inteiro, faltantes de um deck, faltantes de todos os decks, faltantes de um fichário, lista do compartilhar.
 
-## 12. Cotação (`LigaQuoteScreen`, `QuoteAllScreen`, `LigaAuto.tsx`, `ligaPage.ts`, `api/quotes.ts`)
+## 12. Cotação (`LigaQuoteScreen`, `QuoteAllScreen`, `LigaAuto.tsx`, `ligaPage.ts`, `quotes.ts`)
 
 - O app abre a página da carta na Liga Pokémon dentro dele e lê os preços: por estado e por acabamento, com mínimo, médio e máximo.
 - Cotar em fila as cartas sem cotação, uma após a outra, com a tela ligada e pausa quando o aparelho bloqueia.
 - Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
+- A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).
 
 ## 13. Abrir booster (`OpeningsScreen`, `OpeningScreen`)
 

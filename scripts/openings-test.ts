@@ -1,6 +1,6 @@
 // Checks of what an opening gave back.
 // Run: npx tsx scripts/openings-test.ts
-import { openingTotals, parseBRL, pullPrice, pullsAfter } from '../src/utils/openings';
+import { openingTotals, parseBRL, pullPrice, pullsAfter } from '../src/features/openings/openings';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

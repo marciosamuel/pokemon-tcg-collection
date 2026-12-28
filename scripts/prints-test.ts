@@ -1,8 +1,8 @@
 // Checks of the print marks a list line may carry: "(reverse)", "(foil)", "(selo: 1st Edition)".
 // Run: npx tsx scripts/prints-test.ts
 import type { Card } from '../src/types';
-import { parseList } from '../src/utils/parseList';
-import { printOf } from '../src/utils/resolve';
+import { parseList } from '../src/features/import/parseList';
+import { printOf } from '../src/features/import/resolve';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

@@ -1,12 +1,12 @@
 // Checks of the look a binder or deck file carries (color, cover, model, sleeves, page titles) and of the way back.
 // Run: npx tsx scripts/listfile-test.ts
 import type { Card, Deck, UserList } from '../src/types';
-import { binderConfig, binderHeader, cardLine, configSummary, deckConfig, deckHeader, printMark } from '../src/utils/listFile';
-import { parseList } from '../src/utils/parseList';
-import { printOf } from '../src/utils/resolve';
-import { extraPrints, printLabel, secondReverse } from '../src/utils/finishes';
-import { imageCandidates, ptcgioSet } from '../src/api/tcgdex';
-import { pickImage, wikiTitles } from '../src/api/wikiImage';
+import { binderConfig, binderHeader, cardLine, configSummary, deckConfig, deckHeader, printMark } from '../src/features/import/listFile';
+import { parseList } from '../src/features/import/parseList';
+import { printOf } from '../src/features/import/resolve';
+import { extraPrints, printLabel, secondReverse } from '../src/features/cards/finishes';
+import { imageCandidates, ptcgioSet } from '../src/data/tcgdex';
+import { pickImage, wikiTitles } from '../src/data/wikiImage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

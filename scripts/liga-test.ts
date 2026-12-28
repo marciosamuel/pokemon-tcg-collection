@@ -1,10 +1,10 @@
 // Checks of the names Liga Pokémon is asked for and of the numberings kept per card.
 // Run: npx tsx scripts/liga-test.ts
 import type { Owned } from '../src/types';
-import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/utils/format';
-import { strayPrints } from '../src/utils/prints';
+import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/lib/format';
+import { strayPrints } from '../src/features/cards/prints';
 import { readFileSync } from 'node:fs';
-import { ligaPageToKeep, ligaSummary, offerLang, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/utils/ligaPage';
+import { ligaPageToKeep, ligaSummary, offerLang, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {

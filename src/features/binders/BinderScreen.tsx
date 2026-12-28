@@ -1,0 +1,690 @@
+import * as Clipboard from 'expo-clipboard';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { menu } from '../../ui/Dialog';
+import { cardQuickMenu, haptic } from '../cards/quickMenu';
+import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
+import { Icon, type IconName } from '../../ui/Icon';
+import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
+import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
+import type { StackProps } from '../../navigation';
+import { count } from '../../lib/format';
+import { binderHeader, cardLine } from '../import/listFile';
+import { localName } from '../../data/local';
+import { useStore } from '../../store';
+import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { SORT_LABELS } from '../cards/sort';
+
+/** `temp`: the card that sits in the pocket until the person has the one the pocket is for. */
+type Slot = { id: string; item?: BinderItem; temp?: BinderItem };
+
+export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
+  const p = usePalette();
+  const { width } = useWindowDimensions();
+  const { listId } = route.params;
+  const list = useStore((s) => s.lists.find((l) => l.id === listId));
+  const cards = useStore((s) => s.cards);
+  const { items, loading, error } = useBinderItems(list);
+  const [page, setPage] = useState(0);
+  const [showCover, setShowCover] = useState(false);
+  const [organize, setOrganize] = useState(false);
+  // Position (in `slots`) of the pocket picked to be moved.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  // The binder as it is meant to be: every pocket shows its own card, whatever sits in it today.
+  const [official, setOfficial] = useState(false);
+  const idx = useOwnedIndex();
+  // What a tap on a second pocket does while organizing.
+  const [mode, setMode] = useState<'move' | 'swap'>('move');
+  const insets = useSafeAreaInsets();
+  // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
+  const pos = useRef(new Animated.Value(0)).current;
+  const pageRef = useRef(0);
+  const dragFrom = useRef(0);
+  const pressX = useRef(0);
+  const live = useRef({ count: 0, width });
+
+  const pockets = list?.pockets ?? 9;
+  const cols = list?.columns ?? 3;
+  const manual = list?.sort === 'custom' ? list.order : undefined;
+  // Pockets in page order. A manual order may hold empty pockets ("blank:...") and the same card twice.
+  const slots = useMemo<Slot[]>(() => {
+    if (onlyMissing) return items.filter((i) => !i.owned).map((item) => ({ id: item.card.id, item }));
+    if (!manual?.length) return items.map((item) => ({ id: item.card.id, item }));
+    const by = new Map(items.map((i) => [i.card.id, i]));
+    const used = new Set<string>();
+    const out: Slot[] = [];
+    for (const id of manual) {
+      if (id.startsWith('blank:')) out.push({ id });
+      else if (by.has(id)) {
+        out.push({ id, item: by.get(id) });
+        used.add(id);
+      }
+    }
+    for (const item of items) if (!used.has(item.card.id)) out.push({ id: item.card.id, item });
+    return out;
+  }, [items, manual, onlyMissing]);
+  // The stand-in of each pocket that has one, with how many copies of it the person has.
+  const temps = useMemo(() => {
+    const out = new Map<string, BinderItem>();
+    for (const [id, tempId] of Object.entries(list?.temps ?? {})) {
+      const card = cards[tempId];
+      if (card) out.set(id, { card, owned: idx.get(tempId)?.qty ?? 0, want: 0 });
+    }
+    return out;
+  }, [list?.temps, cards, idx]);
+  /** What a pocket shows: its own card, or the stand-in while the person has that one and not the other. */
+  const shownIn = (slot: Slot): { item: BinderItem; temp: boolean } | undefined => {
+    if (!slot.item) return undefined;
+    const temp = temps.get(slot.id);
+    return !official && !onlyMissing && temp && temp.owned > 0 && !slot.item.owned ? { item: temp, temp: true } : { item: slot.item, temp: false };
+  };
+  const pages = useMemo(() => {
+    const out: { slot: Slot; index: number }[][] = [];
+    const all = slots.map((slot, index) => ({ slot, index }));
+    for (let i = 0; i < all.length; i += pockets) out.push(all.slice(i, i + pockets));
+    return out;
+  }, [slots, pockets]);
+
+  live.current = { count: pages.length, width };
+  const goTo = (i: number, animated = true) => {
+    const next = Math.max(0, Math.min(live.current.count - 1, i));
+    pageRef.current = next;
+    setPage(next);
+    if (animated) Animated.timing(pos, { toValue: next, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    else {
+      pos.stopAnimation();
+      pos.setValue(next);
+    }
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
+  // A sideways drag turns the page with the finger; up and down still scrolls the screen.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          dragFrom.current = pageRef.current;
+          pos.stopAnimation((v) => {
+            dragFrom.current = v;
+          });
+        },
+        onPanResponderMove: (_, g) => {
+          const { count, width: w } = live.current;
+          pos.setValue(Math.max(0, Math.min(count - 1, dragFrom.current - g.dx / w)));
+        },
+        onPanResponderRelease: (_, g) => {
+          const moved = -g.dx / live.current.width;
+          const at = dragFrom.current + moved;
+          // A short flick is enough; otherwise the page has to be about a quarter of the way.
+          const target = moved > 0.22 || g.vx < -0.35 ? Math.ceil(at) : moved < -0.22 || g.vx > 0.35 ? Math.floor(at) : Math.round(dragFrom.current);
+          goToRef.current(target);
+        },
+        onPanResponderTerminate: () => goToRef.current(Math.round(dragFrom.current)),
+      }),
+    [pos],
+  );
+
+  useEffect(() => {
+    // A page that no longer exists (cards taken out, filter switched on) falls back to the last one.
+    if (pages.length && page > pages.length - 1) goTo(pages.length - 1, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages.length]);
+
+  // Page titles follow the pages as they are; the filtered view has other pages, so it shows none.
+  const pageNames: Record<number, string> = (!onlyMissing && list?.pageNames) || {};
+  // The title being typed, with the page it is of: turning the page meanwhile must not move it to another one.
+  const [titleDraft, setTitleDraft] = useState<{ page: number; text: string } | null>(null);
+  const saveTitle = () => {
+    if (titleDraft === null || !list) return;
+    const next = { ...list.pageNames };
+    if (titleDraft.text.trim()) next[titleDraft.page] = titleDraft.text.trim();
+    else delete next[titleDraft.page];
+    useStore.getState().updateList(list.id, { pageNames: next });
+    setTitleDraft(null);
+  };
+
+  if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
+
+  const color = list.color || DEFAULT_COVER;
+  const fg = onColor(color);
+  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
+  const master = list.kind === 'master';
+  const owned = items.filter((i) => i.owned > 0).length;
+  const missing = items.filter((i) => !i.owned);
+  const pct = items.length ? owned / items.length : 0;
+  const gap = cols >= 4 ? 6 : 8;
+  const pocketW = Math.floor((width - 40 - 26 - gap * (cols - 1)) / cols);
+  // Every page has the size of a full one, so the page underneath never shows around the edges.
+  const pageW = width - 40;
+  const pageRows = Math.max(1, Math.ceil(pockets / cols));
+  const pageH = Math.ceil(26 + pageRows * ((pocketW * 88) / 63) + (pageRows - 1) * gap);
+  const sort = list.sort ?? (master ? 'number' : 'pokedex');
+  const ok = chip('green', p);
+  const miss = chip('blue', p);
+  const hold_ = chip('orange', p);
+  // Pockets where a stand-in is sitting today.
+  const standing = items.filter((i) => !i.owned && (temps.get(i.card.id)?.owned ?? 0) > 0).length;
+
+  // A press that travelled sideways was a page being turned, not a tap on the pocket.
+  const pressIn = (e: GestureResponderEvent) => {
+    pressX.current = e.nativeEvent.pageX;
+  };
+  const isTap = (e: GestureResponderEvent) => !(Math.abs((e.nativeEvent.pageX ?? pressX.current) - pressX.current) > 8);
+
+  const ids = () => slots.map((sl) => sl.id);
+  // The cards in the order of the pockets, for the card page to go from one to the next.
+  const around = () => Array.from(new Set(slots.filter((sl) => sl.item).map((sl) => sl.item!.card.id)));
+  const saveOrder = (order: string[]) => useStore.getState().arrangeList(list.id, order);
+  const blankId = () => `blank:${Date.now().toString(36)}`;
+  const nameOf = (slot: Slot) => (slot.item ? localName(slot.item.card) : 'Bolso vago');
+
+  const tap = (slot: Slot, index: number) => {
+    if (!organize) {
+      const shown = shownIn(slot);
+      // A stand-in is not one of the cards of the binder, so its page opens alone.
+      if (shown?.temp) navigation.navigate('Card', { cardId: shown.item.card.id });
+      else if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id, around: around() });
+      // An empty pocket asks for a card.
+      else if (!master) placeCard(index);
+      return;
+    }
+    if (picked === null) return setPicked(index);
+    if (picked !== index) {
+      const order = ids();
+      if (mode === 'swap') {
+        [order[picked], order[index]] = [order[index], order[picked]];
+        toast('Bolsos trocados de lugar');
+      } else {
+        // The picked pocket goes to the tapped position and the ones in between shift.
+        const [moved] = order.splice(picked, 1);
+        order.splice(index, 0, moved);
+        toast('Bolso movido');
+      }
+      saveOrder(order);
+    }
+    setPicked(null);
+  };
+
+  const addBlank = (at: number) => {
+    const order = ids();
+    order.splice(at, 0, blankId());
+    saveOrder(order);
+    setPicked(null);
+  };
+
+  const removeAt = (index: number, leaveBlank: boolean) => {
+    const order = ids();
+    if (leaveBlank) order[index] = blankId();
+    else order.splice(index, 1);
+    saveOrder(order);
+    setPicked(null);
+  };
+
+  const removeBlank = (index: number) => removeAt(index, false);
+
+  /** Take a card out of the binder: its pocket either stays empty or closes up. */
+  const removeCard = (slot: Slot, index: number) =>
+    menu(`Tirar ${nameOf(slot)} do fichário?`, [
+      { text: 'Tirar e deixar o bolso vago', icon: 'trash', onPress: () => removeAt(index, true) },
+      { text: 'Tirar e puxar as seguintes', icon: 'trash', style: 'destructive', onPress: () => removeAt(index, false) },
+    ], 'A carta continua na sua coleção.');
+
+  /** Pick a card in the search for this exact pocket. */
+  const placeCard = (index: number) => {
+    // The search reads the saved order, so it has to be written out first.
+    saveOrder(ids());
+    setPicked(null);
+    navigation.navigate('Search', { listId: list.id, slot: index });
+  };
+
+  /** The binder as text, in the same format the import reads, to edit outside and bring back. */
+  const exportText = () => {
+    const out = binderHeader(list, cards);
+    slots.forEach((sl, i) => {
+      const title = pageNames[i / pockets];
+      if (i % pockets === 0) out.push('', `# Página ${i / pockets + 1}${title ? `: ${title}` : ''}`);
+      const temp = temps.get(sl.id);
+      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${cardLine(1, sl.item.card)}${temp ? ` (por enquanto: ${cardLine(1, temp.card).replace(/^1 /, '')})` : ''}` : '(vago)');
+    });
+    return out.join('\n');
+  };
+  /** Proxies of the cards the binder still waits for, in the order of the pockets, to fill them until the real ones come. */
+  const proxyMissing = () => {
+    const qty = new Map<string, number>();
+    for (const sl of slots) if (sl.item && !sl.item.owned) qty.set(sl.item.card.id, (qty.get(sl.item.card.id) ?? 0) + 1);
+    navigation.navigate('Proxy', { title: `Proxy ${list.name}`, items: Array.from(qty, ([cardId, n]) => ({ cardId, qty: n })) });
+  };
+  const copyList = async () => {
+    await Clipboard.setStringAsync(exportText());
+    toast('Lista do fichário copiada', true);
+  };
+
+  /** Long press on a pocket: the card shortcuts plus what can be done with that pocket. */
+  const hold = (slot: Slot, index: number) => {
+    if (organize) {
+      // While organizing, a long press only clears an empty pocket.
+      if (!slot.item) removeBlank(index);
+      return;
+    }
+    // The filtered view shows other positions, so pocket actions stay out of it.
+    const pocket = !onlyMissing;
+    const arrange = { text: 'Organizar a partir deste bolso', icon: 'move' as const, onPress: () => { setOrganize(true); setPicked(index); } };
+    if (!slot.item) {
+      haptic();
+      return menu(`Bolso vago · bolso ${index + 1}`, [
+        ...(!master ? [{ text: 'Pôr uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
+        { text: 'Tirar o bolso vago', icon: 'trash', onPress: () => removeBlank(index) },
+        arrange,
+      ]);
+    }
+    const card = slot.item.card;
+    const temp = temps.get(slot.id);
+    const pickTemp = () => navigation.navigate('Search', { listId: list.id, tempFor: card.id });
+    // The shortcuts are of the card the pocket is for; the stand-in has its own lines.
+    cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id, around: around() }), pocket
+      ? [
+          ...(!master
+            ? [
+                ...(temp
+                  ? [
+                      { text: `Ver a temporária: ${localName(temp.card)}`, icon: 'info' as const, onPress: () => navigation.navigate('Card', { cardId: temp.card.id }) },
+                      { text: 'Trocar a carta temporária', icon: 'repeat' as const, onPress: pickTemp },
+                      { text: 'Tirar a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária tirada do bolso'); } },
+                      {
+                        text: 'A temporária vira a oficial deste bolso',
+                        icon: 'check' as const,
+                        onPress: () => {
+                          useStore.getState().setTemp(list.id, card.id);
+                          saveOrder(ids().map((id) => (id === card.id ? temp.card.id : id)));
+                          toast(`${localName(temp.card)} agora é a carta oficial do bolso`, true);
+                        },
+                      },
+                    ]
+                  : [{ text: 'Pôr uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
+                { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
+                ...(list.coverCardId !== card.id
+                  ? [{ text: 'Pôr na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
+                  : []),
+                { text: 'Tirar do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
+              ]
+            : []),
+          arrange,
+        ]
+      : []);
+  };
+
+  const jump = () =>
+    menu(
+      'Ir para a página',
+      pages.map((pg, i) => {
+        const firstCard = pg.find((x) => x.slot.item)?.slot.item?.card;
+        const first = firstCard ? localName(firstCard) : undefined;
+        const title = pageNames[i] ?? first;
+        return { text: `Página ${i + 1}${title ? ` · ${title}` : ''}`, icon: i === page ? ('check' as const) : ('book' as const), onPress: () => goTo(i, false) };
+      }),
+    );
+
+  const HeaderBtn = ({ icon, label, onPress }: { icon: 'image' | 'edit' | 'plus'; label: string; onPress: () => void }) => (
+    <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={20} color={fg} />
+    </Pressable>
+  );
+
+  const PageBtn = ({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) => (
+    <Pressable
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, opacity: disabled ? 0.3 : 1 })}
+    >
+      <Icon name={icon} size={20} color={p.text} />
+    </Pressable>
+  );
+
+  const BarBtn = ({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) => (
+    <Pressable accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14, backgroundColor: pressed ? p.surface2 : 'transparent' })}>
+      <Icon name={icon} size={20} color={danger ? p.danger : p.text} />
+      <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: danger ? p.danger : p.text }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
+  const pickedSlot = picked !== null ? slots[picked] : undefined;
+  // The actions for the picked pocket, always within reach of the thumb.
+  const bar = organize ? (
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12, backgroundColor: p.surface, borderRadius: 20, borderWidth: 1, borderColor: p.border, padding: 6, gap: 2, elevation: 8 }}>
+      {pickedSlot && picked !== null ? (
+        <>
+          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: p.muted, paddingHorizontal: 10, paddingTop: 4 }}>
+            {nameOf(pickedSlot)} · bolso {picked + 1}
+          </Text>
+          <View style={{ flexDirection: 'row' }}>
+            {!master ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Pôr carta'} onPress={() => placeCard(picked)} /> : null}
+            <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
+            <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
+            {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
+            {!pickedSlot.item ? <BarBtn icon="trash" label="Tirar bolso" danger onPress={() => removeBlank(picked)} /> : !master ? <BarBtn icon="trash" label="Tirar" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
+          </View>
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          {!master ? <BarBtn icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
+          <BarBtn icon="plus" label="Bolso vago no fim" onPress={() => addBlank(slots.length)} />
+          <BarBtn icon="check" label="Concluir" onPress={() => setOrganize(false)} />
+        </View>
+      )}
+    </View>
+  ) : null;
+
+  const header = (
+    <View>
+      <CoverHeader
+        color={color}
+        card={list.coverCardId ? cards[list.coverCardId] : undefined}
+        sleeve={list.sleeve?.color}
+        eyebrow={master ? 'Fichário · Master set' : 'Fichário'}
+        title={list.name}
+        subtitle={`${master ? list.setName ?? 'Master set' : 'Personalizado'} · ${pockets} bolsos (${binderLabel(list)}) · ${SORT_LABELS[sort]}`}
+        onBack={() => navigation.goBack()}
+        right={
+          <>
+            <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
+            <HeaderBtn icon="edit" label="Editar fichário" onPress={() => navigation.navigate('ListEdit', { listId: list.id })} />
+            {!master ? <HeaderBtn icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
+          </>
+        }
+      >
+        <AccessoryLine items={[['book', list.binder], ['shield', list.sleeve]]} color={fg} />
+        <View style={{ gap: 6 }}>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: fg === '#FFFFFF' ? 'rgba(255,255,255,0.25)' : 'rgba(10,15,31,0.2)' }}>
+            <View style={{ height: 8, borderRadius: 4, width: `${Math.round(pct * 100)}%`, backgroundColor: fg === '#FFFFFF' ? '#FFD23F' : '#0A0F1F' }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>
+              {owned} de {count(items.length, 'carta', 'cartas')}
+            </Text>
+            <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{Math.round(pct * 100)}%</Text>
+          </View>
+        </View>
+      </CoverHeader>
+      <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
+          {standing ? <Chip label="Ver as oficiais" active={official} onPress={() => setOfficial(!official)} /> : null}
+          <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
+          {!master && !organize ? <Chip label="Importar lista" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} /> : null}
+        </View>
+        {!organize && pages.length ? (
+          <Muted style={{ fontSize: 12 }}>
+            Toque abre a carta. Segure um bolso para os atalhos.
+            {standing ? (official ? ' Você está vendo a carta oficial de cada bolso.' : ' A etiqueta Temporária marca o bolso que guarda outra carta até a oficial chegar.') : ''}
+          </Muted>
+        ) : null}
+        {organize ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Muted style={{ fontSize: 12 }}>Ao tocar no destino:</Muted>
+              <Chip label="Mover" active={mode === 'move'} onPress={() => setMode('move')} />
+              <Chip label="Trocar de lugar" active={mode === 'swap'} onPress={() => setMode('swap')} />
+            </View>
+            <TextInput
+              accessibilityLabel="Título da página"
+              placeholder={`Título da página ${page + 1} (ex.: Croconaw)`}
+              placeholderTextColor={p.muted}
+              value={titleDraft?.page === page ? titleDraft.text : pageNames[page] ?? ''}
+              onChangeText={(text) => setTitleDraft({ page, text })}
+              // Written once, when the typing is over: every save writes the whole collection.
+              onBlur={saveTitle}
+              onSubmitEditing={saveTitle}
+              returnKeyType="done"
+              style={{ height: 42, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 12, fontSize: 14 }}
+            />
+            <Muted>
+              {picked === null
+                ? 'Toque no bolso que quer mexer. As ações aparecem embaixo.'
+                : mode === 'move'
+                  ? 'Toque no destino: o bolso entra ali e os outros andam. Toque nele de novo para soltar.'
+                  : 'Toque em outro bolso para os dois trocarem de lugar. Toque nele de novo para soltar.'}
+            </Muted>
+          </View>
+        ) : null}
+        {pages.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <PageBtn icon="chevronLeft" label="Página anterior" disabled={page <= 0} onPress={() => goTo(page - 1)} />
+            <Pressable accessibilityLabel="Ir para a página" onPress={jump} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', minWidth: 150, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
+                Página {Math.min(page + 1, pages.length)} de {pages.length}
+              </Text>
+              {pageNames[page] ? (
+                <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: p.link, maxWidth: 220 }}>
+                  {pageNames[page]}
+                </Text>
+              ) : pages.length > 1 ? (
+                <Muted style={{ fontSize: 12 }}>Deslize para virar · toque para escolher</Muted>
+              ) : null}
+            </Pressable>
+            <PageBtn icon="chevron" label="Próxima página" disabled={page >= pages.length - 1} onPress={() => goTo(page + 1)} />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  const footer = (
+    <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 10 }}>
+      {/* The header already counts the cards: here only what is left, or that it is done. */}
+      {missing.length || owned ? (
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: missing.length ? miss.bg : ok.bg }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: missing.length ? miss.fg : ok.fg }}>
+              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) : '✓ Completo'}
+            </Text>
+          </View>
+          {standing ? (
+            <View style={{ marginLeft: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: hold_.bg }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: hold_.fg }}>{count(standing, 'bolso com temporária', 'bolsos com temporária')}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {missing.length ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button
+            label="Pedir as que faltam"
+            icon="share"
+            style={{ flex: 1 }}
+            onPress={() =>
+              navigation.navigate('Share', {
+                kind: 'want',
+                title: `Faltam no fichário ${list.name}`,
+                items: missing.map((m) => ({ cardId: m.card.id, qty: 1 })),
+              })
+            }
+          />
+          <Button
+            label="Faltantes → Quero"
+            icon="heart"
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={() => {
+              const { setWant, states } = useStore.getState();
+              for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
+              toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
+            }}
+          />
+        </View>
+      ) : null}
+      {missing.length && !onlyMissing ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Proxy das que faltam" icon="printer" variant="secondary" onPress={proxyMissing} />
+          <Muted style={{ fontSize: 12 }}>Folhas para imprimir e pôr no bolso até a carta de verdade chegar. Dá para tirar ou trocar a arte antes de gerar.</Muted>
+        </View>
+      ) : null}
+      {slots.length && !onlyMissing && !master ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Importar lista para este fichário" icon="download" variant="secondary" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
+          <Muted style={{ fontSize: 12 }}>Um arquivo com "# Fichário:" troca as cartas, as páginas, a capa e o nome pelos do arquivo. Uma lista simples entra depois das cartas que já estão aqui.</Muted>
+        </View>
+      ) : null}
+      {slots.length && !onlyMissing ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Copiar lista do fichário" icon="copy" variant="secondary" onPress={copyList} />
+          <Muted style={{ fontSize: 12 }}>No formato de Importar lista: dá para editar fora e importar de volta, que o fichário é atualizado.</Muted>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <Screen>
+      <FlatList
+        data={[0]}
+        keyExtractor={() => 'binder'}
+        contentContainerStyle={{ paddingBottom: organize ? 150 : 40 }}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        renderItem={() =>
+          loading ? (
+            <ActivityIndicator color={p.link} style={{ margin: 32 }} />
+          ) : error ? (
+            <Empty icon="alert" title="Não deu para carregar a expansão" text={error} />
+          ) : !pages.length ? (
+            <Empty icon="book" title={onlyMissing ? 'Nada faltando aqui' : 'Fichário vazio'} text={onlyMissing ? undefined : 'Adicione cartas pela busca, pelo scanner ou importando uma lista.'}>
+              {!master && !onlyMissing ? (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Button small label="Buscar cartas" icon="search" onPress={() => navigation.navigate('Search', { listId: list.id })} />
+                  <Button small variant="secondary" label="Importar" icon="download" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
+                </View>
+              ) : null}
+            </Empty>
+          ) : (
+            <View {...pan.panHandlers} style={{ marginTop: 12, marginHorizontal: 20, height: pageH }}>
+              {pages
+                .map((pg, pi) => ({ pg, pi }))
+                .filter(({ pi }) => Math.abs(pi - page) <= 2)
+                // Later pages first, so the page being turned is drawn over the one it uncovers.
+                .reverse()
+                .map(({ pg, pi }) => {
+                // Like a sheet in a binder: it turns on the left edge and uncovers the next page.
+                const turn = {
+                  opacity: pos.interpolate({ inputRange: [pi, pi + 0.92, pi + 1], outputRange: [1, 1, 0], extrapolate: 'clamp' }),
+                  transform: [
+                    { perspective: 1400 },
+                    { translateX: -pageW / 2 },
+                    { rotateY: pos.interpolate({ inputRange: [pi, pi + 1], outputRange: ['0deg', '-90deg'], extrapolate: 'clamp' }) },
+                    { translateX: pageW / 2 },
+                  ],
+                };
+                const shade = pos.interpolate({ inputRange: [pi - 1, pi, pi + 1], outputRange: [0.55, 0, 0.3], extrapolate: 'clamp' });
+                return (
+                <Animated.View key={`p${pi}`} pointerEvents={pi === page ? 'auto' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, top: 0 }, turn]}>
+                  <View style={{ height: pageH, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap, overflow: 'hidden' }}>
+                    {pg.map(({ slot, index }) => {
+                      const it = slot.item;
+                      if (!it) {
+                        return (
+                          <Pressable
+                            key={index}
+                            accessibilityLabel="Bolso vago"
+                            onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)}
+                            onLongPress={() => hold(slot, index)}
+                            delayLongPress={350}
+                            style={{
+                              width: pocketW,
+                              aspectRatio: 63 / 88,
+                              borderRadius: 6,
+                              borderWidth: picked === index ? 3 : 1.5,
+                              borderStyle: picked === index ? 'solid' : 'dashed',
+                              borderColor: picked === index ? p.accent : p.border,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {!master && !organize ? <Icon name="plus" size={14} color={p.muted} /> : null}
+                            <Text style={{ fontSize: 9, color: p.muted }}>vago</Text>
+                          </Pressable>
+                        );
+                      }
+                      const shown = shownIn(slot)!;
+                      if (shown.temp) {
+                        return (
+                          <Pressable key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                            <CardImage card={shown.item.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
+                            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
+                              <View style={{ backgroundColor: hold_.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: hold_.fg }}>
+                                <Text numberOfLines={1} style={{ fontSize: 8.5, fontWeight: '700', color: hold_.fg }}>
+                                  TEMPORÁRIA
+                                </Text>
+                              </View>
+                            </View>
+                          </Pressable>
+                        );
+                      }
+                      return (
+                      <Pressable key={index} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                        <View style={{ opacity: it.owned ? 1 : 0.32 }}>
+                          <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
+                        </View>
+                        {!it.owned ? (
+                          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
+                            <View style={{ backgroundColor: p.dark ? '#0A0F1F' : '#FFFFFF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: p.border }}>
+                              <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: '700', color: p.text }}>
+                                FALTA
+                              </Text>
+                            </View>
+                          </View>
+                        ) : it.owned > 1 ? (
+                          <View style={{ position: 'absolute', right: 3, top: 3, backgroundColor: '#0A0F1F', borderRadius: 999, paddingHorizontal: 5 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>{it.owned}</Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                      );
+                    })}
+                    {Array.from({ length: Math.max(0, pockets - pg.length) }).map((_, i) => (
+                      <Pressable
+                        key={`e${i}`}
+                        accessibilityLabel="Bolso livre"
+                        disabled={master || onlyMissing}
+                        // The pockets after the last card take the next card of the binder.
+                        onPress={() => navigation.navigate('Search', { listId: list.id })}
+                        style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.border, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        {!master && !onlyMissing ? <Icon name="plus" size={14} color={p.muted} /> : null}
+                      </Pressable>
+                    ))}
+                    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#050812', opacity: shade }} />
+                  </View>
+                </Animated.View>
+                );
+              })}
+            </View>
+          )
+        }
+      />
+      {bar}
+      <CoverPicker
+        visible={showCover}
+        onClose={() => setShowCover(false)}
+        color={color}
+        coverCardId={list.coverCardId}
+        cardIds={items.map((i) => i.card.id)}
+        onChange={(patch) => useStore.getState().updateList(list.id, patch)}
+        accessories={[
+          { key: 'binder', label: 'Fichário (marca e modelo)', placeholder: 'Ex.: Vault X Exo-Tec 12 bolsos', value: list.binder },
+          { key: 'sleeve', label: 'Shield / sleeve', placeholder: 'Ex.: Dragon Shield Perfect Fit', value: list.sleeve },
+        ]}
+        onAccessory={(key, value) => useStore.getState().updateList(list.id, key === 'binder' ? { binder: value } : { sleeve: value })}
+      />
+    </Screen>
+  );
+}
+
+export { Body };

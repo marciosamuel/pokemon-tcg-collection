@@ -1,8 +1,8 @@
 // Checks of the proxy sheet and of the deck cover: `npx tsx scripts/proxy-test.ts`.
 import assert from 'node:assert/strict';
 import type { Card } from '../src/types';
-import { deckCoverCards } from '../src/utils/deckCover';
-import { CARD_H, CARD_W, PAGE_H, PAGE_W, proxySheetHtml, sheetGeometry } from '../src/utils/proxySheet';
+import { deckCoverCards } from '../src/features/decks/deckCover';
+import { CARD_H, CARD_W, PAGE_H, PAGE_W, proxySheetHtml, sheetGeometry } from '../src/features/proxy/proxySheet';
 
 const imgs = Array.from({ length: 10 }, (_, i) => ({ src: `https://x/${i}.png`, rest: [], name: `Card "${i}"` }));
 const html = proxySheetHtml(imgs, 'Test');

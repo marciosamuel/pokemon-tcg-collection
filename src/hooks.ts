@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
-import { cardLangOf, useLocal } from './local';
-import { samePrints } from './api/samePrints';
-import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './api/tcgdex';
+import { cardLangOf, useLocal } from './data/local';
+import { samePrints } from './data/samePrints';
+import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './data/tcgdex';
 import type { Card, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
-import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './utils/cardFilters';
-import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './utils/deckNeeds';
-import { deckCounts, deckUsage } from './utils/deckState';
-import { ensureDetails } from './utils/details';
-import { needsDetail, sortCards } from './utils/sort';
-import { fold, hasText } from './utils/text';
+import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
+import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
+import { deckCounts, deckUsage } from './features/decks/deckState';
+import { ensureDetails } from './features/cards/details';
+import { needsDetail, sortCards } from './features/cards/sort';
+import { fold, hasText } from './lib/text';
 
 export function useGridWidth(columns = 3, padding = 20, gap = 12) {
   const { width } = useWindowDimensions();
@@ -53,7 +53,7 @@ export function usePlayPool() {
   return useMemo(() => playPool(idx, cards), [idx, cards]);
 }
 
-export { deckUsage, type DeckUse } from './utils/deckState';
+export { deckUsage, type DeckUse } from './features/decks/deckState';
 
 /** Copies of each card in use in the decks, for the mark over the card pictures. */
 export function useDeckCounts() {

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { Card, Category } from '../src/types';
-import { DECK_LIST_FORM } from '../src/utils/deckListFormImage';
-import { birthUS, byName, divisionOf, FORM, listTotal, maskDate, tournamentFormHtml, tournamentListHtml, tournamentRows, tournamentText, validBirth } from '../src/utils/tournament';
+import { DECK_LIST_FORM } from '../src/features/decks/deckListFormImage';
+import { birthUS, byName, divisionOf, FORM, listTotal, maskDate, tournamentFormHtml, tournamentListHtml, tournamentRows, tournamentText, validBirth } from '../src/features/decks/tournament';
 
 const card = (name: string, setCode: string, number: string, category: Category, regulationMark?: string, extra: Partial<Card> = {}): Card => ({ id: `${setCode}-${number}${extra.foil ?? ''}`, name, setId: setCode.toLowerCase(), setCode, number, category, regulationMark, ...extra });
 
