@@ -1,4 +1,5 @@
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router';
+import { useNavigation, useRoute } from '../../navigation';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
@@ -37,7 +38,7 @@ export function CollectionScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
-  const route = useRoute<RouteProp<TabParamList, 'Collection'>>();
+  const route = useRoute<'Collection'>();
   const [view, setView] = useState<ViewKey>(route.params?.view ?? 'all');
   // Shortcuts on the home screen open the collection already filtered.
   useEffect(() => {

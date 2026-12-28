@@ -1,0 +1,93 @@
+import { SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { refreshClassicCards } from '../data/tcgdex';
+import { useQuotes } from '../features/quotes/quotes';
+import { alert, DialogHost, toast } from '../ui/Dialog';
+import { useStore } from '../store';
+import { movedFromOldStorage, onSaveError } from '../store/storage';
+import { splitFoilCopies } from '../features/cards/finishes';
+import { strayPrints } from '../features/cards/prints';
+import { exportBackupZip } from '../features/settings/backup';
+import { strayIds } from '../features/collection/recover';
+import { usePalette } from '../ui/theme';
+
+// The splash stays until the title font is there, so no screen is drawn in the wrong font.
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const p = usePalette();
+  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_700Bold });
+  useEffect(() => {
+    // One-off repair of cards saved by older versions; it needs the set list, so it waits for the network.
+    const run = () =>
+      refreshClassicCards(Object.values(useStore.getState().cards))
+        .then((fixed) => fixed.length && useStore.getState().upsertCards(fixed))
+        .catch(() => undefined);
+    // The saved collection loads a moment after the app opens.
+    if (useStore.persist.hasHydrated()) run();
+    else return useStore.persist.onFinishHydration(() => void run());
+  }, []);
+  useEffect(() => {
+    // A save that fails is said out loud: the changes then live only while the app is open.
+    let last = 0;
+    return onSaveError((e) => {
+      if (Date.now() - last < 5 * 60 * 1000) return;
+      last = Date.now();
+      alert(
+        'Não consegui gravar a coleção',
+        `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
+        [
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Fechar', style: 'cancel' },
+        ],
+      );
+    });
+  }, []);
+  useEffect(() => {
+    // The first time this version opens, the collection comes from the place older versions kept
+    // it. It is written to its new files right away, and the cards that still have a quote but are
+    // not in it are offered on the home screen: older versions could lose a save without warning.
+    const run = () => {
+      if (!useStore.persist.hasHydrated() || !useQuotes.persist.hasHydrated()) return;
+      if (movedFromOldStorage(useQuotes.persist.getOptions().name ?? '')) useQuotes.setState({});
+      if (!useStore.getState().settings.foilsSplit) {
+        // Foil copies counted inside a card (version 1.32) become copies of the card of their finish.
+        const split = splitFoilCopies(useStore.getState().owned, useStore.getState().cards);
+        if (split) {
+          useStore.getState().upsertCards(split.cards);
+          useStore.setState((s) => ({
+            owned: split.owned,
+            states: { ...Object.fromEntries(split.cards.map((c) => [c.id, { want: 0, lists: [], addedAt: Date.now() }])), ...s.states },
+          }));
+        }
+        useStore.getState().setSettings({ foilsSplit: true });
+      }
+      if (!useStore.getState().settings.printsChecked) {
+        for (const id of strayPrints(useQuotes.getState().prints, useStore.getState().owned)) useQuotes.getState().setPrint(id);
+        useStore.getState().setSettings({ printsChecked: true });
+      }
+      if (!movedFromOldStorage(useStore.persist.getOptions().name ?? '')) return;
+      useStore.getState().setSettings(strayIds().length ? { strayNote: true } : {});
+    };
+    run();
+    const offs = [useStore.persist.onFinishHydration(run), useQuotes.persist.onFinishHydration(run)];
+    return () => offs.forEach((off) => off());
+  }, []);
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
+  const base = p.dark ? DarkTheme : DefaultTheme;
+  return (
+    <ThemeProvider value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.surface, text: p.text, border: p.border, primary: p.link } }}>
+      <StatusBar style={p.dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
+        <Stack.Screen name="(tabs)" />
+        {/* Going to the previous card of a list slides the other way. */}
+        <Stack.Screen name="card" options={({ route }) => ({ animationTypeForReplace: String((route.params as { dir?: unknown } | undefined)?.dir) === '-1' ? 'pop' : 'push' })} />
+      </Stack>
+      <DialogHost />
+    </ThemeProvider>
+  );
+}

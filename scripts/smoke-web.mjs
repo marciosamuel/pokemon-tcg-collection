@@ -300,7 +300,7 @@ await step('08-deck-import', async () => {
   await tap('Criar deck');
   await page.getByText('Adicionar cartas').waitFor();
 });
-await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await seen('Delta Reign').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
+await step('09-explore', async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar'); await seen('DLR · 2026 · 250 cartas').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Hydreigon').first().waitFor(); });
 await step('09b-search-focus', async () => {
   // The search field must keep focus when the list under it switches between sets and results.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar');
@@ -327,7 +327,7 @@ await step('09b-search-focus', async () => {
 });
 await step('09c-quick-mark', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Buscar'); await seen('Delta Reign').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Deino').first().waitFor();
+  await tap('Buscar'); await seen('DLR · 2026 · 250 cartas').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Deino').first().waitFor();
   await tap('Marcar rápido');
   await page.getByText('Toque soma 1 em Tenho. Segure para tirar 1.').waitFor();
   await tapSeen('Deino'); await tapSeen('Deino');

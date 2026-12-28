@@ -9,6 +9,7 @@ const [major, minor, patch] = version.split('.').map((n) => parseInt(n, 10) || 0
 const config: ExpoConfig = {
   name: 'Pokédeck',
   slug: 'pokedeck',
+  scheme: 'pokedeck',
   version,
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -25,7 +26,10 @@ const config: ExpoConfig = {
     permissions: ['android.permission.CAMERA', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.VIBRATE'],
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
   },
+  // The web build only serves the screen check: one page, no server.
+  web: { output: 'single' },
   plugins: [
+    'expo-router',
     'expo-image',
     'expo-font',
     'expo-sharing',

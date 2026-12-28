@@ -1,4 +1,5 @@
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router';
+import { useNavigation, useRoute } from '../../navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -72,7 +73,7 @@ export function ExploreScreen() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
-  const route = useRoute<RouteProp<RootStackParamList, 'Search'>>();
+  const route = useRoute<'Search'>();
   const deckId = route.params?.deckId;
   const inUse = useDeckCounts();
   const listId = route.params?.listId;
