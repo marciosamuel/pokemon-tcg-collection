@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ligaPageToKeep, sameLigaPage, useQuotes } from '../api/quotes';
-import { READ_PAGE, ligaPrintSearch } from '../components/LigaAuto';
+import { READ_PAGE, ligaPrintSearch, pageReport } from '../components/LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../components/ui';
 import { useLigaPrint } from '../liga';
 import { useLocalNames } from '../local';
@@ -52,11 +52,11 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const { text: page, url } = JSON.parse(e.nativeEvent.data) as { text?: string; url?: string };
+      const { text: page, url, offers } = JSON.parse(e.nativeEvent.data) as { text?: string; url?: string; offers?: string[] };
       if (url) here.current = url;
-      if (page) pageText.current = page;
+      if (page) pageText.current = pageReport(page, offers);
       // Only the prices of this finish: a foil and a normal copy are priced apart.
-      const prices = pricesFor(page ?? '', ligaFinish(card));
+      const prices = pricesFor(page ?? '', ligaFinish(card), offers);
       // From the cheapest up. An offer that tells its condition stands for the same value without one.
       const list = prices.filter((x) => x.cond || x.label || !prices.some((o) => o !== x && o.value === x.value));
       if (prices.length) setFound(list.sort((a, b) => a.value - b.value).slice(0, 30));
@@ -98,7 +98,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
             <Muted style={{ fontSize: 12 }}>Preços da página, do menor para o maior, com o estado de cada anúncio. Toque no que vale para a sua carta:</Muted>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
               {found.map((f, i) => (
-                <Chip key={`${f.value}-${i}`} color={f.cond && f.cond === wanted ? 'yellow' : 'green'} label={`${f.label ?? f.cond ?? ''} ${fmtBRL(f.value)}`.trim()} onPress={() => save(f.value, f.cond)} />
+                <Chip key={`${f.value}-${i}`} color={f.cond && f.cond === wanted ? 'yellow' : 'green'} label={`${f.label ?? [f.cond, f.lang].filter(Boolean).join(' ')} ${fmtBRL(f.value)}`.trim()} onPress={() => save(f.value, f.cond)} />
               ))}
             </ScrollView>
           </>

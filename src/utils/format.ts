@@ -1,4 +1,4 @@
-import { CONDITION_LABELS, FINISH_LABELS, type Card, type Category, type Condition, type Finish } from '../types';
+import { CONDITION_LABELS, FINISH_LABELS, type Card, type Category, type Condition, type Finish, type Lang } from '../types';
 import { printName } from './finishes';
 
 export const padNumber = (n: string) => (/^\d+$/.test(n) ? n.padStart(3, '0') : n);
@@ -154,7 +154,11 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
 export type PageFinish = 'normal' | 'holo' | 'reverse';
 /** The finish a card is looked up by at Liga: one of the page's, or "foil", any foil copy and the foil price. */
 export type LigaFinish = PageFinish | 'foil';
-export type PagePrice = { label?: string; cond?: Condition; finish?: PageFinish; value: number };
+/**
+ * `lang`: the language of the copy offered, when the page told it. `about`: the offer shows its price
+ * as a picture, and `value` is the next price written in a list sorted from the lowest (so at most that).
+ */
+export type PagePrice = { label?: string; cond?: Condition; finish?: PageFinish; lang?: Lang; about?: boolean; value: number };
 
 const finishIn = (row: string): PageFinish => (/reverse/i.test(row) ? 'reverse' : /\b(foil|holo|holofoil)\b/i.test(row) ? 'holo' : 'normal');
 
