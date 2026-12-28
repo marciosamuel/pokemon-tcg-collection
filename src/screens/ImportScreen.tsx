@@ -11,6 +11,7 @@ import { ownedIndex, useStore } from '../store';
 import { usePalette } from '../theme';
 import { LANGS, type Lang } from '../types';
 import { deckImportSummary, mergeDeckImport, type DeckImportMode } from '../utils/deckImport';
+import { printLabel } from '../utils/finishes';
 import { cardCode, count } from '../utils/format';
 import { parseList } from '../utils/parseList';
 import { resolveAll, type Resolved } from '../utils/resolve';
@@ -104,7 +105,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     setShowAll(false);
     setProgress([0, parsed.lines.length]);
     const out = await resolveAll(parsed.lines, (d, t) => setProgress([d, t]));
-    useStore.getState().upsertCards(out.map((r) => r.card).filter((c): c is NonNullable<typeof c> => !!c));
+    useStore.getState().upsertCards(out.flatMap((r) => [r.origin, r.card]).filter((c): c is NonNullable<typeof c> => !!c));
     setResolved(out);
     setProgress(null);
   };
@@ -302,7 +303,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   : binderMode === 'append'
                     ? 'As cartas do arquivo entram depois das que já estão no fichário, na ordem da lista.'
                     : 'As cartas entram no fichário e a ordem continua a que o fichário já usa.'}{' '}
-                Linhas "(vago)" viram bolso vazio e linhas com [x] entram em Tenho sem duplicar. "(por enquanto: Nome COD 12)" depois da carta põe uma temporária no bolso dela.
+                Linhas "(vago)" viram bolso vazio e linhas com [x] entram em Tenho sem duplicar. "(por enquanto: Nome COD 12)" depois da carta põe uma temporária no bolso dela. "(reverse)", "(foil)" ou "(selo: 1st Edition)" depois da carta escolhe essa versão dela.
               </Muted>
             </View>
           ) : null}
@@ -378,6 +379,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   <CardImage card={r.card!} style={{ width: 30, borderRadius: 4 }} />
                   <Body style={{ flex: 1 }} numberOfLines={1}>
                     {r.line.qty}x {r.card!.name}
+                    {printLabel(r.card!) ? ` · ${printLabel(r.card!)}` : ''}
                     {r.temp ? ` · por enquanto ${r.temp.name}` : r.line.temp ? ' · temporária não encontrada' : ''}
                   </Body>
                   <Muted>
