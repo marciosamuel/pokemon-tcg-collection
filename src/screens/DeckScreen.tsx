@@ -204,6 +204,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     menu(deck.name, [
       { text: 'Renomear', icon: 'edit', onPress: () => setEditing(true) },
       { text: 'Importar lista para este deck', icon: 'download', onPress: importList },
+      { text: 'Lista de torneio', icon: 'file', onPress: () => navigation.navigate('Tournament', { deckId: deck.id }) },
       {
         text: 'Duplicar',
         icon: 'decks',
@@ -455,6 +456,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             <View style={{ gap: 10, marginTop: 10 }}>
               <Button label="Copiar para o TCG Live" icon="copy" onPress={copyExport} />
               <Button label="Enviar lista" icon="share" variant="secondary" onPress={() => RNShare.share({ message: exportText })} />
+              <Button label="Lista de torneio" icon="file" variant="secondary" onPress={() => navigation.navigate('Tournament', { deckId: deck.id })} />
               {missing.length ? <Button label="Marcar faltantes como Tenho" icon="check" variant="secondary" onPress={markAllOwned} /> : null}
               {missing.length ? (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
