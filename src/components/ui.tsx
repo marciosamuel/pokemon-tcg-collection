@@ -14,12 +14,14 @@ import {
 } from 'react-native';
 import { useQuotes } from '../api/quotes';
 import { imageCandidates } from '../api/tcgdex';
+import { wikiImage } from '../api/wikiImage';
 import { useCardLang, useLocalName } from '../local';
 import { chip, onColor, typeColor, usePalette } from '../theme';
 import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../utils/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../utils/finishes';
 import { isBasicEnergy } from '../utils/cardFilters';
+import { stampShort } from '../utils/stamps';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
@@ -292,7 +294,7 @@ export function CardImage({
 }: {
   /** Name written in place of a picture that is missing; the card's own name when unset. */
   label?: string;
-  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'foil'>>;
+  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'foil' | 'setName' | 'stamp'>>;
   quality?: 'low' | 'high';
   /** Print language to show when there is an image for it. */
   lang?: string;
@@ -300,19 +302,19 @@ export function CardImage({
   onLoadEnd?: () => void;
 }) {
   const p = usePalette();
-  const { image, db, setId, setCode, number, serieId } = card;
+  const { image, db, setId, setCode, number, serieId, setName } = card;
   // Without a language asked for, the picture follows the language of the screen.
   const screenLang = useCardLang();
   const want = lang ?? screenLang;
   const artKey = `${want}:${setId ?? ''}`;
   const local = want !== 'EN' && !db && (localArt.get(artKey) ?? 0) > -3 ? want : undefined;
   const candidates = useMemo(
-    () => imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp', local),
-    [image, db, setId, setCode, number, serieId, quality, local],
+    () => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp', local),
+    [image, db, setId, setCode, number, serieId, setName, quality, local],
   );
   const english = useMemo(
-    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId }, quality, 'webp')),
-    [image, db, setId, setCode, number, serieId, quality],
+    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp')),
+    [image, db, setId, setCode, number, serieId, setName, quality],
   );
   const loaded = (url: string) => {
     if (local) {
@@ -325,9 +327,25 @@ export function CardImage({
   };
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
-  const src = candidates.find((u) => !failed[u]);
+  const direct = candidates.find((u) => !failed[u]);
+  // When every source failed, the wiki is asked for the picture of the card (McDonald's, Trainer Kits).
+  const [wiki, setWiki] = useState<string | undefined>();
+  const name = card.name;
+  useEffect(() => {
+    if (direct) return;
+    let alive = true;
+    setWiki(undefined);
+    wikiImage({ name, setName, number, db }, quality === 'high' ? 800 : 420).then((url) => alive && setWiki(url), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [direct, name, setName, number, db, quality]);
+  const src = direct ?? (wiki && !failed[wiki] ? wiki : undefined);
+  // The stamp is drawn to the size of the picture, which only a stamped print needs to know.
+  const [width, setWidth] = useState(0);
+  const stamp = card.stamp ? stampMark(card.stamp) : undefined;
   return (
-    <View style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
+    <View onLayout={stamp ? (e) => setWidth(e.nativeEvent.layout.width) : undefined} style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
       {src ? (
         <Image
           source={src}
@@ -341,6 +359,7 @@ export function CardImage({
         />
       ) : null}
       {src && card.foil ? <FoilSheen kind={card.foil} /> : null}
+      {src && stamp && width ? <StampMark mark={stamp} width={width} /> : null}
       {src ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd}>
           <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{label ?? card.name}</Text>
@@ -358,7 +377,7 @@ export function CardImage({
 function FoilSheen({ kind }: { kind: NonNullable<Card['foil']> }) {
   const holo = kind === 'holo';
   const bands = ['rgba(255,120,220,A)', 'rgba(120,220,255,A)', 'rgba(255,240,120,A)', 'rgba(150,255,170,A)'];
-  const alpha = holo ? 0.3 : 0.2;
+  const alpha = holo ? 0.34 : 0.26;
   return (
     <View
       pointerEvents="none"
@@ -371,6 +390,42 @@ function FoilSheen({ kind }: { kind: NonNullable<Card['foil']> }) {
         />
       ))}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${holo ? 0.08 : 0.05})` }]} />
+    </View>
+  );
+}
+
+/** What a stamp looks like on the picture: a short text and the colors of the real mark. */
+type Stamp = { text: string; bg: string; fg: string };
+
+/** "Prize Pack Series Nine" -> "PRIZE PACK 9" in gold; "1st Edition" -> "1ª EDIÇÃO" in black; a reverse pattern by its name. */
+export function stampMark(stamp: string): Stamp {
+  const short = stampShort(stamp);
+  if (/^prize pack/i.test(short)) return { text: short.toUpperCase(), bg: '#F2B705', fg: '#0A0F1F' };
+  if (/1st edition|1ª edi|primeira edi/i.test(stamp)) return { text: '1ª EDIÇÃO', bg: '#0A0F1F', fg: '#FFFFFF' };
+  if (/pr[eé][- ]?(release|lan[cç]amento)/i.test(stamp)) return { text: 'PRÉ-LANÇAMENTO', bg: '#D4283C', fg: '#FFFFFF' };
+  if (/^staff/i.test(stamp)) return { text: 'STAFF', bg: '#D4283C', fg: '#FFFFFF' };
+  if (/^reverse\b/i.test(stamp)) {
+    const what = stamp.replace(/^reverse\s*/i, '').trim();
+    return { text: (/^ball$/i.test(what) ? 'BOLA' : what).toUpperCase(), bg: '#FFFFFF', fg: '#D4283C' };
+  }
+  return { text: short.toUpperCase(), bg: '#C7CCD6', fg: '#0A0F1F' };
+}
+
+/**
+ * The stamp of a stamped print, drawn where the real one is printed: at the lower right corner of
+ * the art. The card databases have one picture for every print of a card, so the mark is what
+ * tells them apart at a glance. On a very small picture it is only a dot of the color of the stamp.
+ */
+function StampMark({ mark, width }: { mark: Stamp; width: number }) {
+  if (width < 56) {
+    return <View pointerEvents="none" style={{ position: 'absolute', right: '9%', top: '46%', width: Math.max(5, width * 0.14), aspectRatio: 1, borderRadius: 999, backgroundColor: mark.bg, borderWidth: 1, borderColor: mark.fg }} />;
+  }
+  const size = Math.max(5.5, Math.min(13, width * 0.062));
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', right: '8%', top: '45%', maxWidth: '70%', paddingHorizontal: size * 0.6, paddingVertical: size * 0.25, borderRadius: 999, backgroundColor: mark.bg, borderWidth: 1, borderColor: mark.fg, transform: [{ rotate: '-6deg' }] }}>
+      <Text numberOfLines={1} style={{ fontSize: size, lineHeight: size * 1.25, fontWeight: '800', letterSpacing: 0.3, color: mark.fg }}>
+        {mark.text}
+      </Text>
     </View>
   );
 }

@@ -621,10 +621,11 @@ await step('11b-binder-import', async () => {
   await page.getByText('Importar lista', { exact: true }).last().click();
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Pikachu\n# Bolsos: 2x2\n# Página 1\n[x] 1 Inkay DLR 60\n(vago)\n[ ] 1 Sableye DLR 62\n1 Naoexiste XYZ 999\n// row\n[x] 1 Umbreon DLR 63');
   await page.getByText('4 linhas reconhecidas · 4 cartas · 2 que tenho · 1 bolso vago').waitFor();
-  await tap('Criar fichário Pikachu');
+  // The binder of the file does not exist yet: it is made with the import, without another tap.
+  await seen('Novo fichário Pikachu').waitFor();
   await tap('Procurar cartas');
   await page.getByText('3 de 4 encontradas').waitFor({ timeout: 10000 });
-  await tap('Atualizar o fichário');
+  await tap('Criar o fichário');
   // The app's own dialog, which leads straight to the binder.
   await page.getByText('Importação concluída').waitFor();
   await tap('Abrir fichário');
@@ -680,7 +681,7 @@ await step('11e-blank-pocket', async () => {
 await step('11f-binder-round-trip', async () => {
   await tap('Copiar lista do fichário'); await seen('Lista do fichário copiada').waitFor();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  const want = '# Fichário: Pikachu\n# Bolsos: 2x2\n\n# Página 1\n[ ] 1 Sableye DLR 62\n[ ] 1 Murkrow MEG 67\n[x] 1 Inkay DLR 60\n(vago)\n\n# Página 2\n[x] 1 Umbreon DLR 63';
+  const want = '# Fichário: Pikachu\n# Bolsos: 2x2\n# Cor: #3B5BDB\n\n# Página 1\n[ ] 1 Sableye DLR 62\n[ ] 1 Murkrow MEG 67\n[x] 1 Inkay DLR 60\n(vago)\n\n# Página 2\n[x] 1 Umbreon DLR 63';
   if (text !== want) throw new Error('exported binder: ' + JSON.stringify(text));
   // Edited outside: Murkrow leaves, Umbreon comes first, and the file goes back in.
   const edited = '# Fichário: Pikachu\n# Bolsos: 2x2\n[x] 1 Umbreon DLR 63\n[ ] 1 Sableye DLR 62\n[x] 1 Inkay DLR 60';
@@ -870,9 +871,9 @@ await step('23-binder-temp', async () => {
   await page.getByText('Importar lista', { exact: true }).last().click();
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Reserva\n# Bolsos: 2x2\n1 Zoroark DLR 71 (por enquanto: Inkay DLR 60)\n1 Hydreigon MEG 73');
   await page.getByText('2 linhas reconhecidas · 2 cartas').waitFor();
-  await tap('Criar fichário Reserva'); await tap('Procurar cartas');
+  await tap('Procurar cartas');
   await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await seen('· por enquanto Inkay', false).waitFor(); await shot('23-import');
-  await tap('Atualizar o fichário'); await seen('1 bolso com carta temporária', false).waitFor(); await tap('Abrir fichário');
+  await tap('Criar o fichário'); await seen('1 bolso com carta temporária', false).waitFor(); await tap('Abrir fichário');
   await seen('Página 1 de 1').waitFor({ timeout: 8000 });
   const temp = page.getByLabel('Carta temporária no bolso de Zoroark').filter({ visible: true });
   await temp.waitFor(); await seen('TEMPORÁRIA').waitFor(); await seen('1 bolso com temporária').waitFor(); await seen('0 de 2 cartas').waitFor();
@@ -900,7 +901,7 @@ await step('24-binder-again', async () => {
   lines[0] += ' (por enquanto: Sableye MEG 73)';
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Reserva\n# Bolsos: 2x2\n' + lines.join('\n'));
   await page.getByText('27 linhas reconhecidas · 27 cartas').waitFor();
-  if (await page.getByText('Criar fichário Reserva').count()) throw new Error('the binder of step 23 should be there');
+  if (await page.getByText('Novo fichário Reserva').count()) throw new Error('the binder of step 23 should be there');
   await tap('Procurar cartas'); await page.getByText('27 de 27 encontradas').waitFor({ timeout: 15000 });
   const rows = () => page.getByText(/^1x /).filter({ visible: true }).count();
   if ((await rows()) !== 12) throw new Error('rows before asking for all: ' + (await rows()));
@@ -1331,6 +1332,45 @@ await step('37-price-on-cards', async () => {
   await page.getByLabel(/Cotação R\$\s2,40/).filter({ visible: true }).first().waitFor();
   await seen('Honchkrow').first().click({ delay: 600 });
   await seen('Abrir a carta').waitFor(); await seen(/· R\$\s2,40/).waitFor();
+});
+
+await step('38-binder-file-config', async () => {
+  // A binder file carries the look of the binder and the titles of its pages, and the binder is made by the import.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Sonhos\n# Bolsos: 2x2\n# Cor: #D4283C\n# Capa: Umbreon DLR 63\n# Modelo: Vault X Exo-Tec | #112233\n# Shield: Dragon Shield\n# Página 1: Linha do Inkay\n1 Inkay DLR 60\n1 Sableye DLR 62 (reverse)\n1 Zorua DLR 70\n(vago)\n# Página 2: Lobos\n1 Zoroark DLR 71');
+  await seen('Novo fichário Sonhos').waitFor();
+  await seen('O arquivo traz também: páginas de 2x2, cor, capa, modelo, shield e títulos de 2 páginas.').waitFor();
+  await tap('Procurar cartas'); await page.getByText('4 de 4 encontradas').waitFor({ timeout: 10000 }); await shot('38-import');
+  await tap('Criar o fichário'); await tap('Abrir fichário');
+  await seen('Página 1 de 2').waitFor({ timeout: 8000 }); await seen('Linha do Inkay').waitFor(); await seen('Vault X Exo-Tec', false).waitFor(); await shot('38-binder');
+  await page.getByLabel('Ir para a página').click(); await seen('Página 1 · Linha do Inkay').waitFor(); await tapSeen('Página 2 · Lobos'); await seen('Lobos').waitFor();
+  // The title of a page is typed while organizing.
+  await tap('Organizar');
+  const title = page.getByLabel('Título da página').filter({ visible: true });
+  await title.fill('Raposas'); await title.press('Enter');
+  await page.getByLabel('Concluir').click(); await seen('Raposas').waitFor();
+  // Everything goes out with the list, each card in its print, and reads back the same.
+  await tap('Copiar lista do fichário'); await seen('Lista do fichário copiada').waitFor();
+  const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('[x]', '[ ]');
+  const want = '# Fichário: Sonhos\n# Bolsos: 2x2\n# Cor: #D4283C\n# Capa: Umbreon DLR 63\n# Modelo: Vault X Exo-Tec | #112233\n# Shield: Dragon Shield | #0A0F1F\n\n# Página 1: Linha do Inkay\n[ ] 1 Inkay DLR 60\n[ ] 1 Sableye DLR 62 (reverse)\n[ ] 1 Zorua DLR 70\n(vago)\n\n# Página 2: Raposas\n[ ] 1 Zoroark DLR 71';
+  if (text !== want) throw new Error('exported binder: ' + JSON.stringify(text));
+  // Proxies of what the binder still waits for.
+  await tap('Proxy das que faltam'); await seen(/cartas? · 1 folha A4/).waitFor(); await shot('38-proxy');
+});
+
+await step('39-deck-file-config', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Configurado\n# Cor: #7A4A2B\n# Capa: Umbreon DLR 63\n# Estilo da capa: pokemon\n# Shield: Dragon Shield Matte | #D4283C\n# Deckbox: Boulder\n# Montado: não\n2 Inkay DLR 60\n1 Umbreon DLR 63');
+  await seen('O arquivo traz também: cor, capa, estilo da capa, shield, deckbox e não montado.').waitFor();
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Criar deck'); await seen('Configurado').waitFor(); await seen('Deck não montado').waitFor(); await shot('39-deck');
+  await page.getByLabel('Mais opções').filter({ visible: true }).last().click(); await tapSeen('Copiar lista com o nome do deck');
+  await seen('Lista copiada. Importar de volta atualiza este deck.').waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const head = '# Deck: Configurado\n# Cor: #7A4A2B\n# Capa: Umbreon DLR 63\n# Estilo da capa: pokemon\n# Shield: Dragon Shield Matte | #D4283C\n# Deckbox: Boulder | #0A0F1F\n# Montado: não\n\n';
+  if (!text.startsWith(head) || !text.includes('2 Inkay DLR 60')) throw new Error('exported deck: ' + JSON.stringify(text));
 });
 
 console.log(steps.join('\n'));
