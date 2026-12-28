@@ -1442,37 +1442,60 @@ await step('41-favorite-decks', async () => {
   await seen('Configurado').waitFor();
   if (await page.getByLabel('Deck importado', { exact: true }).filter({ visible: true }).count()) throw new Error('only favorites should be listed');
 });
-await step('42-grid-views', async () => {
+await step('43-grid-views', async () => {
   // Decks, binders, the cards the decks miss and the series can be seen as a grid, and the choice is kept.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).first().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
-  await shot('42-decks-grid');
+  await shot('43-decks-grid');
   await tap('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
-  await shot('42-needs-grid');
+  await shot('43-needs-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Gerenciar'); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
-  await shot('42-binders-grid');
+  await shot('43-binders-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Séries').waitFor(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click();
   await seen('2 expansões · você tem de', false).waitFor();
-  await shot('42-series-grid');
+  await shot('43-series-grid');
   // The choice survives a reload.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
 });
-await step('43-collection-by-edition', async () => {
+await step('44-collection-by-edition', async () => {
   // The collection as its editions: each one opens the cards of it, and the way back is on the screen.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Coleção'); await tapSeen('Por edição');
   await seen('Toque numa para ver as suas cartas dela', false).waitFor(); await seen('Delta Reign').waitFor();
-  await shot('43-editions');
+  await shot('44-editions');
   await tapSeen('Delta Reign'); await page.getByLabel('Voltar às edições').filter({ visible: true }).waitFor();
   await seen(/^DLR · /).waitFor();
-  await shot('43-edition-open');
+  await shot('44-edition-open');
   await page.getByLabel('Voltar às edições').filter({ visible: true }).click(); await seen('Toque numa para ver as suas cartas dela', false).waitFor();
   await tapSeen('Todas as cartas'); await seen('Toque abre a carta. Segure para os atalhos.').waitFor();
+});
+
+await step('42-tournament-list', async () => {
+  // The list a deck is registered with at a tournament: the player's data is kept, and the text names each print.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tapSeen('Configurado');
+  await tapSeen('Lista de torneio'); await seen('Seus dados').waitFor();
+  await seen('O deck tem 3 cartas. A lista de torneio precisa ter exatamente 60.', false).waitFor();
+  await page.getByPlaceholder('Nome do jogador').fill('Ash Ketchum');
+  await page.getByPlaceholder('Player ID').fill('12a34567');
+  await page.getByPlaceholder('Nascimento (DD/MM/AAAA)').fill('24122011');
+  if ((await page.getByPlaceholder('Nascimento (DD/MM/AAAA)').inputValue()) !== '24/12/2011') throw new Error('the date should get its slashes');
+  await seen('Divisão: Sênior', false).waitFor();
+  await tapSeen('Master'); await seen('Divisão: Master', false).waitFor();
+  await tapSeen('Copiar');
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const want = 'Lista de deck: Configurado\nJogador: Ash Ketchum\nPlayer ID: 1234567\nNascimento: 24/12/2011\nDivisão: Master\nFormato: Standard\n\nPokémon: 3\n2 Inkay DLR 60\n1 Umbreon DLR 63\n\nTotal Cards: 3';
+  if (text !== want) throw new Error('tournament text: ' + JSON.stringify(text));
+  await seen('Enviar ficha').waitFor(); await seen('Imprimir ficha').waitFor(); await seen('Enviar PDF').waitFor(); await seen('Imprimir PDF').waitFor();
+  // The data stays for the next deck.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tapSeen('Configurado'); await tapSeen('Lista de torneio');
+  await seen('Jogador: Ash Ketchum', false).waitFor();
 });
 
 console.log(steps.join('\n'));

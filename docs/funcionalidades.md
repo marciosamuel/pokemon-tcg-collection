@@ -15,7 +15,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 ## 1. Navegação
 
 - Barra de baixo com cinco abas: Início, Coleção, Escanear (botão central em destaque), Decks e Buscar. O botão voltar do Android retorna à aba anterior (`App.tsx`).
-- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, fichários, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas e abertura (`src/navigation.ts`).
+- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, fichários, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas e abertura (`src/navigation.ts`).
 - Tema claro, escuro ou o do sistema.
 
 ## 2. Início (`HomeScreen`)
@@ -81,6 +81,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Exportar: copiar para o TCG Live; copiar a lista com o nome e a configuração do deck (ida e volta por arquivo).
 - Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
 - Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy.
+- Lista de torneio (`TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`, `deckListFormImage.ts`): dados do jogador guardados nos ajustes (nome, Player ID, nascimento, divisão pelo ano de nascimento); a lista em texto com coleção e número de cada edição (enviar ou copiar); a ficha de lista de deck do Play! Pokémon da temporada 2026 preenchida por cima da figura da ficha (coleção, número e marca de regulação só nos Pokémon; lista maior que as linhas da ficha sai mais apertada); PDF simples em A4 com todas as cartas. Ficha e PDF podem ser enviados ou impressos. Avisa deck sem 60 cartas, carta fora do Standard e Pokémon sem marca de regulação.
 
 ## 8. Fichários (`ListsScreen`, `BinderScreen`, `Cover.tsx`)
 
