@@ -557,6 +557,21 @@ export function CardTile({
   );
 }
 
+/** Switches a screen between a grid of pictures and one row per item; the icon shows where a tap leads. */
+export function ViewToggle({ layout, onToggle }: { layout: 'grid' | 'list'; onToggle: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityLabel={layout === 'grid' ? 'Ver em lista' : 'Ver em grade'}
+      onPress={onToggle}
+      hitSlop={6}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
+    >
+      <Icon name={layout === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
+    </Pressable>
+  );
+}
+
 export function Empty({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: React.ReactNode }) {
   const p = usePalette();
   return (

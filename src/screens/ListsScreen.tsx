@@ -6,8 +6,9 @@ import { AccessoryLine, CoverPicker, CoverTile, DEFAULT_COVER, FeaturedCard } fr
 import { Icon } from '../components/Icon';
 import { alert } from '../components/Dialog';
 import { binderMenu } from '../components/quickMenu';
-import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title } from '../components/ui';
-import { binderLabel, useListProgress } from '../hooks';
+import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title, ViewToggle } from '../components/ui';
+import { binderLabel, useGridWidth, useLayout, useListProgress } from '../hooks';
+import { BinderTile } from './HomeScreen';
 import type { StackProps } from '../navigation';
 import { useLocalSetNames } from '../local';
 import { useStore } from '../store';
@@ -48,33 +49,44 @@ function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: (
 export function ListsScreen({ navigation }: StackProps<'Lists'>) {
   const insets = useSafeAreaInsets();
   const lists = useStore((s) => s.lists);
+  const [layout, toggleLayout] = useLayout('binders');
+  const grid = layout === 'grid';
+  const w = useGridWidth(2);
   return (
     <Screen>
       <FlatList
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 40 }}
         data={lists}
         keyExtractor={(l) => l.id}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        key={layout}
+        numColumns={grid ? 2 : 1}
+        columnWrapperStyle={grid ? { gap: 12 } : undefined}
+        ItemSeparatorComponent={() => <View style={{ height: grid ? 12 : 10 }} />}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
               <View style={{ flex: 1 }}>
                 <Title>Fichários</Title>
-                <Muted>Toque para abrir. Segure para mais opções.</Muted>
+                <Muted>{grid ? 'Toque para abrir. Segure para editar e mais opções.' : 'Toque para abrir. Segure para mais opções.'}</Muted>
               </View>
+              {lists.length ? <ViewToggle layout={layout} onToggle={toggleLayout} /> : null}
             </View>
             <Button label="Novo fichário" icon="plus" onPress={() => navigation.navigate('ListEdit', {})} />
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) =>
+          grid ? (
+            <BinderTile list={item} width={w} />
+          ) : (
           <ListRow
             list={item}
             onPress={() => navigation.navigate('Binder', { listId: item.id })}
             onEdit={() => navigation.navigate('ListEdit', { listId: item.id })}
             onHold={() => binderMenu(item, navigation)}
           />
-        )}
+          )
+        }
       />
     </Screen>
   );

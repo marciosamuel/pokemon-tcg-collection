@@ -1394,6 +1394,39 @@ await step('40-import-into-filled-binder', async () => {
   await seen('Página 1 de 2').waitFor({ timeout: 8000 }); await seen(/de 5 cartas/).waitFor();
 });
 
+await step('41-grid-views', async () => {
+  // Decks, binders, the cards the decks miss and the series can be seen as a grid, and the choice is kept.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor();
+  await page.getByLabel('Ver em grade').filter({ visible: true }).first().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
+  await shot('41-decks-grid');
+  await tap('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
+  await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
+  await shot('41-needs-grid');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Gerenciar'); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
+  await shot('41-binders-grid');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Buscar'); await seen('Séries').waitFor(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click();
+  await seen('2 expansões · você tem de', false).waitFor();
+  await shot('41-series-grid');
+  // The choice survives a reload.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
+});
+await step('42-collection-by-edition', async () => {
+  // The collection as its editions: each one opens the cards of it, and the way back is on the screen.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Coleção'); await tapSeen('Por edição');
+  await seen('Toque numa para ver as suas cartas dela', false).waitFor(); await seen('Delta Reign').waitFor();
+  await shot('42-editions');
+  await tapSeen('Delta Reign'); await page.getByLabel('Voltar às edições').filter({ visible: true }).waitFor();
+  await seen(/^DLR · /).waitFor();
+  await shot('42-edition-open');
+  await page.getByLabel('Voltar às edições').filter({ visible: true }).click(); await seen('Toque numa para ver as suas cartas dela', false).waitFor();
+  await tapSeen('Todas as cartas'); await seen('Toque abre a carta. Segure para os atalhos.').waitFor();
+});
+
 console.log(steps.join('\n'));
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

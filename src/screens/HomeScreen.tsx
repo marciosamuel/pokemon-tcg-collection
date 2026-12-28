@@ -20,7 +20,8 @@ import { count, fmtBRL, stamp } from '../utils/format';
 import { strayCards, strayIds } from '../utils/recover';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
 
-function BinderTile({ list }: { list: UserList }) {
+/** A binder as its cover; `width` fits it to a grid. */
+export function BinderTile({ list, width }: { list: UserList; width?: number }) {
   const nav = useNavigation();
   const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   const [owned, total] = useListProgress(list);
@@ -35,6 +36,7 @@ function BinderTile({ list }: { list: UserList }) {
       progress={total ? owned / total : 0}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}
+      style={width ? { width } : undefined}
     />
   );
 }
@@ -92,6 +94,45 @@ export function DeckRow({ deck }: { deck: Deck }) {
         </View>
       </View>
       <Icon name="chevron" size={18} color={p.muted} />
+    </Pressable>
+  );
+}
+
+/** A deck as a tile of a grid: its cover on top, the name and what is missing under it. */
+export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
+  const p = usePalette();
+  const nav = useNavigation();
+  const use = useDeckUsage().get(deck.id);
+  const known = useStore((s) => s.cards);
+  const [cover, second] = deckCoverCards(deck, known);
+  const total = deck.cards.reduce((a, c) => a + c.qty, 0);
+  const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
+  const missing = total - have;
+  const status = chip(missing ? 'blue' : 'green', p);
+  return (
+    <Pressable
+      onPress={() => nav.navigate('Deck', { deckId: deck.id })}
+      onLongPress={() => deckMenu(deck, nav)}
+      delayLongPress={350}
+      accessibilityLabel={deck.name}
+      style={({ pressed }) => ({ width, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 20 })}
+    >
+      <View style={{ height: 104, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={46} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
+      </View>
+      <View style={{ padding: 10, gap: 6 }}>
+        <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, minHeight: 36 }}>
+          {deck.name}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontSize: 11, fontWeight: '600', color: total === 60 ? p.muted : chip('orange', p).fg }}>{`${total} de 60`}</Text>
+          {total ? (
+            <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
     </Pressable>
   );
 }
