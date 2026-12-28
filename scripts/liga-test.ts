@@ -3,7 +3,8 @@
 import type { Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/utils/format';
 import { strayPrints } from '../src/utils/prints';
-import { ligaPageToKeep, ligaSummary, priceFor, pricesFor, sameLigaPage } from '../src/utils/ligaPage';
+import { readFileSync } from 'node:fs';
+import { ligaPageToKeep, ligaSummary, offerLang, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/utils/ligaPage';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -77,6 +78,31 @@ eq('card page: only the prices of the finish', pricesFor(cardPage, 'holo').map((
 eq('the price of the condition asked for', priceFor({ byCond: { NM: 2.4, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 2.4, cond: 'NM' });
 eq('with no offer in it, a better condition', priceFor({ byCond: { M: 5, SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 5, cond: 'M' });
 eq('only worse conditions: the lowest of the page', priceFor({ byCond: { SP: 1.9 }, min: 1.9 }, 'NM'), { brl: 1.9, cond: undefined });
+
+// The page of Bronzong PBL 064 as a buyer copied it on 2026-12-28: ranges "N" and "RF", sixteen
+// near mint offers from the lowest price up, thirteen of them with the price as a picture.
+const bronzong = readFileSync(new URL('./fixtures/liga-bronzong-pbl-064.txt', import.meta.url), 'utf8');
+eq('real page, normal copy', ligaSummary(bronzong), { min: 0.05, avg: 0.51, max: 2, byCond: { NM: 0.11 } });
+eq('real page, the reverse foil goes by the "RF" range', ligaSummary(bronzong, 'foil'), { min: 0.19, avg: 1.08, max: 4.9, byCond: {} });
+eq('real page, the same asked as reverse', ligaSummary(bronzong, 'reverse'), { min: 0.19, avg: 1.08, max: 4.9, byCond: {} });
+eq('real page, prices to pick by hand leave the estimates out', pricesFor(bronzong, 'normal').map((x) => `${x.label ?? x.cond} ${x.value}`), ['Menor 0.05', 'Médio 0.51', 'Maior 2', 'NM 0.11', 'NM 0.14', 'NM 0.16']);
+eq('real page, prices of the reverse foil to pick by hand', pricesFor(bronzong, 'foil').map((x) => `${x.label} ${x.value}`), ['Menor 0.19', 'Médio 1.08', 'Maior 4.9']);
+
+// The language of each offer comes apart from the text, one entry per offer.
+eq('language by the title of the flag', [offerLang('Loja X | Português | img:/img/flags/br.png'), offerLang('Inglês'), offerLang('Italiano | class:flag it')], ['PT', 'EN', 'IT']);
+eq('language by the code of the flag', [offerLang('img:/arquivos/img/flags/us.png'), offerLang('class:flag flag-br'), offerLang('img:/lojas/brasil-it.png'), offerLang('class:lang-jp')], ['EN', 'PT', undefined, 'JP']);
+eq('no language, or two, is no language', [offerLang('Loja X | img:/logo.png'), offerLang('Português | Inglês'), offerLang('')], [undefined, undefined, undefined]);
+// Offers 1 to 3 in Italian, the written 0,11 in English, the rest in Portuguese.
+const flags = bronzong.split(/^Comprar$/m).slice(0, -1).map((_, i) => (i < 3 ? 'Italiano' : i === 3 ? 'Inglês' : 'Português'));
+eq('only offers in the language of the copy', ligaSummary(bronzong, 'normal', { lang: 'PT', offers: flags }), { min: 0.05, avg: 0.51, max: 2, byCond: { NM: 0.14 }, lang: 'PT' });
+eq('an offer with its price in a picture costs at most the next written one', ligaSummary(bronzong, 'normal', { lang: 'IT', offers: flags }), { min: 0.05, avg: 0.51, max: 2, byCond: { NM: 0.11 }, lang: 'IT', about: ['NM'] });
+eq('no offer in the language: no price by condition', ligaSummary(bronzong, 'normal', { lang: 'JP', offers: flags }), { min: 0.05, avg: 0.51, max: 2, byCond: {}, lang: 'JP' });
+eq('entries that do not match the offers are left aside', ligaSummary(bronzong, 'normal', { lang: 'PT', offers: flags.slice(1) }), { min: 0.05, avg: 0.51, max: 2, byCond: { NM: 0.11 } });
+eq('note: exact offer', quoteNote({ cond: 'NM', lang: 'PT', byCond: { NM: 0.14 } }, 'NM'), 'Menor preço NM em português na Liga Pokémon');
+eq('note: estimate', quoteNote({ cond: 'NM', lang: 'IT', about: ['NM'], byCond: { NM: 0.11 } }, 'NM'), 'Menor preço NM em italiano na Liga Pokémon · aproximado, o anúncio mostra o preço em imagem');
+eq('note: better condition', quoteNote({ cond: 'SP', byCond: { SP: 1.9 } }, 'HP'), 'Sem anúncio HP na Liga · menor preço SP, estado melhor');
+eq('note: no offer in the language', quoteNote({ lang: 'JP', byCond: {} }, 'NM'), 'Sem anúncio NM em japonês na Liga · menor preço em qualquer estado e idioma');
+eq('note: a page with no offers read', quoteNote({ byCond: {} }, 'NM'), 'Menor preço na Liga Pokémon, em qualquer estado');
 
 // The page priced on by hand is kept only when it is the page of one card at the store.
 const cardUrl = 'https://www.ligapokemon.com.br/?view=cards/card&card=Iron%20Leaves%20ex%20(018%2F208)&ed=CSV9.5C&num=018';

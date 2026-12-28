@@ -19,3 +19,10 @@ Os testes existem, mas são scripts soltos rodados à mão. Não há lint. O wor
 - Cada fase da v2 tem como provar que não quebrou o que existia.
 - A primeira rodada do lint vai apontar muita coisa; o que não for erro real é ajustado na configuração, sem reescrever código só para agradar a regra.
 - O build de release continua igual.
+
+## Nota de implementação (28/12/2026, fase 0)
+
+- Lint: `eslint.config.js` com `eslint-config-expo`. As regras que o React Compiler pede (`set-state-in-effect`, `refs`, `static-components`, `purity`, `immutability`, `use-memo`) ficam como aviso até as telas serem divididas (ADR 0013) e o compilador ser ligado (ADR 0016); depois viram erro. `react/no-unescaped-entities` está desligada, porque o texto vai em `<Text>`.
+- Testes: `npm test` roda todos os `scripts/*-test.ts` por `scripts/run-tests.mjs`; `npm test -- deck` roda só os que têm "deck" no nome. A passagem para o Jest fica para a fase 1, quando os testes mudam de pasta junto com o código, para não bater com os pull requests abertos em outras frentes.
+- `npm run check` roda tipos, lint e testes.
+- O workflow de conferência em pull request é um arquivo à parte (`.github/workflows/check.yml`), criado pelo dono do repositório.

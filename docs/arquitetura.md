@@ -14,7 +14,7 @@ Como o app é feito hoje. As decisões por trás de cada parte estão nos [ADRs]
 | Desenho | `react-native-svg` (gradientes, padrão de energia, ícones), `react-native-view-shot` (imagem do compartilhar) |
 | Outros nativos | ML Kit (OCR), WebView (Liga), `expo-print` (PDF), `react-native-share` (WhatsApp), `expo-keep-awake`, `jszip` |
 
-Não há ESLint configurado, não há biblioteca de animação além do `Animated` do React Native e não há biblioteca de listas além de `FlatList` e `SectionList`.
+Lint com ESLint e a configuração do Expo (`npm run lint`). Não há biblioteca de animação além do `Animated` do React Native e não há biblioteca de listas além de `FlatList` e `SectionList`.
 
 ## Pastas
 
@@ -84,7 +84,7 @@ O cache das consultas (`tcgdex:`, `wiki:`) fica no AsyncStorage, com o limite do
 
 ## Testes
 
-- Lógica pura: `scripts/*-test.ts`, rodados com `npx tsx` (disco, listas, filtros, Liga, proxy, decks, aberturas, impressões, texto, Quero).
+- Lógica pura: `scripts/*-test.ts`, rodados todos por `npm test` (disco, listas, filtros, Liga, proxy, decks, aberturas, impressões, texto, Quero).
 - Telas: `npx expo export --platform web` e `scripts/smoke-web.mjs`, que abre o app num navegador com as APIs simuladas e passa por cerca de 95 passos.
 - O workflow roda só a conferência de tipos.
 - Memória, bitmap, WebView, OCR e gravação em arquivo só aparecem no aparelho; o teste no navegador não os cobre.
@@ -100,4 +100,4 @@ Medidos lendo o código, não em aparelho. São a base da parte de performance d
 5. A virada de página do fichário e as folhas de baixo animam na thread de JavaScript.
 6. SVG de fundo em container de altura livre já fechou o app no Android (ver ADR 0011).
 7. Telas de 30 a 50 KB misturam dados, regras e desenho, o que torna cada mudança arriscada.
-8. O `AGENTS.md` pede Expo Router, lint e EAS; o app usa React Navigation, não tem lint e compila no GitHub Actions.
+8. O `AGENTS.md` pede Expo Router e EAS; o app usa React Navigation e compila no GitHub Actions.

@@ -29,6 +29,8 @@ const COLS = 3;
 /** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
 type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
 
+const editionKey = (it: ViewItem) => `${it.card.db ?? 'en'}:${it.card.setId}`;
+
 export function CollectionScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
@@ -48,11 +50,11 @@ export function CollectionScreen() {
   const [showFilters, setShowFilters] = useState(false);
   // All the cards together, or the editions they come from, each one opening its own cards.
   const by = useStore((s) => s.settings.collectionBy) ?? 'cards';
+  const [openSet, setOpenSet] = useState<string | null>(null);
   const setBy = (v: 'cards' | 'sets') => {
     useStore.getState().setSettings({ collectionBy: v });
     setOpenSet(null);
   };
-  const [openSet, setOpenSet] = useState<string | null>(null);
   const gridRef = useRef<FlatList<ViewItem>>(null);
   const setsRef = useRef<FlatList<Edition>>(null);
   const sectionsRef = useRef<SectionList<any, any>>(null);
@@ -81,7 +83,6 @@ export function CollectionScreen() {
 
   const raw = useViewItems(view, query, filters);
   const sorted = useMemo(() => sortCards(raw, sort, order), [raw, sort, order]);
-  const editionKey = (it: ViewItem) => `${it.card.db ?? 'en'}:${it.card.setId}`;
   // The editions of the cards that pass the search and the filters, the newest first.
   const editions = useMemo(() => {
     const by = new Map<string, Edition>();

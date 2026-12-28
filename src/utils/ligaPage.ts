@@ -1,15 +1,21 @@
-import type { Condition } from '../types';
+import { LANG_NAMES, type Condition, type Lang } from '../types';
 import { pagePrices, type LigaFinish, type PageFinish, type PagePrice } from './format';
 
-export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>> };
+/**
+ * `lang`: the language every offer in `byCond` is of, when the page told the language of its offers
+ * and one was asked for. `about`: the conditions whose price is an estimate (see PagePrice).
+ */
+export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>>; lang?: Lang; about?: Condition[] };
+/** What the copy to price is like beyond its finish, and what the page told of each offer besides its text. */
+export type LigaAsk = { lang?: Lang; offers?: string[] };
 
 /**
  * What a card page of Liga Pokémon says about prices: the range it states (the price named "menor"
  * or "mínimo", with "médio" and "maior") and the lowest offer of each condition in its list of stores.
  * Null when the page has neither, which is when the person has to pick the price by eye.
  */
-export function ligaSummary(text: string, finish: LigaFinish = 'normal'): LigaSummary | null {
-  const card = cardPage(text, finish);
+export function ligaSummary(text: string, finish: LigaFinish = 'normal', ask: LigaAsk = {}): LigaSummary | null {
+  const card = cardPage(text, finish, ask);
   if (card !== undefined) return card;
   if (finish === 'foil') finish = 'holo';
   const prices = pagePrices(text, 200);
@@ -29,10 +35,11 @@ export function ligaSummary(text: string, finish: LigaFinish = 'normal'): LigaSu
   return split ? { min, byCond } : { min, avg: named(/^m[ée]dio$/i), max: named(/^(maior|m[áa]ximo)$/i), byCond };
 }
 
+const ORDER: Condition[] = ['M', 'NM', 'SP', 'MP', 'HP', 'D'];
 const money = (s: string) => parseFloat(s.replace(/\./g, '').replace(',', '.'));
 const PRICE = /R\$\s*([\d.]+,\d{2})/g;
 const COND_LINE = /^\s*(NM|SP|MP|HP|M|D)\s*$/m;
-/** The letter of each finish in the range of a card page ("N", "F"); the one of reverse foil is a guess. */
+/** The letter of each finish in the range of a card page: "N", "F" and, for reverse foil, "RF" (seen on 2026-12-28). */
 const RANGE_NAMES = ['Menor', 'Médio', 'Maior'];
 const RANGE_LABELS: Record<string, PageFinish> = { N: 'normal', F: 'holo', R: 'reverse', RF: 'reverse', RH: 'reverse', RV: 'reverse' };
 
@@ -44,7 +51,7 @@ const RANGE_LABELS: Record<string, PageFinish> = { N: 'normal', F: 'holo', R: 'r
  * sale: the new one counts). Many offers show their price as a picture, so their text has none and
  * they are left out. Undefined when the text is not of this page.
  */
-export function cardPagePrices(text: string): PagePrice[] | undefined {
+export function cardPagePrices(text: string, hints?: string[]): PagePrice[] | undefined {
   const start = text.search(/Pre[çc]o M[ée]dio/i);
   // The offers come after "Lojas Vendendo"; each one from its "#006" line up to its "Comprar".
   const list = text.search(/Lojas Vendendo/i);
@@ -67,48 +74,98 @@ export function cardPagePrices(text: string): PagePrice[] | undefined {
       });
     });
   }
-  for (const block of blocks) {
+  // The language of each offer is not in its text: it comes apart, one entry per offer, and only
+  // counts when the entries are as many as the offers.
+  const langs = hints?.length === blocks.length ? hints.map(offerLang) : [];
+  const offers = blocks.map((block, i) => {
     const price = [...block.matchAll(PRICE)].pop()?.[1];
-    const value = price ? money(price) : 0;
-    if (!(value > 0)) continue;
     const cond = block.match(COND_LINE)?.[1] as Condition | undefined;
     const finish: PageFinish = /reverse/i.test(block) ? 'reverse' : /\b(foil|holo)\b/i.test(block) ? 'holo' : 'normal';
-    out.push({ cond, finish, value });
+    return { cond, finish, lang: langs[i], value: price ? money(price) : 0 } as PagePrice;
+  });
+  // The list comes from the lowest price up. While the written prices agree with that, an offer with
+  // its price in a picture costs at most the next written one, which stands for it.
+  const written = offers.filter((x) => x.value > 0).map((x) => x.value);
+  if (written.every((v, i) => !i || v >= written[i - 1])) {
+    let next = 0;
+    for (let i = offers.length - 1; i >= 0; i--) {
+      if (offers[i].value > 0) next = offers[i].value;
+      else if (next) offers[i] = { ...offers[i], value: next, about: true };
+    }
   }
+  out.push(...offers.filter((x) => x.value > 0));
   return out;
 }
 
-/** A price of the finish asked for. "foil" takes the foil range and every foil offer, reverse or not. */
-const isOf = (x: PagePrice, finish: LigaFinish) =>
-  finish === 'foil' ? (x.label ? x.finish === 'holo' : x.finish !== 'normal') : x.finish === finish;
+/**
+ * The prices of the finish asked for. "foil" is the second print of a card with two: every foil offer,
+ * reverse or not, and the range of the reverse foil ("RF") when the page has one, else the foil one ("F").
+ */
+const ofFinish = (all: PagePrice[], finish: LigaFinish): PagePrice[] => {
+  if (finish !== 'foil') return all.filter((x) => x.finish === finish);
+  const range: PageFinish = all.some((x) => x.label && x.finish === 'reverse') ? 'reverse' : 'holo';
+  return all.filter((x) => (x.label ? x.finish === range : x.finish !== 'normal'));
+};
+
+const LANG_WORDS: [RegExp, Lang][] = [
+  [/portugu/i, 'PT'], [/ingl[eê]s|english/i, 'EN'], [/japon|japanese/i, 'JP'], [/chin[eê]s|chinese/i, 'ZH'], [/corean|korean/i, 'KO'],
+  [/espanhol|spanish/i, 'ES'], [/franc[eê]s|french/i, 'FR'], [/alem[aã]o|german/i, 'DE'], [/italian/i, 'IT'],
+];
+const LANG_CODES: Record<string, Lang> = { ptbr: 'PT', 'pt-br': 'PT', br: 'PT', pt: 'PT', us: 'EN', en: 'EN', gb: 'EN', uk: 'EN', jp: 'JP', ja: 'JP', cn: 'ZH', zh: 'ZH', kr: 'KO', ko: 'KO', es: 'ES', fr: 'FR', de: 'DE', it: 'IT' };
+
+/**
+ * The language of an offer, from what its row carries besides text (the title of its flag, the name
+ * of the picture or of its style). Undefined when the row names no language, or more than one.
+ */
+export function offerLang(hint: string): Lang | undefined {
+  const found = new Set<Lang>();
+  for (const [re, lang] of LANG_WORDS) if (re.test(hint)) found.add(lang);
+  if (!found.size) {
+    // A flag named by a code ("flags/br.png", "flag-us"): only in the parts that speak of a flag or a language.
+    for (const part of hint.toLowerCase().split('|')) {
+      if (!/flag|bandeira|idioma|lang/.test(part)) continue;
+      for (const m of part.matchAll(/(?:^|[\/_.\s-])(ptbr|pt-br|br|pt|us|en|gb|uk|jp|ja|cn|zh|kr|ko|es|fr|de|it)(?=[._\s-]|$)/g)) found.add(LANG_CODES[m[1]]);
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined;
+}
 
 /**
  * The prices a page shows for one finish: on a card page only that finish, on another page, or with
  * no finish (a card with more than one foil), all of them.
  */
-export function pricesFor(text: string, finish: LigaFinish | undefined): PagePrice[] {
-  const card = cardPagePrices(text);
-  return card ? (finish ? card.filter((x) => isOf(x, finish)) : card) : pagePrices(text, 200);
+export function pricesFor(text: string, finish: LigaFinish | undefined, hints?: string[]): PagePrice[] {
+  const card = cardPagePrices(text, hints)?.filter((x) => !x.about);
+  return card ? (finish ? ofFinish(card, finish) : card) : pagePrices(text, 200);
 }
 
 /** ligaSummary of a card page; null when it has no price of this finish, undefined when it is no card page. */
-function cardPage(text: string, finish: LigaFinish): LigaSummary | null | undefined {
-  const all = cardPagePrices(text);
+function cardPage(text: string, finish: LigaFinish, ask: LigaAsk): LigaSummary | null | undefined {
+  const all = cardPagePrices(text, ask.offers);
   if (!all) return undefined;
   // Offers of a foil with a pattern (Poké Ball, Master Ball): the card has more than one foil, which
   // only a filter of the page tells apart, so its foils are priced by hand.
   if (finish !== 'normal' && /(pok[eé]|master)\s*ball/i.test(text.slice(Math.max(0, text.search(/Lojas Vendendo/i))))) return null;
-  const mine = all.filter((x) => isOf(x, finish));
+  const mine = ofFinish(all, finish);
   const named = (label: string) => mine.find((x) => x.label === label)?.value;
-  const offers = mine.filter((x) => !x.label);
+  // When the page tells the language of its offers, only the ones in the language of the copy count.
+  const told = !!ask.lang && all.some((x) => !x.label && x.lang);
+  const offers = mine.filter((x) => !x.label && (!told || x.lang === ask.lang));
+  const best: Partial<Record<Condition, PagePrice>> = {};
+  for (const x of offers) {
+    const b = x.cond && best[x.cond];
+    // The lowest of each condition; of two alike, the one whose price is written.
+    if (x.cond && (!b || x.value < b.value || (x.value === b.value && b.about && !x.about))) best[x.cond] = x;
+  }
   const byCond: Partial<Record<Condition, number>> = {};
-  for (const x of offers) if (x.cond && !(byCond[x.cond]! <= x.value)) byCond[x.cond] = x.value;
+  for (const c of ORDER) if (best[c]) byCond[c] = best[c]!.value;
+  const about = ORDER.filter((c) => best[c]?.about);
   const min = named('Menor') ?? (offers.length ? Math.min(...offers.map((x) => x.value)) : undefined);
   if (!min) return null;
-  return named('Menor') ? { min, avg: named('Médio'), max: named('Maior'), byCond } : { min, byCond };
+  const more = { ...(told ? { lang: ask.lang } : {}), ...(about.length ? { about } : {}) };
+  return named('Menor') ? { min, avg: named('Médio'), max: named('Maior'), byCond, ...more } : { min, byCond, ...more };
 }
 
-const ORDER: Condition[] = ['M', 'NM', 'SP', 'MP', 'HP', 'D'];
 
 /**
  * The price for a copy in one condition: the lowest offer in it; when there is none, the lowest offer
@@ -148,3 +205,15 @@ export const sameLigaPage = (a?: string, b?: string): boolean => {
   };
   return norm(a) === norm(b);
 };
+
+/**
+ * What a quote read from the page stands for, next to the condition and the language asked for: the
+ * exact offer, or what took its place when the page had none.
+ */
+export function quoteNote(q: { cond?: Condition; lang?: Lang; about?: Condition[]; byCond?: Partial<Record<Condition, number>> }, cond: Condition): string {
+  const inLang = q.lang ? ` em ${LANG_NAMES[q.lang].replace(/ \(.*\)$/, '').toLowerCase()}` : '';
+  if (q.cond && q.cond !== cond) return `Sem anúncio ${cond}${inLang} na Liga · menor preço ${q.cond}${inLang}, estado melhor`;
+  if (q.cond) return `Menor preço ${q.cond}${inLang} na Liga Pokémon${q.about?.includes(q.cond) ? ' · aproximado, o anúncio mostra o preço em imagem' : ''}`;
+  const any = q.lang ? 'em qualquer estado e idioma' : 'em qualquer estado';
+  return Object.keys(q.byCond ?? {}).length || q.lang ? `Sem anúncio ${cond}${inLang} na Liga · menor preço ${any}` : `Menor preço na Liga Pokémon, ${any}`;
+}

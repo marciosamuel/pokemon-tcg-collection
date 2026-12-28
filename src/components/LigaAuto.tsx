@@ -1,15 +1,45 @@
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from '../native/webview';
+import type { Lang } from '../types';
 import type { LigaFinish } from '../utils/format';
 import { ligaSummary, type LigaSummary } from '../utils/ligaPage';
 
-/** Sends the text of the page to the app, more than once because the offers arrive after the page. */
+/**
+ * Sends the text of the page to the app, more than once because the offers arrive after the page.
+ * The language of an offer is a flag, not text, so with the text goes one entry per offer (each ends
+ * at its "Comprar") with what its row carries besides text: titles, picture names, flag styles.
+ */
 export const READ_PAGE = `(function () {
+  function offers() {
+    var out = [], cur = [], all = document.body.getElementsByTagName('*');
+    var attrs = ['title', 'alt', 'aria-label', 'data-original-title', 'data-tooltip', 'data-lang', 'data-idioma', 'data-language'];
+    for (var i = 0; i < all.length && out.length < 80; i++) {
+      var el = all[i];
+      if (!el.children.length) {
+        var t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (/^Lojas Vendendo$/i.test(t)) { out = []; cur = []; continue; }
+        if (t === 'Comprar' && el.getClientRects().length) { out.push(cur.join(' | ').slice(0, 400)); cur = []; continue; }
+      }
+      for (var j = 0; j < attrs.length; j++) {
+        var v = el.getAttribute(attrs[j]);
+        if (v) cur.push(v);
+      }
+      if (el.tagName === 'IMG') {
+        var src = el.getAttribute('src') || el.getAttribute('data-src') || '';
+        if (src && src.indexOf('data:') !== 0) cur.push('img:' + src.split('?')[0].slice(-60));
+      }
+      var c = typeof el.className === 'string' ? el.className : '';
+      if (/flag|idioma|lang|bandeira/i.test(c)) cur.push('class:' + c);
+    }
+    return out;
+  }
   function send() {
     try {
       var text = document.body ? document.body.innerText : '';
-      window.ReactNativeWebView.postMessage(JSON.stringify({ text: text.slice(0, 60000), url: location.href }));
+      var rows = [];
+      try { rows = offers(); } catch (e) {}
+      window.ReactNativeWebView.postMessage(JSON.stringify({ text: text.slice(0, 60000), url: location.href, offers: rows }));
     } catch (e) {}
   }
   send();
@@ -19,6 +49,10 @@ export const READ_PAGE = `(function () {
 })();
 true;`;
 
+/** The text of a page with what its offers carry besides text, for a report of a reading that failed. */
+export const pageReport = (text: string, offers?: string[]) =>
+  `${text.slice(0, 7000)}${offers?.length ? `\n\nAnúncios (o que cada um traz além do texto):\n${offers.map((o, i) => `${i + 1}. ${o}`).join('\n').slice(0, 5000)}` : ''}`;
+
 export { ligaSummary, type LigaSummary } from '../utils/ligaPage';
 
 /** What the last page read on its own said, to report a card whose price was not found. */
@@ -26,9 +60,10 @@ export let lastLigaText = '';
 
 /**
  * Reads the price of a card at Liga Pokémon without showing the page: the page loads in a browser
- * of the phone kept out of sight, and `onDone` gets the prices, or null after `timeout` ms without them.
+ * of the phone kept out of sight, and `onDone` gets the prices (of the offers in `lang`, when the page
+ * tells the language of each), or null after `timeout` ms without them.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal' }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number; finish?: LigaFinish }) {
+export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal', lang }: { uri: string; onDone: (found: LigaSummary | null, pageText: string) => void; timeout?: number; finish?: LigaFinish; /** Language of the copy to price. */ lang?: Lang }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
   // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
@@ -57,10 +92,10 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const { text } = JSON.parse(e.nativeEvent.data) as { text?: string };
+      const { text, offers } = JSON.parse(e.nativeEvent.data) as { text?: string; offers?: string[] };
       if (!text) return;
-      lastLigaText = seen.current = text.slice(0, 6000);
-      const found = ligaSummary(text, kind);
+      lastLigaText = seen.current = pageReport(text, offers);
+      const found = ligaSummary(text, kind, { lang, offers });
       if (!found) return;
       // The offers, which say the condition of each copy, come a little after the rest of the page.
       if (Object.keys(found.byCond).length) return finish(found);
