@@ -50,7 +50,8 @@ A pasta [docs/](docs/README.md) tem a lista de todas as funcionalidades, a arqui
 
 ```bash
 npm install
-npm run typecheck
+npm run check                          # tipos, lint e testes de lógica
+npm test -- deck                       # só os testes com "deck" no nome
 npx expo prebuild --platform android   # gera a pasta android/
 npx expo run:android                   # precisa do Android SDK
 ```
