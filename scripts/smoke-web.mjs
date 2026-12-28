@@ -1420,35 +1420,57 @@ await step('40-import-into-filled-binder', async () => {
   await seen('Página 1 de 2').waitFor({ timeout: 8000 }); await seen(/de 5 cartas/).waitFor();
 });
 
-await step('41-grid-views', async () => {
+await step('41-favorite-decks', async () => {
+  // A favorite deck carries a star, and the Decks tab can show only the favorites.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('Novo deck').waitFor();
+  if (await page.getByText(/^Favoritos · /).filter({ visible: true }).count()) throw new Error('no deck is a favorite yet');
+  const all = await page.getByLabel('Deck favorito').filter({ visible: true }).count();
+  if (all) throw new Error('a deck already shows the star');
+  await tapSeen('Configurado'); await page.getByLabel('Favoritar deck').filter({ visible: true }).click();
+  await seen('Deck favorito: fica no topo da lista de decks').waitFor();
+  await page.getByLabel('Tirar dos favoritos').filter({ visible: true }).waitFor();
+  await shot('41-deck-star');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Decks', { exact: true }).last().click(); await seen('Novo deck').waitFor();
+  await page.getByLabel('Deck favorito').filter({ visible: true }).first().waitFor();
+  // The favorite comes first in the list.
+  const names = await page.getByLabel(/^(Configurado|Deck importado)/).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  if (names[0] !== 'Configurado') throw new Error('the favorite deck should come first: ' + JSON.stringify(names));
+  await shot('41-decks-list');
+  await tapSeen('Favoritos · 1');
+  await seen('Configurado').waitFor();
+  if (await page.getByLabel('Deck importado', { exact: true }).filter({ visible: true }).count()) throw new Error('only favorites should be listed');
+});
+await step('42-grid-views', async () => {
   // Decks, binders, the cards the decks miss and the series can be seen as a grid, and the choice is kept.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).first().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
-  await shot('41-decks-grid');
+  await shot('42-decks-grid');
   await tap('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
-  await shot('41-needs-grid');
+  await shot('42-needs-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Gerenciar'); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
-  await shot('41-binders-grid');
+  await shot('42-binders-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Séries').waitFor(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click();
   await seen('2 expansões · você tem de', false).waitFor();
-  await shot('41-series-grid');
+  await shot('42-series-grid');
   // The choice survives a reload.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
 });
-await step('42-collection-by-edition', async () => {
+await step('43-collection-by-edition', async () => {
   // The collection as its editions: each one opens the cards of it, and the way back is on the screen.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Coleção'); await tapSeen('Por edição');
   await seen('Toque numa para ver as suas cartas dela', false).waitFor(); await seen('Delta Reign').waitFor();
-  await shot('42-editions');
+  await shot('43-editions');
   await tapSeen('Delta Reign'); await page.getByLabel('Voltar às edições').filter({ visible: true }).waitFor();
   await seen(/^DLR · /).waitFor();
-  await shot('42-edition-open');
+  await shot('43-edition-open');
   await page.getByLabel('Voltar às edições').filter({ visible: true }).click(); await seen('Toque numa para ver as suas cartas dela', false).waitFor();
   await tapSeen('Todas as cartas'); await seen('Toque abre a carta. Segure para os atalhos.').waitFor();
 });

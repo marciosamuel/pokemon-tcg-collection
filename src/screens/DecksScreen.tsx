@@ -1,14 +1,15 @@
 import { useNavigation } from '@react-navigation/native';
-import React from 'react';
+import React, { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { Button, Empty, Muted, Screen, Title, ViewToggle } from '../components/ui';
+import { Button, Chip, Empty, Muted, Screen, Title, ViewToggle } from '../components/ui';
 import { useDeckNeeds, useGridWidth, useLayout } from '../hooks';
 import { useStore } from '../store';
 import { SurfaceGradient } from '../components/Gradient';
 import { usePalette } from '../theme';
 import { needTotals } from '../utils/deckNeeds';
+import { sortDecks } from '../utils/deckState';
 import { count } from '../utils/format';
 import { DeckRow, DeckTile } from './HomeScreen';
 
@@ -23,6 +24,10 @@ export function DecksScreen() {
   const [layout, toggleLayout] = useLayout('decks');
   const grid = layout === 'grid';
   const w = useGridWidth(2);
+  // Only the favorite decks, while there is one.
+  const [onlyFav, setOnlyFav] = useState(false);
+  const favorites = decks.filter((d) => d.favorite).length;
+  const fav = onlyFav && favorites > 0;
   const create = () => {
     const id = useStore.getState().createDeck(`Deck ${decks.length + 1}`);
     nav.navigate('Deck', { deckId: id });
@@ -31,7 +36,7 @@ export function DecksScreen() {
     <Screen>
       <FlatList
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: 40 }}
-        data={[...decks].sort((a, b) => b.updatedAt - a.updatedAt)}
+        data={sortDecks(fav ? decks.filter((d) => d.favorite) : decks)}
         keyExtractor={(d) => d.id}
         // Changing the number of columns needs a new list.
         key={layout}
@@ -74,6 +79,12 @@ export function DecksScreen() {
                 </View>
                 <Icon name="chevron" size={18} color={p.muted} />
               </Pressable>
+            ) : null}
+            {favorites ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Chip label={`Todos · ${decks.length}`} active={!fav} onPress={() => setOnlyFav(false)} />
+                <Chip label={`Favoritos · ${favorites}`} active={fav} onPress={() => setOnlyFav(true)} />
+              </View>
             ) : null}
           </View>
         }
