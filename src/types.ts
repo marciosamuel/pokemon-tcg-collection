@@ -144,6 +144,8 @@ export type Deck = {
    * locked. Anything else is a deck being tested: it holds nothing and can be changed.
    */
   built?: boolean;
+  /** A favorite deck comes first wherever the decks are listed. */
+  favorite?: boolean;
   cards: DeckCard[];
   createdAt: number;
   updatedAt: number;

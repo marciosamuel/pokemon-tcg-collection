@@ -136,6 +136,7 @@ export function deckMenu(deck: Deck, nav: Nav) {
     deck.name,
     [
       { text: 'Abrir', icon: 'decks', onPress: () => nav.navigate('Deck', { deckId: deck.id }) },
+      { text: deck.favorite ? 'Tirar dos favoritos' : 'Favoritar', icon: 'star', onPress: () => useStore.getState().updateDeck(deck.id, { favorite: !deck.favorite }) },
       ...(isReady(deck)
         ? [{ text: 'Voltar para Em teste', icon: 'edit' as const, onPress: () => useStore.getState().updateDeck(deck.id, { built: false }) }]
         : [

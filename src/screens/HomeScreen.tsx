@@ -16,7 +16,7 @@ import { useLocalSetNames } from '../local';
 import { offerItems, useStore } from '../store';
 import { chip, HEADING, usePalette } from '../theme';
 import type { Deck, UserList, ViewKey } from '../types';
-import { isReady } from '../utils/deckState';
+import { isReady, sortDecks } from '../utils/deckState';
 import { count, fmtBRL, stamp } from '../utils/format';
 import { strayCards, strayIds } from '../utils/recover';
 import { checkForUpdate, downloadAndInstall, type ReleaseInfo } from '../utils/updater';
@@ -75,9 +75,16 @@ export function DeckRow({ deck }: { deck: Deck }) {
         <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
-        <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>
-          {deck.name}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {deck.favorite ? (
+            <View accessibilityLabel="Deck favorito">
+              <Icon name="star" size={14} color={p.dark ? '#FFD23F' : '#9A6B00'} />
+            </View>
+          ) : null}
+          <Text numberOfLines={1} style={{ flex: 1, fontFamily: HEADING, fontSize: 16, color: p.text }}>
+            {deck.name}
+          </Text>
+        </View>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ready ? p.primary : p.surface2 }}>
             <Text style={{ fontSize: 11, fontWeight: '700', color: ready ? p.onPrimary : p.muted }}>{ready ? 'Pronto' : 'Em teste'}</Text>
@@ -369,7 +376,7 @@ export function HomeScreen() {
         </View>
         {decks.length ? (
           <View style={{ gap: 10 }}>
-            {decks.slice(0, 4).map((d) => (
+            {sortDecks(decks).slice(0, 4).map((d) => (
               <DeckRow key={d.id} deck={d} />
             ))}
           </View>
