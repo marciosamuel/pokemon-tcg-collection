@@ -35,6 +35,8 @@ type Actions = {
   setWant: (cardId: string, want: number) => void;
   addWant: (cardId: string, delta: number) => void;
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
+  /** Puts many cards in a binder in one step: a list of hundreds must not write the collection once per card. */
+  addManyToList: (listId: string, cardIds: string[]) => void;
   /** Save the pockets of a binder in this exact order; in a custom binder the cards left out leave it and new ones join. */
   arrangeList: (listId: string, order: string[]) => void;
   /** The card that sits in the pocket of `cardId` until the person has it; none takes it away. */
@@ -151,6 +153,20 @@ export const useStore = create<Store>()(
             return { ...l, order, temps };
           });
           return { states: { ...s.states, [cardId]: { ...st, lists } }, lists: userLists };
+        }),
+
+      addManyToList: (listId, cardIds) =>
+        set((s) => {
+          const states = { ...s.states };
+          const fresh: string[] = [];
+          for (const id of new Set(cardIds)) {
+            const st = ensureState(states, id);
+            if (st.lists.includes(listId)) continue;
+            states[id] = { ...st, lists: [...st.lists, listId] };
+            fresh.push(id);
+          }
+          const lists = s.lists.map((l) => (l.id === listId && l.order ? { ...l, order: [...l.order, ...fresh.filter((id) => !l.order!.includes(id))] } : l));
+          return { states, lists };
         }),
 
       arrangeList: (listId, order) =>

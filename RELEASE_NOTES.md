@@ -12,3 +12,4 @@ Deck Pronto e deck Em teste:
 Em uso nas cartas:
 - Na Coleção e na Buscar, a carta mostra "Em uso 2x" (cópias em decks prontos, somadas) e "Teste 4x" (o máximo que um deck em teste pede)
 - Na página da carta, a lista "Nos decks" diz se cada deck é pronto ou em teste
+- No arquivo de deck (Copiar lista com o nome do deck), o deck pronto leva a linha "# Pronto: sim"; arquivo sem essa linha entra como Em teste

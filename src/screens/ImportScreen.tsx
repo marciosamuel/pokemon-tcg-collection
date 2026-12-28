@@ -9,11 +9,12 @@ import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Muted, Screen, Ti
 import type { StackProps } from '../navigation';
 import { ownedIndex, useStore } from '../store';
 import { usePalette } from '../theme';
-import { LANGS, type Lang } from '../types';
+import { LANGS, type Card, type Lang, type UserList } from '../types';
 import { deckImportSummary, mergeDeckImport, type DeckImportMode } from '../utils/deckImport';
 import { printLabel } from '../utils/finishes';
 import { isReady } from '../utils/deckState';
 import { cardCode, count } from '../utils/format';
+import { binderConfig, configSummary, deckConfig } from '../utils/listFile';
 import { parseList } from '../utils/parseList';
 import { resolveAll, type Resolved } from '../utils/resolve';
 
@@ -23,6 +24,9 @@ const EXAMPLE = `Pokémon: 7
 
 Trainer: 4
 4 Ultra Ball MEG 131`;
+
+/** Target of a file that names a binder the app does not have: the binder is made when the list is applied. */
+const NEW_BINDER = 'list:new';
 
 /** Cards listed before "Ver todas". */
 const PREVIEW = 12;
@@ -42,6 +46,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const [progress, setProgress] = useState<[number, number] | null>(null);
   // A long list shows its first cards; the rest comes when asked for.
   const [showAll, setShowAll] = useState(false);
+  // The cards of "# Capa:" and "# Capa 2:", looked up with the rest of the file.
+  const [covers, setCovers] = useState<{ cover?: Card | null; cover2?: Card | null }>({});
 
   // How a list lands in a binder: 'replace' makes the binder equal to the file, 'append' puts it after
   // what is there, 'loose' only adds the cards and leaves the binder's own order alone.
@@ -53,6 +59,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   // What happens to the cards the deck already has. A list pasted into an open deck only adds by default;
   // a deck found by its name is made equal to the list, as before.
   const [deckMode, setDeckMode] = useState<DeckImportMode>(fromDeck ? 'new' : 'replace');
+  // Opened from a binder (`list:<id>`): the list goes into that binder, whatever name the file gives.
+  const fromList = initial?.startsWith('list:') ? lists.find((l) => l.id === initial.slice(5)) : undefined;
 
   const parsed = useMemo(() => parseList(text), [text]);
   const cardLines = parsed.lines.filter((l) => !l.blank);
@@ -72,24 +80,26 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       setDeckName(metaDeck);
     } else if (metaBinder) {
       const hit = lists.find((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase());
-      if (hit) setTarget(`list:${hit.id}`);
+      // A binder the app does not have yet is made when the list is applied; a file opened from a binder is for that binder.
+      if (!fromList) setTarget(hit ? `list:${hit.id}` : NEW_BINDER);
       // A file that names its binder is the whole binder.
       setBinderMode('replace');
-    }
+    } else if (target === NEW_BINDER) setTarget('have');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metaDeck, metaBinder]);
-  const missingBinder = metaBinder && !lists.some((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase()) ? metaBinder : undefined;
-  const layout = parsed.meta.columns && parsed.meta.rows ? { columns: parsed.meta.columns, pockets: parsed.meta.columns * parsed.meta.rows } : undefined;
+  const missingBinder = metaBinder && !fromList && !lists.some((l) => l.name.trim().toLowerCase() === metaBinder.toLowerCase()) ? metaBinder : undefined;
   // A deck with the same name is updated instead of being created again.
   const sameDeck = target === 'deck' && deckName.trim() ? decks.find((d) => d.name.trim().toLowerCase() === deckName.trim().toLowerCase()) : undefined;
   // The deck the list goes into, when it is not a new one.
   const editDeck = target.startsWith('deck:') ? decks.find((d) => d.id === target.slice(5)) : sameDeck && !newDeck ? sameDeck : undefined;
   const toDeck = target === 'deck' || target.startsWith('deck:');
-  const createBinder = () => {
-    if (!missingBinder) return;
-    const id = useStore.getState().createList({ name: missingBinder, color: '#3B5BDB', kind: 'custom', pockets: 9, columns: 3, sort: 'custom', ...layout });
-    setTarget(`list:${id}`);
-  };
+  // What the file says besides its cards: color, cover, model, sleeves, page titles.
+  const brings = metaBinder || toDeck ? configSummary(metaBinder ? parsed.meta : { ...parsed.meta, columns: undefined, pages: undefined, model: undefined }) : '';
+
+  // A binder or a deck made equal to a file that calls it by another name takes that name, unless another one already has it.
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const renamed = !!metaBinder && !!fromList && binderMode === 'replace' && target === `list:${fromList.id}` && fromList.name.trim() !== metaBinder && !lists.some((l) => l.id !== fromList.id && same(l.name, metaBinder));
+  const deckRenamed = !!metaDeck && !!fromDeck && deckMode === 'replace' && target === `deck:${fromDeck.id}` && fromDeck.name.trim() !== metaDeck && !decks.some((d) => d.id !== fromDeck.id && same(d.name, metaDeck));
 
   const paste = async () => setText(await Clipboard.getStringAsync());
   const openFile = async () => {
@@ -106,7 +116,12 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     setShowAll(false);
     setProgress([0, parsed.lines.length]);
     const out = await resolveAll(parsed.lines, (d, t) => setProgress([d, t]));
-    useStore.getState().upsertCards(out.flatMap((r) => [r.origin, r.card]).filter((c): c is NonNullable<typeof c> => !!c));
+    // The cover cards named in the header are found the same way as the cards of the list.
+    const coverLines = [parsed.meta.cover, parsed.meta.cover2];
+    const found = await resolveAll(coverLines.filter((l): l is NonNullable<typeof l> => !!l));
+    const coverOf = (i: number) => (coverLines[i] ? found[coverLines.slice(0, i).filter(Boolean).length]?.card ?? null : undefined);
+    setCovers({ cover: coverOf(0), cover2: coverOf(1) });
+    useStore.getState().upsertCards([...out, ...found].flatMap((r) => [r.origin, r.card]).filter((c): c is NonNullable<typeof c> => !!c));
     setResolved(out);
     setProgress(null);
   };
@@ -132,7 +147,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         if (isReady(editDeck)) return alert('Deck pronto', `"${editDeck.name}" está marcado como Pronto e a lista dele está travada. Abra o deck, volte para Em teste e importe de novo.`);
         const before = editDeck.cards;
         const next = mergeDeckImport(before, cards, deckMode);
-        s.updateDeck(editDeck.id, { cards: next });
+        s.updateDeck(editDeck.id, { ...deckConfig(parsed.meta, covers.cover, covers.cover2, editDeck), ...(deckRenamed ? { name: metaDeck } : null), cards: next });
         if (fromDeck?.id !== editDeck.id) return navigation.replace('Deck', { deckId: editDeck.id });
         // Back to the deck the person came from, with what changed in it.
         const sum = deckImportSummary(before, cards, deckMode);
@@ -150,12 +165,20 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         return;
       }
       const id = s.createDeck(deckName.trim() || 'Deck importado', cards);
+      const look = deckConfig(parsed.meta, covers.cover, covers.cover2);
+      if (Object.keys(look).length) useStore.getState().updateDeck(id, look);
       navigation.replace('Deck', { deckId: id });
       return;
     }
     if (target.startsWith('list:')) {
-      const listId = target.slice(5);
+      if (target === NEW_BINDER && !missingBinder) return;
+      // The binder of the file, made here when the app does not have it yet.
+      const listId = target === NEW_BINDER ? s.createList({ name: missingBinder!, color: '#3B5BDB', kind: 'custom', pockets: 9, columns: 3, sort: 'custom' }) : target.slice(5);
       const before = s.lists.find((x) => x.id === listId);
+      // The look of the binder comes with a file that names it; the page titles only when the pages are the ones of the file.
+      const look: Partial<Omit<UserList, 'id'>> = metaBinder ? binderConfig(parsed.meta, covers.cover, before) : {};
+      // A binder made equal to a file that calls it by another name takes that name too.
+      if (renamed && before) look.name = metaBinder;
       // Pockets already in the binder, in their current order.
       const existing =
         before?.sort === 'custom' && before.order
@@ -174,8 +197,6 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
           return;
         }
         const id = r.card.id;
-        // A binder made equal to the file gets its cards in one step, below.
-        if (binderMode !== 'replace') useStore.getState().toggleList(id, listId, true);
         seq.push(id);
         if (r.temp && r.temp.id !== id) temps[id] = r.temp.id;
         if (r.line.have) {
@@ -187,17 +208,19 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
           }
         }
       });
+      // The cards join the binder in one step, whatever the size of the list.
+      if (binderMode !== 'replace') useStore.getState().addManyToList(listId, seq.filter((id) => !id.startsWith('blank:')));
       if (binderMode === 'replace') {
         // The binder becomes exactly the file: cards that are not in it leave the binder (not the collection).
         useStore.getState().arrangeList(listId, seq);
-        if (metaBinder && layout) useStore.getState().updateList(listId, layout);
+        if (metaBinder) useStore.getState().updateList(listId, { ...look, pageNames: parsed.meta.pages });
       } else if (binderMode === 'append') {
         const incoming = new Set(seq);
         const rest = existing.filter((id) => !incoming.has(id));
         // Importing the same file again must not pile up the empty pockets of the first time.
         const kept = rest.some((id) => !id.startsWith('blank:')) ? rest : [];
-        useStore.getState().updateList(listId, { sort: 'custom', order: [...kept, ...seq], ...(metaBinder ? layout : undefined) });
-      }
+        useStore.getState().updateList(listId, { sort: 'custom', order: [...kept, ...seq], ...look });
+      } else if (Object.keys(look).length) useStore.getState().updateList(listId, look);
       // In a binder made equal to the file the stand-ins are the ones of the file; otherwise they join the others.
       useStore.getState().upsertCards(resolved.map((r) => r.temp).filter((c): c is NonNullable<typeof c> => !!c));
       const kept = binderMode === 'replace' ? {} : (useStore.getState().lists.find((x) => x.id === listId)?.temps ?? {});
@@ -250,6 +273,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             {lists.map((l) => (
               <Chip key={l.id} label={l.name} dot={l.color} active={target === `list:${l.id}`} onPress={() => setTarget(`list:${l.id}`)} />
             ))}
+            {missingBinder ? <Chip label={`Novo fichário ${missingBinder}`} dot={parsed.meta.color ?? '#3B5BDB'} active={target === NEW_BINDER} onPress={() => setTarget(NEW_BINDER)} /> : null}
           </View>
           {target === 'deck' ? (
             <TextInput
@@ -260,12 +284,12 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
             />
           ) : null}
-          {missingBinder ? (
-            <View style={{ gap: 8 }}>
-              <Muted>O arquivo é do fichário "{missingBinder}", que ainda não existe.</Muted>
-              <Button small variant="secondary" icon="plus" label={`Criar fichário ${missingBinder}`} onPress={createBinder} />
-            </View>
+          {renamed && fromList ? (
+            <Muted>O arquivo chama o fichário de "{metaBinder}": o fichário "{fromList.name}" fica igual ao arquivo e passa a ter esse nome.</Muted>
           ) : null}
+          {deckRenamed && fromDeck ? <Muted>O arquivo chama o deck de "{metaDeck}": o deck "{fromDeck.name}" fica igual ao arquivo e passa a ter esse nome.</Muted> : null}
+          {missingBinder ? <Muted>O arquivo é do fichário "{missingBinder}", que ainda não existe: ele é criado ao importar.</Muted> : null}
+          {brings ? <Muted>O arquivo traz também: {brings}.</Muted> : null}
           {sameDeck ? (
             <View style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -375,6 +399,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 ))}
               </View>
             ) : null}
+            {covers.cover === null || covers.cover2 === null ? <Muted>Não encontrei a carta da capa; a capa fica como está.</Muted> : null}
             {approx.length ? (
               <Muted>
                 {approx.length === 1 ? '1 carta foi achada' : `${approx.length} cartas foram achadas`} só pelo nome (marcada com ≈). Confira a versão.
@@ -406,7 +431,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             {foundRows.length > shownRows.length ? (
               <Button small variant="ghost" label={`Ver todas as ${foundRows.length} cartas`} onPress={() => setShowAll(true)} />
             ) : null}
-            <Button label={toDeck ? (editDeck ? (deckMode === 'replace' ? 'Atualizar o deck' : 'Adicionar ao deck') : 'Criar deck') : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
+            <Button label={toDeck ? (editDeck ? (deckMode === 'replace' ? 'Atualizar o deck' : 'Adicionar ao deck') : 'Criar deck') : target === NEW_BINDER ? 'Criar o fichário' : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

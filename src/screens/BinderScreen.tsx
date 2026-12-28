@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { menu } from '../components/Dialog';
 import { cardQuickMenu, haptic } from '../components/quickMenu';
@@ -9,7 +9,8 @@ import { Icon, type IconName } from '../components/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../components/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../hooks';
 import type { StackProps } from '../navigation';
-import { count, tcgLiveLine } from '../utils/format';
+import { count } from '../utils/format';
+import { binderHeader, cardLine } from '../utils/listFile';
 import { localName } from '../local';
 import { useStore } from '../store';
 import { chip, HEADING, onColor, usePalette } from '../theme';
@@ -134,6 +135,19 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pages.length]);
 
+  // Page titles follow the pages as they are; the filtered view has other pages, so it shows none.
+  const pageNames: Record<number, string> = (!onlyMissing && list?.pageNames) || {};
+  // The title being typed, with the page it is of: turning the page meanwhile must not move it to another one.
+  const [titleDraft, setTitleDraft] = useState<{ page: number; text: string } | null>(null);
+  const saveTitle = () => {
+    if (titleDraft === null || !list) return;
+    const next = { ...list.pageNames };
+    if (titleDraft.text.trim()) next[titleDraft.page] = titleDraft.text.trim();
+    else delete next[titleDraft.page];
+    useStore.getState().updateList(list.id, { pageNames: next });
+    setTitleDraft(null);
+  };
+
   if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
 
   const color = list.color || DEFAULT_COVER;
@@ -230,14 +244,20 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
 
   /** The binder as text, in the same format the import reads, to edit outside and bring back. */
   const exportText = () => {
-    const rows = Math.max(1, Math.round(pockets / cols));
-    const out = [`# Fichário: ${list.name}`, `# Bolsos: ${cols}x${rows}`];
+    const out = binderHeader(list, cards);
     slots.forEach((sl, i) => {
-      if (i % pockets === 0) out.push('', `# Página ${i / pockets + 1}`);
+      const title = pageNames[i / pockets];
+      if (i % pockets === 0) out.push('', `# Página ${i / pockets + 1}${title ? `: ${title}` : ''}`);
       const temp = temps.get(sl.id);
-      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${tcgLiveLine(1, sl.item.card)}${temp ? ` (por enquanto: ${tcgLiveLine(1, temp.card).replace(/^1 /, '')})` : ''}` : '(vago)');
+      out.push(sl.item ? `[${sl.item.owned ? 'x' : ' '}] ${cardLine(1, sl.item.card)}${temp ? ` (por enquanto: ${cardLine(1, temp.card).replace(/^1 /, '')})` : ''}` : '(vago)');
     });
     return out.join('\n');
+  };
+  /** Proxies of the cards the binder still waits for, in the order of the pockets, to fill them until the real ones come. */
+  const proxyMissing = () => {
+    const qty = new Map<string, number>();
+    for (const sl of slots) if (sl.item && !sl.item.owned) qty.set(sl.item.card.id, (qty.get(sl.item.card.id) ?? 0) + 1);
+    navigation.navigate('Proxy', { title: `Proxy ${list.name}`, items: Array.from(qty, ([cardId, n]) => ({ cardId, qty: n })) });
   };
   const copyList = async () => {
     await Clipboard.setStringAsync(exportText());
@@ -304,7 +324,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       pages.map((pg, i) => {
         const firstCard = pg.find((x) => x.slot.item)?.slot.item?.card;
         const first = firstCard ? localName(firstCard) : undefined;
-        return { text: `Página ${i + 1}${first ? ` · ${first}` : ''}`, icon: i === page ? ('check' as const) : ('book' as const), onPress: () => goTo(i, false) };
+        const title = pageNames[i] ?? first;
+        return { text: `Página ${i + 1}${title ? ` · ${title}` : ''}`, icon: i === page ? ('check' as const) : ('book' as const), onPress: () => goTo(i, false) };
       }),
     );
 
@@ -398,6 +419,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
           {standing ? <Chip label="Ver as oficiais" active={official} onPress={() => setOfficial(!official)} /> : null}
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
+          {!master && !organize ? <Chip label="Importar lista" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} /> : null}
         </View>
         {!organize && pages.length ? (
           <Muted style={{ fontSize: 12 }}>
@@ -412,6 +434,18 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               <Chip label="Mover" active={mode === 'move'} onPress={() => setMode('move')} />
               <Chip label="Trocar de lugar" active={mode === 'swap'} onPress={() => setMode('swap')} />
             </View>
+            <TextInput
+              accessibilityLabel="Título da página"
+              placeholder={`Título da página ${page + 1} (ex.: Croconaw)`}
+              placeholderTextColor={p.muted}
+              value={titleDraft?.page === page ? titleDraft.text : pageNames[page] ?? ''}
+              onChangeText={(text) => setTitleDraft({ page, text })}
+              // Written once, when the typing is over: every save writes the whole collection.
+              onBlur={saveTitle}
+              onSubmitEditing={saveTitle}
+              returnKeyType="done"
+              style={{ height: 42, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 12, fontSize: 14 }}
+            />
             <Muted>
               {picked === null
                 ? 'Toque no bolso que quer mexer. As ações aparecem embaixo.'
@@ -428,7 +462,13 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
                 Página {Math.min(page + 1, pages.length)} de {pages.length}
               </Text>
-              {pages.length > 1 ? <Muted style={{ fontSize: 12 }}>Deslize para virar · toque para escolher</Muted> : null}
+              {pageNames[page] ? (
+                <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: p.link, maxWidth: 220 }}>
+                  {pageNames[page]}
+                </Text>
+              ) : pages.length > 1 ? (
+                <Muted style={{ fontSize: 12 }}>Deslize para virar · toque para escolher</Muted>
+              ) : null}
             </Pressable>
             <PageBtn icon="chevron" label="Próxima página" disabled={page >= pages.length - 1} onPress={() => goTo(page + 1)} />
           </View>
@@ -479,6 +519,18 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
             }}
           />
+        </View>
+      ) : null}
+      {missing.length && !onlyMissing ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Proxy das que faltam" icon="printer" variant="secondary" onPress={proxyMissing} />
+          <Muted style={{ fontSize: 12 }}>Folhas para imprimir e pôr no bolso até a carta de verdade chegar. Dá para tirar ou trocar a arte antes de gerar.</Muted>
+        </View>
+      ) : null}
+      {slots.length && !onlyMissing && !master ? (
+        <View style={{ gap: 4 }}>
+          <Button label="Importar lista para este fichário" icon="download" variant="secondary" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
+          <Muted style={{ fontSize: 12 }}>Um arquivo com "# Fichário:" troca as cartas, as páginas, a capa e o nome pelos do arquivo. Uma lista simples entra depois das cartas que já estão aqui.</Muted>
         </View>
       ) : null}
       {slots.length && !onlyMissing ? (
