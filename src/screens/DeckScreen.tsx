@@ -246,9 +246,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   const fg = onColor(color);
   const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
-  const HeaderBtn = ({ icon, label, onPress }: { icon: 'edit' | 'more' | 'image'; label: string; onPress: () => void }) => (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={fg} />
+  const HeaderBtn = ({ icon, label, onPress, on }: { icon: 'edit' | 'more' | 'image' | 'star'; label: string; onPress: () => void; /** Lit, for a mark that is set. */ on?: boolean }) => (
+    <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: on ? '#FFD23F' : soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={20} color={on ? '#0A0F1F' : fg} />
     </Pressable>
   );
   const ok = chip('green', p);
@@ -267,6 +267,15 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           onBack={() => navigation.goBack()}
           right={
             <>
+              <HeaderBtn
+                icon="star"
+                on={!!deck.favorite}
+                label={deck.favorite ? 'Tirar dos favoritos' : 'Favoritar deck'}
+                onPress={() => {
+                  updateDeck(deck.id, { favorite: !deck.favorite });
+                  toast(deck.favorite ? 'Deck fora dos favoritos' : 'Deck favorito: fica no topo da lista de decks');
+                }}
+              />
               <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
               <HeaderBtn icon="more" label="Mais opções" onPress={more} />
             </>
