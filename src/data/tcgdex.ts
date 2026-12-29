@@ -156,13 +156,21 @@ const GALLERY_SETS: Record<string, string> = {
 };
 
 /**
- * Trainer Gallery and Galarian Gallery cards ("LOR TG04", "CRZ GG01"): the Pokémon TCG API image
+ * The code of the set a gallery belongs to. The card database keeps each gallery as a set of its
+ * own, with a code like "BRS:TG" or "CRZ:GG"; a list writes the code of the main set ("BRS").
+ */
+const mainCode = (code: string) => code.trim().toUpperCase().replace(/[:\s-]?(TG|GG)$/, '');
+
+/**
+ * Trainer Gallery and Galarian Gallery cards ("LOR TG04", "CRZ:GG GG16"): the Pokémon TCG API image
  * host keeps them in a folder of their own, with the number as printed ("swsh11tg/TG04").
  */
 export function galleryImage(card: Partial<Pick<Card, 'setId' | 'setCode' | 'number'>>, quality: 'low' | 'high' = 'low'): string | undefined {
   const m = (card.number ?? '').trim().toUpperCase().match(/^(TG|GG)0*(\d{1,2})$/);
   if (!m) return undefined;
-  const folder = GALLERY_SETS[(card.setCode ?? '').toUpperCase()] ?? GALLERY_SETS[(card.setId ?? '').toUpperCase()];
+  // The id of the gallery set is the one of the main set with "tg" or "gg" after it, however it is written.
+  const id = (card.setId ?? '').toUpperCase().replace(/PT5/, '.5').replace(/[^A-Z0-9.]?(TG|GG)$/, '');
+  const folder = GALLERY_SETS[mainCode(card.setCode ?? '')] ?? GALLERY_SETS[id];
   if (!folder || (m[1] === 'GG') !== folder.endsWith('gg')) return undefined;
   return `${PTCGIO}/${folder}/${m[1]}${m[2].padStart(2, '0')}${quality === 'high' ? '_hires' : ''}.png`;
 }
@@ -181,8 +189,9 @@ export function imageCandidates(
   const out: string[] = [];
   const own = imageUrl(card.image, quality, ext);
   const db = card.db ?? 'en';
-  const code = card.setCode ?? '';
   const num = card.number ?? '';
+  // A gallery card is filed under the code of its main set ("BRS:TG TG22" is BRS_TG22).
+  const code = /^(TG|GG)\d\d$/.test(num) ? mainCode(card.setCode ?? '') : (card.setCode ?? '');
   // Gallery numbers (TG04, GG01) are written there as printed, like the Classic Collection ones.
   const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+|(TG|GG)\d\d)$/.test(num);
   // Plain numbers are padded to three digits; Classic Collection ones (CC9) go as they are.

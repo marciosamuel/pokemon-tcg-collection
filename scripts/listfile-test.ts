@@ -95,6 +95,9 @@ eq('Trainer Gallery by the code of the set', imageCandidates({ setId: 'swsh11', 
 eq('Trainer Gallery by the id alone, large', imageCandidates({ setId: 'swsh9', setCode: '', number: 'TG10' }, 'high'), ['https://images.pokemontcg.io/swsh9tg/TG10_hires.png']);
 eq('Galarian Gallery of Crown Zenith', galleryImage({ setCode: 'CRZ', number: 'GG1' }), 'https://images.pokemontcg.io/swsh12pt5gg/GG01.png');
 eq('the picture of the database still comes first', imageCandidates({ image: 'https://assets.tcgdex.net/en/swsh/swsh11/TG19', setCode: 'LOR', number: 'TG19' })[0], 'https://assets.tcgdex.net/en/swsh/swsh11/TG19/low.webp');
+eq('a gallery kept as a set of its own', imageCandidates({ setId: 'swsh9tg', setCode: 'BRS:TG', number: 'TG22' }, 'high'), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BRS/BRS_TG22_R_EN_LG.png', 'https://images.pokemontcg.io/swsh9tg/TG22_hires.png']);
+eq('Galarian Gallery as a set of its own', imageCandidates({ setId: 'swsh12.5gg', setCode: 'CRZ:GG', number: 'GG16' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/CRZ/CRZ_GG16_R_EN_SM.png', 'https://images.pokemontcg.io/swsh12pt5gg/GG16.png']);
+eq('a gallery set by its id alone', [galleryImage({ setId: 'swsh12.5gg', setCode: 'SWSH12.5GG', number: 'GG16' }), galleryImage({ setId: 'swsh11tg', number: 'TG04' })], ['https://images.pokemontcg.io/swsh12pt5gg/GG16.png', 'https://images.pokemontcg.io/swsh11tg/TG04.png']);
 eq('no gallery outside those sets', [galleryImage({ setCode: 'DLR', number: 'TG04' }), galleryImage({ setCode: 'LOR', number: 'GG04' }), galleryImage({ setCode: 'LOR', number: '104' })], [undefined, undefined, undefined]);
 eq('a list line with a gallery number', (({ name, code, number }) => [name, code, number])(parseList('1 Chandelure LOR TG04').lines[0]), ['Chandelure', 'LOR', 'TG04']);
 eq('McDonald\'s by the id alone', ptcgioSet({ setId: '2021swsh' }), 'mcd21');
