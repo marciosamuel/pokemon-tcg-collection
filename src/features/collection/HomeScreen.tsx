@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { deckCoverCards } from '../decks/deckCover';
-import { CoverTile, DeckArt, DEFAULT_COVER } from '../binders/Cover';
+import { CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { ColorGradient, Gradient, SurfaceGradient } from '../../ui/Gradient';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Logo } from '../../ui/Logo';
@@ -157,7 +157,7 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
 }
 
 /** A deck or a binder on the home screen: its color, its name and how close to complete it is. */
-function CoverCard({ color, title, mark, tag, status, progress, full, width, onPress, onLongPress }: { color: string; title: string; /** A sign before the name: the star of a favorite deck. */ mark?: string; /** A word over the name: whether a deck is ready or being tested. */ tag?: string; status: string; progress: number; full: boolean; width: number; onPress: () => void; onLongPress: () => void }) {
+function CoverCard({ color, title, mark, tag, art, status, progress, full, width, onPress, onLongPress }: { color: string; title: string; /** A sign before the name: the star of a favorite deck. */ mark?: string; /** A word over the name: whether a deck is ready or being tested. */ tag?: string; /** The cover: the featured card of a binder, the deck box and sleeves of a deck. */ art?: React.ReactNode; status: string; progress: number; full: boolean; width: number; onPress: () => void; onLongPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -165,10 +165,11 @@ function CoverCard({ color, title, mark, tag, status, progress, full, width, onP
       delayLongPress={350}
       accessibilityLabel={title}
       accessibilityHint={status}
-      style={({ pressed }) => ({ width, height: 112, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color, padding: space.md, justifyContent: 'flex-end', gap: 6, opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ width, height: 196, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color, padding: space.md, justifyContent: 'flex-end', gap: 6, opacity: pressed ? 0.85 : 1 })}
     >
       <ColorGradient color={color} />
-      {mark ? <Text style={{ position: 'absolute', top: space.sm, right: space.md, fontSize: text.h2, color: onColor(color) }}>{mark}</Text> : null}
+      {art ? <View pointerEvents="none" style={{ position: 'absolute', top: space.lg, right: space.md, left: space.md, height: 104, alignItems: 'flex-end', justifyContent: 'center' }}>{art}</View> : null}
+      {mark ? <Text style={{ position: 'absolute', top: space.sm + 26, left: space.md, fontSize: text.h2, color: onColor(color) }}>{mark}</Text> : null}
       {tag ? (
         <View style={{ position: 'absolute', top: space.md, left: space.md, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(10,15,31,0.45)' }}>
           <Text style={{ fontSize: text.caption, fontWeight: '700', color: '#FFFFFF' }}>{tag}</Text>
@@ -190,6 +191,8 @@ function CoverCard({ color, title, mark, tag, status, progress, full, width, onP
 function DeckCard({ deck, width }: { deck: Deck; width: number }) {
   const nav = useNavigation();
   const use = useDeckUsage().get(deck.id);
+  const known = useStore((s) => s.cards);
+  const [cover, second] = deckCoverCards(deck, known);
   const total = deck.cards.reduce((a, c) => a + c.qty, 0);
   // Copies held by ready decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
@@ -202,6 +205,7 @@ function DeckCard({ deck, width }: { deck: Deck; width: number }) {
       title={deck.name}
       mark={deck.favorite ? '★' : undefined}
       tag={isReady(deck) ? 'Pronto' : 'Em teste'}
+      art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={58} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
       status={status}
       progress={total ? have / total : 0}
       full={!!total && !missing}
@@ -215,9 +219,11 @@ function DeckCard({ deck, width }: { deck: Deck; width: number }) {
 function BinderCard({ list, width }: { list: UserList; width: number }) {
   const nav = useNavigation();
   const [owned, total] = useListProgress(list);
+  const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   return (
     <CoverCard
       color={list.color || DEFAULT_COVER}
+      art={<FeaturedCard card={cover} width={72} sleeve={list.sleeve?.color} />}
       title={list.name}
       status={total ? `${owned} de ${total}` : 'Sem cartas'}
       progress={total ? owned / total : 0}
@@ -520,7 +526,7 @@ export function HomeScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => nav.navigate('ListEdit', {})}
-              style={{ width: half, height: 112, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.muted, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              style={{ width: half, height: 196, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.muted, alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
               <Icon name="plus" size={22} color={p.muted} />
               <Muted style={{ fontWeight: '600' }}>Novo fichário</Muted>

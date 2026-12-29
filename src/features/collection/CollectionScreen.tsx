@@ -11,13 +11,18 @@ import { FilterSheet } from './FilterSheet';
 import { TypeBar } from '../cards/TypeBar';
 import { Icon } from '../../ui/Icon';
 import { cardQuickMenu } from '../cards/quickMenu';
-import { Body, Button, CardTile, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../../ui/ui';
-import { emptyFilters, useDeckCounts, useGridWidth, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../../hooks';
+import { Body, Button, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../../ui/ui';
+import { langForDb } from '../../data/tcgdex';
+import { localName } from '../../data/local';
+import { tick } from '../../ui/haptics';
+import { toastUndo } from '../../ui/Dialog';
+import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
+import { emptyFilters, useDeckCounts, useGridWidth, useStable, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../../hooks';
 import type { TabParamList } from '../../navigation';
 import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
 import { usePalette } from '../../ui/theme';
-import type { SortKey, ViewKey } from '../../types';
+import type { SortKey, ViewKey, Card } from '../../types';
 import { countCardFilters, readsCards } from '../cards/cardFilters';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { ensureDetails } from '../cards/details';
@@ -38,6 +43,22 @@ export function CollectionScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
+  // How many different cards each view holds, shown on its chip.
+  const ownedAll = useStore((s) => s.owned);
+  const statesAll = useStore((s) => s.states);
+  const counts = useMemo(() => {
+    const have = new Set<string>();
+    const trade = new Set<string>();
+    for (const o of Object.values(ownedAll)) {
+      if (o.qty > 0) have.add(o.cardId);
+      if (o.trade > 0) trade.add(o.cardId);
+    }
+    let want = 0;
+    for (const st of Object.values(statesAll)) if (st.want > 0) want++;
+    return { have: have.size, want, trade: trade.size };
+  }, [ownedAll, statesAll]);
+  // Quick marking: a tap adds one copy, so a pile of cards is checked off without opening each one.
+  const [quick, setQuick] = useState(false);
   const route = useRoute<'Collection'>();
   const [view, setView] = useState<ViewKey>(route.params?.view ?? 'all');
   // Shortcuts on the home screen open the collection already filtered.
@@ -56,7 +77,7 @@ export function CollectionScreen() {
     useStore.getState().setSettings({ collectionBy: v });
     setOpenSet(null);
   };
-  const gridRef = useRef<FlatList<ViewItem>>(null);
+  const gridRef = useRef<CardGridRef<ViewItem>>(null);
   const setsRef = useRef<FlatList<Edition>>(null);
   const sectionsRef = useRef<SectionList<any, any>>(null);
   const top = useScrollTop();
@@ -212,21 +233,22 @@ export function CollectionScreen() {
       { text: 'Escolher as cartas', icon: 'check', onPress: () => setPicked(new Set()) },
     ]);
 
+  // One function for every cell, so a cell is only drawn again when its own card changes.
+  const pressCard = useStable((card: Card) => {
+    if (picked) return toggle(card.id);
+    if (!quick) return nav.navigate('Card', { cardId: card.id, around });
+    const lang = langForDb(card.db) ?? useStore.getState().settings.defaultLang;
+    const had = Object.values(useStore.getState().owned).reduce((a, o) => a + (o.cardId === card.id ? o.qty : 0), 0);
+    useStore.getState().addOwned(card.id, lang, 1);
+    tick();
+    toastUndo(`${localName(card)}: tenho ${had + 1}`, () => useStore.getState().addOwned(card.id, lang, -1));
+  });
+  const holdCard = useStable((card: Card) => (picked ? toggle(card.id) : cardQuickMenu(card, () => nav.navigate('Card', { cardId: card.id, around }))));
   const tile = (it: ViewItem) => {
     const on = !!picked?.has(it.card.id);
     return (
       <View key={it.card.id}>
-        <CardTile
-          card={it.card}
-          width={w}
-          owned={it.owned}
-          trade={it.trade}
-          want={it.want}
-          inUse={inUse.get(it.card.id)}
-          dim={!!picked && !on}
-          onPress={() => (picked ? toggle(it.card.id) : nav.navigate('Card', { cardId: it.card.id, around }))}
-          onLongPress={() => (picked ? toggle(it.card.id) : cardQuickMenu(it.card, () => nav.navigate('Card', { cardId: it.card.id, around })))}
-        />
+        <CardCell card={it.card} width={w} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
         {on ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="check" size={15} color={p.onAccent} />
@@ -282,9 +304,9 @@ export function CollectionScreen() {
       <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip label="Todas" active={view === 'all'} onPress={() => setView('all')} />
-        <Chip label="Tenho" color="green" active={view === 'have'} onPress={() => setView('have')} />
-        <Chip label="Quero" color="blue" active={view === 'want'} onPress={() => setView('want')} />
-        <Chip label="Troca e venda" color="orange" active={view === 'trade'} onPress={() => setView('trade')} />
+        <Chip label="Tenho" color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
+        <Chip label="Quero" color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
+        <Chip label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
         {lists.map((l) => (
           <Chip
             key={l.id}
@@ -300,6 +322,8 @@ export function CollectionScreen() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Chip label="Todas as cartas" active={!bySets} onPress={() => setBy('cards')} />
         <Chip label="Por edição" active={bySets} onPress={() => setBy('sets')} />
+        <View style={{ flex: 1 }} />
+        {items.length && !showSets && !picked ? <Chip label={quick ? '✓ Marcar rápido' : 'Marcar rápido'} color="yellow" active={quick} accessibilityLabel="Marcar rápido" onPress={() => setQuick(!quick)} /> : null}
       </View>
       {bySets && openSet ? (
         // The way back to the editions, with the one that is open and how much of it is owned.
@@ -405,21 +429,21 @@ export function CollectionScreen() {
           renderItem={({ item: row }) => <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>{row.map(tile)}</View>}
         />
       ) : (
-        <FlatList
+        <CardGrid
           {...common}
-          ref={gridRef}
+          listRef={gridRef}
           onScroll={top.onScroll}
           scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           data={items}
           key={`grid-${COLS}`}
-          numColumns={COLS}
-          columnWrapperStyle={{ gap: 12 }}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          columns={COLS}
           keyExtractor={(it) => it.card.id}
+          // The cells of the cards being chosen change with the choice.
+          extraData={picked}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
-          renderItem={({ item }) => tile(item)}
+          renderCell={tile}
         />
       )}
       {/* Over the list, and above the bar of the cards being chosen when it is there. */}

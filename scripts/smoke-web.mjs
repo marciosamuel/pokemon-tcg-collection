@@ -154,6 +154,13 @@ await step('04b-quick-menu', async () => {
   await page.getByText('Abrir a carta').waitFor({ state: 'detached' });
   if (await page.getByText('Cotação', { exact: true }).filter({ visible: true }).count()) throw new Error('the long press should not open the card');
 });
+await step('04c-collection-quick-mark', async () => {
+  // Quick marking in the collection: a tap adds one copy, and "Desfazer" takes it back.
+  await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
+  await seen('Ultra Ball').click(); await seen('Ultra Ball: tenho 5').waitFor(); await seen('Tenho 5', false).waitFor();
+  await tapSeen('Desfazer'); await seen('Tenho 5', false).waitFor({ state: 'detached' });
+  await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
+});
 await step('05a-next-card', async () => {
   // The card page goes to the next and the previous card of the list it was opened from, without going back.
   await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor();
@@ -745,7 +752,7 @@ await step('11h-hold-everywhere', async () => {
   await seen('Copiar para o TCG Live').waitFor(); await seen('Excluir deck').waitFor(); await shot('11h-deck-menu'); await closed();
   // A binder on the home screen, then one of its pockets.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await hold(seen('Favoritos'));
+  await seen('Favoritos').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await hold(seen('Favoritos'));
   await seen('Importar lista para ele').waitFor(); await tapSeen('Abrir'); await seen('Página 1 de 1').waitFor({ timeout: 8000 });
   await hold(seen('Honchkrow'));
   await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await tapSeen('Fechar'); await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
