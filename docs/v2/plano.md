@@ -105,6 +105,7 @@ Conta, servidor e sincronização entre aparelhos (ADR 0002), iOS (ADR 0001) e P
 | 1.53.0 | Fase 1: Expo Router |
 | 1.54.0 | Fase 2: gravação adiada, `upsertCards` sem mudança não redesenha |
 | 2.0.0 | Fase 3: abas novas, Início como painel, folha única de ações da carta, Desfazer, vibração, tokens, "O que mudou de lugar" |
+| 2.1.0 | Grade reciclada com célula única na Coleção e na Buscar; capas nos cartões do Início; contagem nos filtros e Marcar rápido na Coleção; resumo com custo no deck |
 
 Mudanças de rota em relação ao plano, com o motivo:
 
@@ -114,5 +115,5 @@ Mudanças de rota em relação ao plano, com o motivo:
 - **Abas congeladas** entraram na 1.54.0 e saíram na 2.0.0: no aparelho a troca de abas ficou lenta.
 - **Escanear dentro da busca** foi retirado a pedido; escanear é um atalho do Início.
 
-Falta: grade de cartas reciclada (FlashList) com célula única, Deck, Fichário, Coleção e Buscar no desenho do protótipo, movimento, e a fase 4.
+Falta: movimento (carta que abre da miniatura, página que vira no Reanimated), busca única com expansões na mesma tela, montar deck com busca e deck juntos, um botão só de exportar por tela, revisão de acessibilidade e do tema claro. Esses itens esperam o retorno do uso da 2.x no aparelho.
 

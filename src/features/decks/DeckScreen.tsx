@@ -19,6 +19,7 @@ import { ensureDetails } from '../cards/details';
 import { deckCoverCards } from './deckCover';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
+import { useQuotes } from '../quotes/quotes';
 import { cardCode, categoryLabel, count, exportTcgLive } from '../../lib/format';
 import { cardLine, deckHeader } from '../import/listFile';
 
@@ -31,6 +32,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const { deckId } = route.params;
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const cards = useStore((s) => s.cards);
+  const liga = useQuotes((q) => q.liga);
   const usage = useDeckUsage().get(deckId);
   const { setDeckQty, swapInDeck, updateDeck, deleteDeck, addWant, addOwned, createDeck, setSettings } = useStore.getState();
   // A card that leaves the deck can come back for a few seconds, with the copies it had.
@@ -86,6 +88,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const shared = missing.filter((r) => r.taken > 0 && r.others.length);
   const sharedCopies = shared.reduce((a, r) => a + Math.min(r.qty - r.owned, r.taken), 0);
   const sharedDecks = Array.from(new Set(shared.flatMap((r) => r.others.map((o) => o.name))));
+  // What the missing copies cost by the quotes kept from Liga, and how many cards of them have none.
+  const cost = missing.reduce((a, r) => (liga[r.card.id] ? { ...a, brl: a.brl + liga[r.card.id].brl * (r.qty - r.owned) } : { ...a, open: a.open + 1 }), { brl: 0, open: 0 });
   // Copies this deck would use but that are offered for trade or sale.
   const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
