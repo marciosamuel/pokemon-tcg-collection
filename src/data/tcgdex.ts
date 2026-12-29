@@ -210,6 +210,8 @@ export function imageCandidates(
     if (onLimitless) out.push(limitless('EN'));
     const gallery = galleryImage(card, quality);
     if (gallery) out.push(gallery);
+    // The Scarlet & Violet promos, which the card database often has no picture of.
+    if (code === 'SVP' && /^\d+$/.test(num)) out.push(`${PTCGIO}/svp/${num.replace(/^0+(?=\d)/, '')}${quality === 'high' ? '_hires' : ''}.png`);
     const folder = ptcgioSet(card);
     if (folder && num) out.push(`${PTCGIO}/${folder}/${num.replace(/^0+(?=\d)/, '')}${quality === 'high' ? '_hires' : ''}.png`);
   } else if (card.serieId && card.setId && card.number && db !== 'ja') {

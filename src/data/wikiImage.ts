@@ -12,7 +12,7 @@ import { cacheGet, cacheSet } from './cache';
 const API = 'https://bulbapedia.bulbagarden.net/w/api.php?format=json&origin=*&';
 const DAY = 24 * 60 * 60 * 1000;
 
-type Ref = Pick<Card, 'name'> & Partial<Pick<Card, 'setName' | 'number' | 'db'>>;
+type Ref = Pick<Card, 'name'> & Partial<Pick<Card, 'setName' | 'setCode' | 'number' | 'db'>>;
 
 const plain = (n: string) => n.replace(/^0+(?=\d)/, '');
 
@@ -29,6 +29,9 @@ export function wikiTitles(card: Ref): string[] {
     const deck = set.match(/\(([^()]+)\)\s*$/)?.[1] ?? set.split(/[\s—–-]+/).pop();
     if (deck && !/^(kit|\d+)$/i.test(deck)) out.push(`${card.name} (${deck.trim()} Half Deck ${n})`);
   }
+  // "SVP Black Star Promos" is "SVP Promo" on the wiki, numbered without the letters: "Feraligatr (SVP Promo 213)".
+  const promo = set.match(/^(.+?)\s+Black Star Promos$/i)?.[1] ?? (/promo/i.test(set) && /^(SVP|MEP)$/.test(card.setCode ?? '') ? card.setCode : undefined);
+  if (promo) out.push(`${card.name} (${promo} Promo ${plain(card.number.replace(/^[A-Za-z]+/, '')) || n})`);
   out.push(`${card.name} (${set} ${n})`);
   return Array.from(new Set(out));
 }
