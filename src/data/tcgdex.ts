@@ -193,9 +193,12 @@ export function imageCandidates(
   // A gallery card is filed under the code of its main set ("BRS:TG TG22" is BRS_TG22).
   const code = /^(TG|GG)\d\d$/.test(num) ? mainCode(card.setCode ?? '') : (card.setCode ?? '');
   // Gallery numbers (TG04, GG01) are written there as printed, like the Classic Collection ones.
+  // "TM" is Team Magma vs Team Aqua in the lists of the app and Triumphant at Limitless, where the first one is "MA".
+  const magma = code === 'TM' && (card.setId === 'ex4' || /magma/i.test(card.setName ?? ''));
+  const shelf = magma ? 'MA' : code;
   const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+|(TG|GG)\d\d)$/.test(num);
   // Plain numbers are padded to three digits; Classic Collection ones (CC9) go as they are.
-  const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
+  const limitless = (l: string) => `${LIMITLESS}/${shelf}/${shelf}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
   const local = lang && lang !== 'EN' ? LOCAL_PRINTS[lang] : undefined;
   if (db === 'en' && local) {
     if (onLimitless) out.push(limitless(lang!));
