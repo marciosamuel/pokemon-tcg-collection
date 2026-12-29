@@ -1,9 +1,4 @@
-Pokédeck 2.0: navegação e Início novos.
+Pokédeck 2.0.1: imagem das cartas de Galeria de Treinador.
 
-- Abas novas: Início, Coleção, Buscar, Decks e Fichários. Os fichários ganharam aba própria
-- Início virou painel: valor da coleção na Liga, cartas sem cotação, o que falta para os decks, o que está para troca e o que você procura
-- Segurar uma carta abre uma folha só, igual em todo o app: Tenho, Quero, Troca, deck, fichário, cotar e enviar
-- Ao tirar uma carta de um deck ou de um fichário aparece "Desfazer" por alguns segundos
-- Escanear saiu da barra e ficou como atalho no Início
-- A troca de abas voltou a ser leve: tirei um ajuste da 1.54.0 que deixava a navegação lenta
-- Suas cartas, decks e fichários são os mesmos. Na primeira abertura aparece uma tela curta com o que mudou de lugar
+- Cartas de Galeria de Treinador (TG01 a TG30 de Brilliant Stars, Astral Radiance, Lost Origin e Silver Tempest) e da Galarian Gallery de Crown Zenith (GG01 a GG70) agora mostram a imagem
+- Vale para as cartas que já estão na coleção e nos fichários: não precisa importar de novo

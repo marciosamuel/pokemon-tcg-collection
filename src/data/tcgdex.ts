@@ -146,6 +146,27 @@ export function ptcgioSet(card: Partial<Pick<Card, 'setId' | 'setName'>>): strin
   return undefined;
 }
 
+/** Sword & Shield sets with a gallery numbered apart (TG01 to TG30, GG01 to GG70), by TCG Live code and by TCGdex id. */
+const GALLERY_SETS: Record<string, string> = {
+  BRS: 'swsh9tg', SWSH9: 'swsh9tg',
+  ASR: 'swsh10tg', SWSH10: 'swsh10tg',
+  LOR: 'swsh11tg', SWSH11: 'swsh11tg',
+  SIT: 'swsh12tg', SWSH12: 'swsh12tg',
+  CRZ: 'swsh12pt5gg', 'SWSH12.5': 'swsh12pt5gg',
+};
+
+/**
+ * Trainer Gallery and Galarian Gallery cards ("LOR TG04", "CRZ GG01"): the Pokémon TCG API image
+ * host keeps them in a folder of their own, with the number as printed ("swsh11tg/TG04").
+ */
+export function galleryImage(card: Partial<Pick<Card, 'setId' | 'setCode' | 'number'>>, quality: 'low' | 'high' = 'low'): string | undefined {
+  const m = (card.number ?? '').trim().toUpperCase().match(/^(TG|GG)0*(\d{1,2})$/);
+  if (!m) return undefined;
+  const folder = GALLERY_SETS[(card.setCode ?? '').toUpperCase()] ?? GALLERY_SETS[(card.setId ?? '').toUpperCase()];
+  if (!folder || (m[1] === 'GG') !== folder.endsWith('gg')) return undefined;
+  return `${PTCGIO}/${folder}/${m[1]}${m[2].padStart(2, '0')}${quality === 'high' ? '_hires' : ''}.png`;
+}
+
 /**
  * Image URLs to try for a card, best first. TCGdex has no image for promos, energies and most
  * Chinese cards, so the list goes on with a second source and, for Asian cards, the Japanese print.
@@ -162,7 +183,8 @@ export function imageCandidates(
   const db = card.db ?? 'en';
   const code = card.setCode ?? '';
   const num = card.number ?? '';
-  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+)$/.test(num);
+  // Gallery numbers (TG04, GG01) are written there as printed, like the Classic Collection ones.
+  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+|(TG|GG)\d\d)$/.test(num);
   // Plain numbers are padded to three digits; Classic Collection ones (CC9) go as they are.
   const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
   const local = lang && lang !== 'EN' ? LOCAL_PRINTS[lang] : undefined;
@@ -174,6 +196,8 @@ export function imageCandidates(
   if (own) out.push(own);
   if (db === 'en') {
     if (onLimitless) out.push(limitless('EN'));
+    const gallery = galleryImage(card, quality);
+    if (gallery) out.push(gallery);
     const folder = ptcgioSet(card);
     if (folder && num) out.push(`${PTCGIO}/${folder}/${num.replace(/^0+(?=\d)/, '')}${quality === 'high' ? '_hires' : ''}.png`);
   } else if (card.serieId && card.setId && card.number && db !== 'ja') {

@@ -5,7 +5,7 @@ import { binderConfig, binderHeader, cardLine, configSummary, deckConfig, deckHe
 import { parseList } from '../src/features/import/parseList';
 import { printOf } from '../src/features/import/resolve';
 import { extraPrints, printLabel, secondReverse } from '../src/features/cards/finishes';
-import { imageCandidates, ptcgioSet } from '../src/data/tcgdex';
+import { galleryImage, imageCandidates, ptcgioSet } from '../src/data/tcgdex';
 import { pickImage, wikiTitles } from '../src/data/wikiImage';
 
 let failed = 0;
@@ -91,6 +91,12 @@ eq('with "(reverse)" after it too', printOf(asc, parseList('1 Totodile ASC 41 (s
 
 // Pictures for the sets the card database has none of.
 eq('McDonald\'s by the year of the set', imageCandidates({ setId: '2016xy', setName: "McDonald's Collection 2016", setCode: '', number: '5' }, 'high'), ['https://images.pokemontcg.io/mcd16/5_hires.png']);
+eq('Trainer Gallery by the code of the set', imageCandidates({ setId: 'swsh11', setName: 'Lost Origin', setCode: 'LOR', number: 'TG04' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_TG04_R_EN_SM.png', 'https://images.pokemontcg.io/swsh11tg/TG04.png']);
+eq('Trainer Gallery by the id alone, large', imageCandidates({ setId: 'swsh9', setCode: '', number: 'TG10' }, 'high'), ['https://images.pokemontcg.io/swsh9tg/TG10_hires.png']);
+eq('Galarian Gallery of Crown Zenith', galleryImage({ setCode: 'CRZ', number: 'GG1' }), 'https://images.pokemontcg.io/swsh12pt5gg/GG01.png');
+eq('the picture of the database still comes first', imageCandidates({ image: 'https://assets.tcgdex.net/en/swsh/swsh11/TG19', setCode: 'LOR', number: 'TG19' })[0], 'https://assets.tcgdex.net/en/swsh/swsh11/TG19/low.webp');
+eq('no gallery outside those sets', [galleryImage({ setCode: 'DLR', number: 'TG04' }), galleryImage({ setCode: 'LOR', number: 'GG04' }), galleryImage({ setCode: 'LOR', number: '104' })], [undefined, undefined, undefined]);
+eq('a list line with a gallery number', (({ name, code, number }) => [name, code, number])(parseList('1 Chandelure LOR TG04').lines[0]), ['Chandelure', 'LOR', 'TG04']);
 eq('McDonald\'s by the id alone', ptcgioSet({ setId: '2021swsh' }), 'mcd21');
 eq('EX Trainer Kit 2 Minun', ptcgioSet({ setId: 'tk-ex-m', setName: 'EX Trainer Kit 2 (Minun)' }), 'tk2b');
 eq('an ordinary set has no extra folder', ptcgioSet({ setId: 'me05', setName: 'Delta Reign' }), undefined);
