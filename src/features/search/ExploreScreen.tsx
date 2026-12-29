@@ -40,8 +40,9 @@ import { TypeBar } from '../cards/TypeBar';
 import { cardQuickMenu, setMenu } from '../cards/quickMenu';
 import { SerieTile } from './SerieTile';
 import { SetTile } from './SetTile';
-import { Body, Button, CardTile, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
-import { useDeckCounts, useGridWidth, useLayout, useOwnedIndex, useSetProgress } from '../../hooks';
+import { Body, Button, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
+import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
+import { useDeckCounts, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
 import type { RootStackParamList } from '../../navigation';
 import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -755,10 +756,11 @@ export function ExploreScreen() {
 
   // One list is on the screen at a time (series, expansions or cards): the button serves whichever it is.
   const listRef = useRef<FlatList<any>>(null);
+  const gridRef = useRef<CardGridRef<Card>>(null);
   const top = useScrollTop();
   const resetTop = top.reset;
   useEffect(resetTop, [resetTop, browsing, openSerie, openSet]);
-  const topButton = <ScrollTopButton visible={top.far} bottom={16 + (deckId && deck ? trayHeight : 0)} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />;
+  const topButton = <ScrollTopButton visible={top.far} bottom={16 + (deckId && deck ? trayHeight : 0)} onPress={() => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); gridRef.current?.scrollToOffset({ offset: 0, animated: true }); }} />;
   // The deck being built stays in sight under the search, as in a deck builder.
   const allCards = useStore((s) => (deckId ? s.cards : null));
   const tray =
@@ -787,6 +789,9 @@ export function ExploreScreen() {
     />
   );
 
+  const pressCard = useStable(onTile);
+  const holdCard = useStable(onHold);
+  const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet }), [idx, states, deck, inUse, found, mixed, inSet]);
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
@@ -868,17 +873,17 @@ export function ExploreScreen() {
       {header}
       {filterSheet}
       {ask?.state === 'reading' ? <LigaNames print={ask.print} onDone={onLiga} /> : null}
-      <FlatList
+      <CardGrid
         key="results"
-        ref={listRef}
+        listRef={gridRef}
         onScroll={top.onScroll}
         scrollEventThrottle={top.scrollEventThrottle}
         style={{ flex: 1 }}
         contentContainerStyle={pad}
         data={shown}
-        numColumns={3}
-        columnWrapperStyle={{ gap: 12 }}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        columns={3}
+        // What a cell shows also comes from the collection, the deck and the binder being filled.
+        extraData={cellData}
         keyExtractor={(c) => c.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -963,12 +968,12 @@ export function ExploreScreen() {
             </View>
           ) : undefined
         }
-        renderItem={({ item }) => {
+        renderCell={(item) => {
           const inDeck = deck?.cards.find((x) => x.cardId === item.id)?.qty;
           const inList = listId ? states[item.id]?.lists.includes(listId) : false;
           return (
             <View>
-              <CardTile
+              <CardCell
                 card={item}
                 width={w}
                 owned={idx.get(item.id)?.qty}
@@ -977,8 +982,8 @@ export function ExploreScreen() {
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
                 inUse={inUse.get(item.id)}
-                onPress={() => onTile(item)}
-                onLongPress={() => onHold(item)}
+                onPressCard={pressCard}
+                onHoldCard={holdCard}
                 note={mixed ? found?.[item.id]?.source : undefined}
               />
               {inDeck && deckId ? (

@@ -1,4 +1,4 @@
-# Funcionalidades do Pokédeck (v2.0.0)
+# Funcionalidades do Pokédeck (v2.1.0)
 
 Levantamento feito no código em 28/12/2026, na versão 1.47.1, e atualizado no mesmo dia com o que entrou até a 1.51.0. Cada item diz o que a pessoa consegue fazer e onde isso mora no código.
 
@@ -24,7 +24,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Aviso de versão nova com "Baixar e instalar".
 - Painel: valor da coleção pela cotação da Liga com o número de cartas sem cotação e o botão para cotá-las; três contadores que levam a faltantes dos decks, cartas para troca e cartas que procuro.
 - Atalhos: escanear, abrir booster, importar lista; enviar pelo WhatsApp (pedir, trocar, vender). Ajustes no botão do topo.
-- Os quatro primeiros decks e fichários como cartões coloridos com progresso; "Ver todos" leva à aba; "Novo fichário" enquanto há menos de quatro.
+- Os quatro primeiros decks e fichários como cartões de capa (a caixa e os sleeves do deck, a carta em destaque do fichário), com estado e progresso; "Ver todos" leva à aba; "Novo fichário" enquanto há menos de quatro.
 - Progresso por expansão ("Tenho X de Y").
 - Aviso "Cartas que podem ter sumido": cartas com cotação gravada que não estão na coleção, depois de uma gravação perdida em versão antiga.
 
@@ -37,6 +37,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Agrupar por expansão, com progresso de cada uma.
 - Coleção por edição (1.51.0): ver todas as cartas ou a lista das edições de onde elas vêm, cada edição abrindo as suas cartas.
 - Preço da cotação na miniatura; marcadores de Tenho, Troca e Quero sobre a carta; energia básica normal aparece como "∞".
+- Cada filtro (Tenho, Quero, Troca e venda) mostra quantas cartas diferentes tem (2.1.0).
+- Marcar rápido (2.1.0): com ele ligado, um toque soma 1 em Tenho e aparece "Desfazer".
 - Segurar uma carta abre a folha de ações da carta, a mesma na Coleção, na Buscar e no fichário: Tenho, Quero e Para troca ou venda com contadores, pôr no deck, fichário, cotar, enviar e abrir a carta, mais as ações do lugar onde ela foi segurada (`CardActions.tsx`).
 - Exportar o que está na tela: lista simples, lista com idioma, estado e preço, formato da Compra por Lista da Liga, planilha CSV, imagem e mensagem para o WhatsApp. Dá para escolher só algumas cartas.
 - Botão de voltar ao topo.
@@ -88,6 +90,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Lista de torneio (1.50.0, `TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`): dados do jogador guardados em Ajustes, a lista como mensagem com coleção e número de cada carta, PDF A4 simples e a ficha oficial Play! Pokémon preenchida, para enviar ou imprimir.
 - Lista ou grade (1.51.0): Decks, Fichários, Faltantes dos decks e Séries têm um botão que troca entre lista e grade, e cada tela guarda a escolha.
 - Lista de torneio (`TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`, `deckListFormImage.ts`): dados do jogador guardados nos ajustes (nome, Player ID, nascimento, divisão pelo ano de nascimento); a lista em texto com coleção e número de cada edição (enviar ou copiar); a ficha de lista de deck do Play! Pokémon da temporada 2026 preenchida por cima da figura da ficha (coleção, número e marca de regulação só nos Pokémon; lista maior que as linhas da ficha sai mais apertada); PDF simples em A4 com todas as cartas. Ficha e PDF podem ser enviados ou impressos. Avisa deck sem 60 cartas, carta fora do Standard e Pokémon sem marca de regulação.
+
+- Linha de resumo no deck (2.1.0): quantas tenho, quantas faltam e quanto custa completar pelas cotações da Liga, com o número de cartas sem cotação.
 
 ## 8. Fichários (`ListsScreen`, `BinderScreen`, `Cover.tsx`)
 

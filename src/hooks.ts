@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './data/local';
@@ -11,6 +11,16 @@ import { deckCounts, deckUsage } from './features/decks/deckState';
 import { ensureDetails } from './features/cards/details';
 import { needsDetail, sortCards } from './features/cards/sort';
 import { fold, hasText } from './lib/text';
+
+/**
+ * A function that is always the same one and always runs the newest `fn`. For handlers given to
+ * memoized cells: the cell is not drawn again, and its tap still sees the screen as it is now.
+ */
+export function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: A) => ref.current(...args), []);
+}
 
 export function useGridWidth(columns = 3, padding = 20, gap = 12) {
   const { width } = useWindowDimensions();

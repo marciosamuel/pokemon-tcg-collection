@@ -23,3 +23,11 @@ As grades de cartas usam `FlatList` sem reciclagem. `CardTile` e `CardImage` nã
 - Entram três dependências nativas (FlashList, Reanimated, Gesture Handler), todas da lista de bibliotecas que o Expo documenta.
 - As metas só podem ser conferidas no aparelho: cada fase de performance pede um teste de quem usa o app, com um roteiro curto.
 - O limite de bitmap do SVG (ADR 0011) continua valendo.
+
+## Nota de implementação (29/12/2026, v2.1.0)
+
+- `src/ui/CardGrid.tsx`: `CardGrid` (FlashList 2.3, colunas alinhadas às bordas para manter o espaço entre as células) e `CardCell` (célula memoizada que recebe uma função só para todas as cartas, via `useStable` em `src/hooks.ts`).
+- Em uso na grade da Coleção e nos resultados da Buscar. As listas de expansões, séries, decks e fichários continuam em `FlatList`: são curtas.
+- Não conferido no aparelho. Se a grade nova se comportar mal, a volta é trocar `CardGrid` por `FlatList` nesses dois lugares.
+- Ficam para depois: telas longas como lista com seções, animações no Reanimated, React Compiler.
+

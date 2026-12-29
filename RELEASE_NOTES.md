@@ -1,9 +1,7 @@
-Pokédeck 2.0: navegação e Início novos.
+Pokédeck 2.1: capas no Início e grades mais leves.
 
-- Abas novas: Início, Coleção, Buscar, Decks e Fichários. Os fichários ganharam aba própria
-- Início virou painel: valor da coleção na Liga, cartas sem cotação, o que falta para os decks, o que está para troca e o que você procura
-- Segurar uma carta abre uma folha só, igual em todo o app: Tenho, Quero, Troca, deck, fichário, cotar e enviar
-- Ao tirar uma carta de um deck ou de um fichário aparece "Desfazer" por alguns segundos
-- Escanear saiu da barra e ficou como atalho no Início
-- A troca de abas voltou a ser leve: tirei um ajuste da 1.54.0 que deixava a navegação lenta
-- Suas cartas, decks e fichários são os mesmos. Na primeira abertura aparece uma tela curta com o que mudou de lugar
+- Início: os decks e os fichários voltaram a ter capa, com a caixa e os sleeves do deck e a carta em destaque do fichário
+- Coleção e Buscar: a grade de cartas agora só desenha o que está na tela, para rolar melhor em coleções e expansões grandes
+- Coleção: cada filtro mostra quantas cartas tem, e o Marcar rápido soma 1 em Tenho a cada toque, com "Desfazer"
+- Deck: uma linha diz quantas você tem, quantas faltam e quanto custa completar pelas cotações da Liga
+- Confira ao atualizar: rolar a Coleção e uma expansão inteira na Buscar, e me avise se alguma carta aparecer fora do lugar
