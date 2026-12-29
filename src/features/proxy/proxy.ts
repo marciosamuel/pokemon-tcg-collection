@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { imageCandidates } from '../../data/tcgdex';
+import { twinImage } from '../../data/twinImage';
 import { wikiImage } from '../../data/wikiImage';
 import type { Card } from '../../types';
 import { DEFAULT_GAP_MM, proxySheetHtml, type SheetImage } from './proxySheet';
@@ -55,7 +56,7 @@ export async function makeProxyPdf(
       while (next < unique.length) {
         const card = unique[next++];
         // A card no source has a picture of (McDonald's, Trainer Kits) is printed from the picture of the wiki.
-        found.set(card.id, (await workingImage(imageCandidates(card, 'high', 'webp', opts.lang))) ?? (await wikiImage(card, 800).catch(() => undefined)));
+        found.set(card.id, (await workingImage(imageCandidates(card, 'high', 'webp', opts.lang))) ?? (await wikiImage(card, 800).catch(() => undefined)) ?? (await twinImage(card, 'high').catch(() => undefined)));
         onProgress?.(++done, unique.length);
       }
     }),

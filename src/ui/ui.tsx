@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useQuotes } from '../features/quotes/quotes';
 import { imageCandidates } from '../data/tcgdex';
+import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
 import { useCardLang, useLocalName } from '../data/local';
 import { chip, onColor, typeColor, usePalette } from './theme';
@@ -294,7 +295,7 @@ export function CardImage({
 }: {
   /** Name written in place of a picture that is missing; the card's own name when unset. */
   label?: string;
-  card: Pick<Card, 'name'> & Partial<Pick<Card, 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'foil' | 'setName' | 'stamp'>>;
+  card: Pick<Card, 'name'> & Partial<Pick<Card, 'id' | 'origin' | 'category' | 'image' | 'db' | 'setId' | 'setCode' | 'number' | 'serieId' | 'foil' | 'setName' | 'stamp'>>;
   quality?: 'low' | 'high';
   /** Print language to show when there is an image for it. */
   lang?: string;
@@ -328,18 +329,24 @@ export function CardImage({
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
   const direct = candidates.find((u) => !failed[u]);
-  // When every source failed, the wiki is asked for the picture of the card (McDonald's, Trainer Kits).
+  // When every source failed, the wiki is asked for the picture of the card (McDonald's, Trainer Kits),
+  // and then the card database for another print of the same card (a Trainer Kit card in its main set).
   const [wiki, setWiki] = useState<string | undefined>();
   const name = card.name;
+  const twinOf = card.origin ?? card.id;
+  const category = card.category;
   useEffect(() => {
     if (direct) return;
     let alive = true;
     setWiki(undefined);
-    wikiImage({ name, setName, number, db }, quality === 'high' ? 800 : 420).then((url) => alive && setWiki(url), () => undefined);
+    wikiImage({ name, setName, number, db }, quality === 'high' ? 800 : 420)
+      .catch(() => undefined)
+      .then((url) => url ?? twinImage({ name, id: twinOf, db, category }, quality))
+      .then((url) => alive && setWiki(url), () => undefined);
     return () => {
       alive = false;
     };
-  }, [direct, name, setName, number, db, quality]);
+  }, [direct, name, setName, number, db, quality, twinOf, category]);
   const src = direct ?? (wiki && !failed[wiki] ? wiki : undefined);
   // The stamp is drawn to the size of the picture, which only a stamped print needs to know.
   const [width, setWidth] = useState(0);

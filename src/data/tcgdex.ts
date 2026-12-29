@@ -146,6 +146,35 @@ export function ptcgioSet(card: Partial<Pick<Card, 'setId' | 'setName'>>): strin
   return undefined;
 }
 
+/** Sword & Shield sets with a gallery numbered apart (TG01 to TG30, GG01 to GG70), by TCG Live code and by TCGdex id. */
+const GALLERY_SETS: Record<string, string> = {
+  BRS: 'swsh9tg', SWSH9: 'swsh9tg',
+  ASR: 'swsh10tg', SWSH10: 'swsh10tg',
+  LOR: 'swsh11tg', SWSH11: 'swsh11tg',
+  SIT: 'swsh12tg', SWSH12: 'swsh12tg',
+  CRZ: 'swsh12pt5gg', 'SWSH12.5': 'swsh12pt5gg',
+};
+
+/**
+ * The code of the set a gallery belongs to. The card database keeps each gallery as a set of its
+ * own, with a code like "BRS:TG" or "CRZ:GG"; a list writes the code of the main set ("BRS").
+ */
+const mainCode = (code: string) => code.trim().toUpperCase().replace(/[:\s-]?(TG|GG)$/, '');
+
+/**
+ * Trainer Gallery and Galarian Gallery cards ("LOR TG04", "CRZ:GG GG16"): the Pokémon TCG API image
+ * host keeps them in a folder of their own, with the number as printed ("swsh11tg/TG04").
+ */
+export function galleryImage(card: Partial<Pick<Card, 'setId' | 'setCode' | 'number'>>, quality: 'low' | 'high' = 'low'): string | undefined {
+  const m = (card.number ?? '').trim().toUpperCase().match(/^(TG|GG)0*(\d{1,2})$/);
+  if (!m) return undefined;
+  // The id of the gallery set is the one of the main set with "tg" or "gg" after it, however it is written.
+  const id = (card.setId ?? '').toUpperCase().replace(/PT5/, '.5').replace(/[^A-Z0-9.]?(TG|GG)$/, '');
+  const folder = GALLERY_SETS[mainCode(card.setCode ?? '')] ?? GALLERY_SETS[id];
+  if (!folder || (m[1] === 'GG') !== folder.endsWith('gg')) return undefined;
+  return `${PTCGIO}/${folder}/${m[1]}${m[2].padStart(2, '0')}${quality === 'high' ? '_hires' : ''}.png`;
+}
+
 /**
  * Image URLs to try for a card, best first. TCGdex has no image for promos, energies and most
  * Chinese cards, so the list goes on with a second source and, for Asian cards, the Japanese print.
@@ -160,11 +189,16 @@ export function imageCandidates(
   const out: string[] = [];
   const own = imageUrl(card.image, quality, ext);
   const db = card.db ?? 'en';
-  const code = card.setCode ?? '';
   const num = card.number ?? '';
-  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+)$/.test(num);
+  // A gallery card is filed under the code of its main set ("BRS:TG TG22" is BRS_TG22).
+  const code = /^(TG|GG)\d\d$/.test(num) ? mainCode(card.setCode ?? '') : (card.setCode ?? '');
+  // Gallery numbers (TG04, GG01) are written there as printed, like the Classic Collection ones.
+  // "TM" is Team Magma vs Team Aqua in the lists of the app and Triumphant at Limitless, where the first one is "MA".
+  const magma = code === 'TM' && (card.setId === 'ex4' || /magma/i.test(card.setName ?? ''));
+  const shelf = magma ? 'MA' : code;
+  const onLimitless = db === 'en' && /^[A-Z0-9]{2,4}$/.test(code) && /^(\d+|CC\d+|(TG|GG)\d\d)$/.test(num);
   // Plain numbers are padded to three digits; Classic Collection ones (CC9) go as they are.
-  const limitless = (l: string) => `${LIMITLESS}/${code}/${code}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
+  const limitless = (l: string) => `${LIMITLESS}/${shelf}/${shelf}_${/^\d+$/.test(num) ? num.padStart(3, '0') : num}_R_${l}_${quality === 'high' ? 'LG' : 'SM'}.png`;
   const local = lang && lang !== 'EN' ? LOCAL_PRINTS[lang] : undefined;
   if (db === 'en' && local) {
     if (onLimitless) out.push(limitless(lang!));
@@ -174,6 +208,8 @@ export function imageCandidates(
   if (own) out.push(own);
   if (db === 'en') {
     if (onLimitless) out.push(limitless('EN'));
+    const gallery = galleryImage(card, quality);
+    if (gallery) out.push(gallery);
     const folder = ptcgioSet(card);
     if (folder && num) out.push(`${PTCGIO}/${folder}/${num.replace(/^0+(?=\d)/, '')}${quality === 'high' ? '_hires' : ''}.png`);
   } else if (card.serieId && card.setId && card.number && db !== 'ja') {

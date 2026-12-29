@@ -1,7 +1,6 @@
-Pokédeck 2.1: capas no Início e grades mais leves.
+Pokédeck 2.1.1: imagens que faltavam ou vinham trocadas.
 
-- Início: os decks e os fichários voltaram a ter capa, com a caixa e os sleeves do deck e a carta em destaque do fichário
-- Coleção e Buscar: a grade de cartas agora só desenha o que está na tela, para rolar melhor em coleções e expansões grandes
-- Coleção: cada filtro mostra quantas cartas tem, e o Marcar rápido soma 1 em Tenho a cada toque, com "Desfazer"
-- Deck: uma linha diz quantas você tem, quantas faltam e quanto custa completar pelas cotações da Liga
-- Confira ao atualizar: rolar a Coleção e uma expansão inteira na Buscar, e me avise se alguma carta aparecer fora do lugar
+- Cartas de Galeria de Treinador (TG01 a TG30 de Brilliant Stars, Astral Radiance, Lost Origin e Silver Tempest) e da Galarian Gallery de Crown Zenith (GG01 a GG70) agora mostram a imagem
+- Carta sem imagem em nenhuma fonte (Trainer Kit, por exemplo) mostra a figura de outra impressão da mesma carta: o Totodile TK3M 008 aparece com a arte do MT 106
+- Cartas de Team Magma vs Team Aqua (TM) não mostram mais a figura de Triumphant: o Sceptile ex TM 093 vinha com um Electrode
+- Vale para as cartas que já estão na coleção e nos fichários: não precisa importar de novo

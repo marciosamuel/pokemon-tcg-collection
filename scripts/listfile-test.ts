@@ -5,7 +5,8 @@ import { binderConfig, binderHeader, cardLine, configSummary, deckConfig, deckHe
 import { parseList } from '../src/features/import/parseList';
 import { printOf } from '../src/features/import/resolve';
 import { extraPrints, printLabel, secondReverse } from '../src/features/cards/finishes';
-import { imageCandidates, ptcgioSet } from '../src/data/tcgdex';
+import { galleryImage, imageCandidates, ptcgioSet } from '../src/data/tcgdex';
+import { pickTwin, twinCandidates } from '../src/data/twinImage';
 import { pickImage, wikiTitles } from '../src/data/wikiImage';
 
 let failed = 0;
@@ -91,6 +92,22 @@ eq('with "(reverse)" after it too', printOf(asc, parseList('1 Totodile ASC 41 (s
 
 // Pictures for the sets the card database has none of.
 eq('McDonald\'s by the year of the set', imageCandidates({ setId: '2016xy', setName: "McDonald's Collection 2016", setCode: '', number: '5' }, 'high'), ['https://images.pokemontcg.io/mcd16/5_hires.png']);
+eq('Trainer Gallery by the code of the set', imageCandidates({ setId: 'swsh11', setName: 'Lost Origin', setCode: 'LOR', number: 'TG04' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_TG04_R_EN_SM.png', 'https://images.pokemontcg.io/swsh11tg/TG04.png']);
+eq('Trainer Gallery by the id alone, large', imageCandidates({ setId: 'swsh9', setCode: '', number: 'TG10' }, 'high'), ['https://images.pokemontcg.io/swsh9tg/TG10_hires.png']);
+eq('Galarian Gallery of Crown Zenith', galleryImage({ setCode: 'CRZ', number: 'GG1' }), 'https://images.pokemontcg.io/swsh12pt5gg/GG01.png');
+eq('the picture of the database still comes first', imageCandidates({ image: 'https://assets.tcgdex.net/en/swsh/swsh11/TG19', setCode: 'LOR', number: 'TG19' })[0], 'https://assets.tcgdex.net/en/swsh/swsh11/TG19/low.webp');
+eq('a gallery kept as a set of its own', imageCandidates({ setId: 'swsh9tg', setCode: 'BRS:TG', number: 'TG22' }, 'high'), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BRS/BRS_TG22_R_EN_LG.png', 'https://images.pokemontcg.io/swsh9tg/TG22_hires.png']);
+eq('Galarian Gallery as a set of its own', imageCandidates({ setId: 'swsh12.5gg', setCode: 'CRZ:GG', number: 'GG16' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/CRZ/CRZ_GG16_R_EN_SM.png', 'https://images.pokemontcg.io/swsh12pt5gg/GG16.png']);
+eq('a gallery set by its id alone', [galleryImage({ setId: 'swsh12.5gg', setCode: 'SWSH12.5GG', number: 'GG16' }), galleryImage({ setId: 'swsh11tg', number: 'TG04' })], ['https://images.pokemontcg.io/swsh12pt5gg/GG16.png', 'https://images.pokemontcg.io/swsh11tg/TG04.png']);
+eq('Team Magma vs Team Aqua is not Triumphant', imageCandidates({ image: 'https://assets.tcgdex.net/en/ex/ex4/93', setId: 'ex4', setName: 'Team Magma vs Team Aqua', setCode: 'TM', number: '093' }, 'low', 'webp', 'PT'), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MA/MA_093_R_PT_SM.png', 'https://assets.tcgdex.net/pt/ex/ex4/93/low.webp', 'https://assets.tcgdex.net/pt-br/ex/ex4/93/low.webp', 'https://assets.tcgdex.net/en/ex/ex4/93/low.webp', 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MA/MA_093_R_EN_SM.png']);
+eq('Triumphant keeps its code', imageCandidates({ setId: 'hgss4', setName: 'Triumphant', setCode: 'TM', number: '93' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/TM/TM_093_R_EN_SM.png']);
+{
+  const d = (id: string, hp: number, image?: string) => ({ id, localId: '1', name: 'Totodile', category: 'Pokemon', hp, image, attacks: [{ name: 'Bite' }, { name: 'Shining Fang' }], set: { id: 's', name: 's' } }) as never;
+  eq('twin candidates have a picture and are not the card', twinCandidates({ name: 'Totodile', id: 'tk-dp-m-8' }, [{ id: 'tk-dp-m-8', localId: '8', name: 'Totodile', image: 'x' }, { id: 'dp2-106', localId: '106', name: 'Totodile', image: 'https://a/dp2/106' }, { id: 'neo1-81', localId: '81', name: 'Totodile' }, { id: 'x-1', localId: '1', name: 'Dark Totodile', image: 'y' }]).map((b) => b.id), ['dp2-106']);
+  eq('the twin plays the same', pickTwin(d('a', 50), [d('b', 60, 'https://a/b'), d('c', 50), d('e', 50, 'https://a/e')])?.id, 'e');
+}
+eq('no gallery outside those sets', [galleryImage({ setCode: 'DLR', number: 'TG04' }), galleryImage({ setCode: 'LOR', number: 'GG04' }), galleryImage({ setCode: 'LOR', number: '104' })], [undefined, undefined, undefined]);
+eq('a list line with a gallery number', (({ name, code, number }) => [name, code, number])(parseList('1 Chandelure LOR TG04').lines[0]), ['Chandelure', 'LOR', 'TG04']);
 eq('McDonald\'s by the id alone', ptcgioSet({ setId: '2021swsh' }), 'mcd21');
 eq('EX Trainer Kit 2 Minun', ptcgioSet({ setId: 'tk-ex-m', setName: 'EX Trainer Kit 2 (Minun)' }), 'tk2b');
 eq('an ordinary set has no extra folder', ptcgioSet({ setId: 'me05', setName: 'Delta Reign' }), undefined);
