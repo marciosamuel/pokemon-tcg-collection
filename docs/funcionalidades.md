@@ -84,7 +84,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Faltantes: pôr em Quero, marcar como Tenho, pedir no WhatsApp, proxy das faltantes.
 - Exportar: copiar para o TCG Live; copiar a lista com o nome e a configuração do deck (ida e volta por arquivo).
 - Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
-- Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy.
+- Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy. O cartão, com "Pedir as cartas" e "Imprimir proxy", está na aba Decks e no Início (`DeckNeedsCard`).
 - Deck Pronto ou Em teste (1.48.0, `deckState.ts`): o deck Pronto trava a lista e ocupa as cópias; o Em teste é livre. As cartas mostram quantas cópias estão em uso em decks prontos e em teste.
 - Decks favoritos (1.48.1): estrela no deck, favoritos primeiro e filtro na aba Decks.
 - Lista de torneio (1.50.0, `TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`): dados do jogador guardados em Ajustes, a lista como mensagem com coleção e número de cada carta, PDF A4 simples e a ficha oficial Play! Pokémon preenchida, para enviar ou imprimir.

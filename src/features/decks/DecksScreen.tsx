@@ -1,26 +1,20 @@
 import { useNavigation } from '../../navigation';
 import React, { useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon } from '../../ui/Icon';
 import { Button, Chip, Empty, Muted, Screen, Title, ViewToggle } from '../../ui/ui';
 import { useDeckNeeds, useGridWidth, useLayout } from '../../hooks';
 import { useStore } from '../../store';
-import { SurfaceGradient } from '../../ui/Gradient';
-import { usePalette } from '../../ui/theme';
-import { needTotals } from './deckNeeds';
+import { DeckNeedsCard } from './DeckNeedsCard';
 import { sortDecks } from './deckState';
-import { count } from '../../lib/format';
 import { DeckRow, DeckTile } from '../collection/HomeScreen';
 
 export function DecksScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
-  const p = usePalette();
   const decks = useStore((s) => s.decks);
   // What all the decks ask for together, against the collection.
   const { rows, picked } = useDeckNeeds();
-  const totals = needTotals(rows);
   const [layout, toggleLayout] = useLayout('decks');
   const grid = layout === 'grid';
   const w = useGridWidth(2);
@@ -58,27 +52,7 @@ export function DecksScreen() {
               <Button label="Importar lista" icon="download" variant="secondary" style={{ flex: 1 }} onPress={() => nav.navigate('Import', { target: 'deck' })} />
             </View>
             {decks.some((d) => d.cards.length) ? (
-              <Pressable
-                accessibilityLabel="Faltantes de todos os decks"
-                onPress={() => nav.navigate('DeckNeeds')}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18, padding: 12 })}
-              >
-                <SurfaceGradient />
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="list" size={18} color={p.link} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: p.text, fontWeight: '700', fontSize: 14 }}>Faltantes de todos os decks</Text>
-                  <Muted style={{ fontSize: 12 }}>
-                    {!picked.length
-                      ? 'Nenhum deck na soma. Toque para escolher.'
-                      : totals.missing
-                        ? `${totals.missing === 1 ? 'Falta 1 cópia' : `Faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')} para ter ${picked.length === decks.length ? 'todos' : `${picked.length} de ${decks.length} decks`} ao mesmo tempo.`
-                        : 'Você tem tudo que eles pedem ao mesmo tempo.'}
-                  </Muted>
-                </View>
-                <Icon name="chevron" size={18} color={p.muted} />
-              </Pressable>
+              <DeckNeedsCard rows={rows} picked={picked} />
             ) : null}
             {favorites ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>

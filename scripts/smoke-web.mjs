@@ -626,8 +626,18 @@ await step('10b8-shared-cards', async () => {
 await step('10b10-shopping-list', async () => {
   // Ready or in testing, the Decks tab adds up what is left to buy for all the decks.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  // The home screen has the same card, with the request and the proxy one tap away.
+  await seen('Faltantes de todos os decks').scrollIntoViewIfNeeded();
+  await shot('10b10-home-card');
+  await tapSeen('Imprimir proxy');
+  await seen('12 cartas · 2 folhas A4').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tapSeen('Pedir as cartas');
+  await seen('12 cartas · 3 diferentes').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click();
   await seen('Faltantes de todos os decks').waitFor();
+  await seen('Pedir as cartas').waitFor();
   await shot('10b10-decks-tab');
   await tapSeen('Faltantes de todos os decks');
   // Every deck added up, and each owned copy counted once.
@@ -1461,7 +1471,7 @@ await step('43-grid-views', async () => {
   await page.getByText('Decks', { exact: true }).last().click(); await page.getByText('Novo deck').first().waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).first().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
   await shot('43-decks-grid');
-  await tap('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
+  await tapSeen('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
   await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
   await shot('43-needs-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

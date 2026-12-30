@@ -1,7 +1,5 @@
-Pokédeck 2.2.0: cartas com selo.
+Pokédeck 2.2.1: faltantes de todos os decks mais fácil de achar.
 
-- Selo de 30 anos (o Pikachu "30"): as cartas dos baralhos Umbreon ex e Espeon ex de 30th Celebration, como a Energia Voltaica PBL 084, aparecem como versão própria ao lado da carta, na expansão dela
-- Prize Pack com e sem foil: a página da carta mostra as duas versões separadas, cada uma com a sua contagem
-- A Energia Crescente e as outras Energias Especiais agora encontram as versões de Prize Pack delas
-- "Marcar uma com selo" pergunta também o acabamento
-- Toda versão com selo tem quantidade e preço próprios e conta no deck como a carta original
+- O cartão "Faltantes de todos os decks" agora aparece também no Início, logo abaixo dos decks
+- Os botões "Pedir as cartas" e "Imprimir proxy" ficam no próprio cartão, no Início e na aba Decks
+- Na tela dos faltantes, os botões vêm antes da escolha dos decks, sem precisar rolar
