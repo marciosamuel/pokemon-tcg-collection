@@ -121,6 +121,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Imagem com as cartas (clara ou escura, título à escolha, dividida em várias quando a lista é longa) e mensagem pronta.
 - Texto: completo, simples, personalizado (com `{lista}` e `{simples}`) ou sem texto. Modelos de abertura e fecho em Ajustes.
 - O que vai de cada carta: preço, estado, idioma, acabamento, código.
+- Filtrar o que vai: baralho e fichário (basta estar em um dos escolhidos), Pokémon, expansão e os mesmos filtros de carta da Coleção. Não muda a lista de origem; carta adicionada à mão vai sempre.
+- Uma imagem na tela por vez; ao enviar, elas são feitas uma a uma (JPEG), com andamento e Parar.
 - Editar a lista na tela (tirar, mudar quantidade, adicionar carta); a lista editada fica guardada.
 - Enviar no WhatsApp, outros apps, copiar o texto, copiar para a Compra por Lista da Liga, abrir a compra na Liga, proxy destas cartas.
 

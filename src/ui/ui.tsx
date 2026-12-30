@@ -291,6 +291,7 @@ export function CardImage({
   lang,
   label,
   style,
+  instant,
   onLoadEnd,
 }: {
   /** Name written in place of a picture that is missing; the card's own name when unset. */
@@ -300,7 +301,10 @@ export function CardImage({
   /** Print language to show when there is an image for it. */
   lang?: string;
   style?: StyleProp<ViewStyle>;
-  onLoadEnd?: () => void;
+  /** Shows the picture at once, without the fade, for a view that is about to be captured. */
+  instant?: boolean;
+  /** Called with true when the picture is there, and with false when only the name can be shown (a last source may still bring one). */
+  onLoadEnd?: (picture: boolean) => void;
 }) {
   const p = usePalette();
   const { image, db, setId, setCode, number, serieId, setName } = card;
@@ -324,7 +328,7 @@ export function CardImage({
       if (!english.has(url)) localArt.set(artKey, 1);
       else if (seen <= 0) localArt.set(artKey, seen - 1);
     }
-    onLoadEnd?.();
+    onLoadEnd?.(true);
   };
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
@@ -358,7 +362,7 @@ export function CardImage({
           source={src}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          transition={150}
+          transition={instant ? 0 : 150}
           cachePolicy="disk"
           onLoad={() => loaded(src)}
           onError={() => setFailed((f) => ({ ...f, [src]: true }))}
@@ -368,7 +372,7 @@ export function CardImage({
       {src && card.foil ? <FoilSheen kind={card.foil} /> : null}
       {src && stamp && width ? <StampMark mark={stamp} width={width} /> : null}
       {src ? null : (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd && (() => onLoadEnd(false))}>
           <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{label ?? card.name}</Text>
         </View>
       )}

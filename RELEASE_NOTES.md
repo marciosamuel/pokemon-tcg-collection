@@ -1,7 +1,8 @@
-Pokédeck 2.2.0: cartas com selo.
+Pokédeck 2.3.0: escolher o que pedir.
 
-- Selo de 30 anos (o Pikachu "30"): as cartas dos baralhos Umbreon ex e Espeon ex de 30th Celebration, como a Energia Voltaica PBL 084, aparecem como versão própria ao lado da carta, na expansão dela
-- Prize Pack com e sem foil: a página da carta mostra as duas versões separadas, cada uma com a sua contagem
-- A Energia Crescente e as outras Energias Especiais agora encontram as versões de Prize Pack delas
-- "Marcar uma com selo" pergunta também o acabamento
-- Toda versão com selo tem quantidade e preço próprios e conta no deck como a carta original
+- Compartilhar tem o botão Filtrar: por deck, fichário, Pokémon, tipo, estágio, raridade, expansão e mais. Vão só as cartas que passam, na imagem, no texto, na lista da Liga e no proxy
+- O filtro não muda a sua lista do Quero, e vale também para Troca, Vendendo e Tenho
+- Lista grande ficou leve: a tela desenha uma imagem por vez, com Anterior e Próxima, em vez de todas juntas
+- Ao enviar, o app mostra qual imagem está preparando e dá para parar no meio
+- As imagens saem em JPEG, bem menores
+- Texto de lista longa aparece resumido, com um botão para ver e editar tudo
