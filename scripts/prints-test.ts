@@ -3,6 +3,7 @@
 import type { Card } from '../src/types';
 import { parseList } from '../src/features/import/parseList';
 import { printOf } from '../src/features/import/resolve';
+import { extraPrints, printLabel, withPrints } from '../src/features/cards/finishes';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -43,5 +44,13 @@ eq('foil of a card printed only in foil is the card', printOf(ex, { finish: 'hol
 eq('a stamp', ids(printOf(base, { stamp: '1st Edition' })), 'me02.5-041~1stedition|me02.5-041||1st Edition');
 eq('a Prize Pack stamp in foil keeps the id the app already uses', ids(printOf(base, { stamp: 'Prize Pack Series Nine', finish: 'holo' })), 'me02.5-041~pp9f|me02.5-041|holo|Prize Pack Series Nine');
 eq('a stamp in reverse foil', ids(printOf(base, { stamp: 'Friend Ball', finish: 'reverse' })), 'me02.5-041~friendballr|me02.5-041|reverse|Friend Ball');
+
+// The 30 years stamp of the 30th Celebration decks: Voltaic Energy PBL 84 is still PBL 84.
+const voltaic = { id: 'me05-084', name: 'Voltaic Lightning Energy', setId: 'me05', setCode: 'PBL', number: '084', rarity: 'Rare', category: 'Energy' } as Card;
+const anniversary = withPrints([voltaic]).pop()!;
+eq('the 30 years print sits beside its card', [ids(anniversary), printLabel(anniversary), anniversary.setCode, anniversary.number], ['me05-084~30anosr|me05-084|reverse|30 anos', '30 anos · Reverse foil', 'PBL', '084']);
+eq('it never comes in a booster', extraPrints(voltaic).map((c) => c.id), ['me05-084~reverse']);
+eq('a card out of the decks has no such print', withPrints([{ ...voltaic, id: 'me05-083', number: '083' }]).length, 2);
+eq('a list may name the stamp in English', printOf(voltaic, { stamp: '30th Anniversary', finish: 'reverse' }).id, anniversary.id);
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }

@@ -22,7 +22,7 @@ import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
-import { stampShort } from '../features/cards/stamps';
+import { ANNIVERSARY, stampName, stampShort } from '../features/cards/stamps';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
@@ -408,6 +408,7 @@ type Stamp = { text: string; bg: string; fg: string };
 export function stampMark(stamp: string): Stamp {
   const short = stampShort(stamp);
   if (/^prize pack/i.test(short)) return { text: short.toUpperCase(), bg: '#F2B705', fg: '#0A0F1F' };
+  if (stampName(stamp) === ANNIVERSARY) return { text: '30', bg: '#FFD93B', fg: '#D4283C' };
   if (/1st edition|1ª edi|primeira edi/i.test(stamp)) return { text: '1ª EDIÇÃO', bg: '#0A0F1F', fg: '#FFFFFF' };
   if (/pr[eé][- ]?(release|lan[cç]amento)/i.test(stamp)) return { text: 'PRÉ-LANÇAMENTO', bg: '#D4283C', fg: '#FFFFFF' };
   if (/^staff/i.test(stamp)) return { text: 'STAFF', bg: '#D4283C', fg: '#FFFFFF' };

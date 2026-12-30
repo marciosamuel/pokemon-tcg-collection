@@ -102,7 +102,7 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
   const asked = u.searchParams.get('srsearch') ?? '';
   const prize = 'Play! Pokémon Prize Pack Series Nine (TCG)';
   const lists = {
-    [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 062/217|I|{{TCG ID|Delta Reign|Sableye|62}}|Darkness||Common|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolNowhere.png|x18px|link=Nowhere (TCG)]] 001/100|I|{{TCG ID|Nowhere|Missingno|1}}|Colorless||Common|Standard Set}}\n{{setlist/footer}}',
+    [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol D|69}}|Darkness||Rare|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 062/217|I|{{TCG ID|Delta Reign|Sableye|62}}|Darkness||Common|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolNowhere.png|x18px|link=Nowhere (TCG)]] 001/100|I|{{TCG ID|Nowhere|Missingno|1}}|Colorless||Common|Standard Set}}\n{{setlist/footer}}',
     'Play! Pokémon Prize Pack Series Eight (TCG)': '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 063/217|H|{{TCG ID|Delta Reign|Umbreon|63}}|Darkness||Rare|Standard Set Foil}}\n{{setlist/footer}}',
     'Terastal Gathering (ATCG)': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}',
   };
@@ -453,13 +453,16 @@ await step('09g-card-place', async () => {
   await label('Próxima carta da expansão').click(); await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
   await shot('09g-next-in-set');
   // The Prize Pack print of it is a card of its own, with its own count; the one without the stamp is a tap away.
-  await label('Ir para Prize Pack 9').click(); await seen('Selo Prize Pack Series Nine').waitFor();
+  await page.getByLabel('Ir para Prize Pack 9', { exact: true }).filter({ visible: true }).last().click(); await seen('Selo Prize Pack Series Nine').waitFor();
   await seen('Na página da Liga, escolha a edição Prize Pack Series Nine', false).waitFor();
   const owned = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
   await owned.click(); await seen('Tenho 1').first().waitFor(); await shot('09g-prize-pack');
   const box = await owned.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
   await seen('Tenho 0').first().waitFor();
-  await label('Ir para DLR 069 sem selo').click(); await page.getByText('Selo Prize Pack Series Nine').waitFor({ state: 'detached' });
+  // The same series has it in foil too, as a print apart.
+  await label('Ir para Prize Pack 9 · Foil').click(); await seen('Selo Prize Pack Series Nine · Foil').waitFor(); await shot('09g-prize-pack-foil');
+  await label('Ir para DLR 069 sem selo').click(); await page.getByText('Selo Prize Pack Series Nine · Foil').waitFor({ state: 'detached' });
+  await seen('OUTRAS VERSÕES').scrollIntoViewIfNeeded(); await label('Abrir a versão Prize Pack 9 · Foil').waitFor(); await shot('09g-versions');
   await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
   await label('Carta anterior da expansão').click(); await seen('Carta 9 de 14 · toque para abrir a expansão').waitFor();
   // And the expansion itself.
@@ -1215,7 +1218,7 @@ await step('31-finishes', async () => {
   // A stamped print is still marked from the page of the card.
   await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('OUTRAS VERSÕES').waitFor();
   await tapSeen('+ Marcar uma com selo'); await seen('Qual selo a sua carta tem?').waitFor(); await shot('31-stamp-menu');
-  await tapSeen('Staff'); await label('Aumentar Staff').waitFor();
+  await tapSeen('Staff'); await seen('Staff: qual acabamento?').waitFor(); await tapSeen('Sem foil'); await label('Aumentar Staff').waitFor();
   await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').first().waitFor();
   // Basic Energy: nothing to count for the normal print, its foil is offered on its page.
   await seen('Tenho ∞').waitFor(); await shot('31-energy-tile');
@@ -1287,7 +1290,7 @@ await step('34-prize-packs', async () => {
   if (await seen('Séries').count()) { await seen('Play! Pokémon Prize Pack').waitFor({ timeout: 10000 }); await shot('34-prize-serie'); await tapSeen('Play! Pokémon Prize Pack'); }
   await seen('Prize Pack 8').waitFor({ timeout: 10000 });
   await tapSeen('Prize Pack 9'); await seen('Absol').first().waitFor({ timeout: 10000 });
-  await seen('2 cartas').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
+  await seen('3 cartas').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
   await shot('34-prize-cards');
   await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: tenho 1').waitFor();
   await tapSeen('✓ Marcando rápido');
@@ -1506,6 +1509,24 @@ await step('42-tournament-list', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByText('Decks', { exact: true }).last().click(); await seen('formato Standard', false).waitFor(); await page.getByLabel('Configurado', { exact: true }).filter({ visible: true }).last().click(); await tapSeen('Lista de torneio');
   await seen('Jogador: Ash Ketchum', false).waitFor();
+});
+
+await step('45-stamps', async () => {
+  // The same stamp in two finishes, and the 30 years stamp: prints of their own that keep the set and the number.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Zorua DLR 70 (selo: 30 anos) (reverse)\n1 Zoroark DLR 71 (selo: 30th Anniversary) (reverse)');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 });
+  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Coleção', { exact: true }).last().click();
+  await seen('30 anos · Reverse foil').waitFor(); await shot('45-stamps-grid');
+  await seen('30 anos · Reverse foil').click(); await seen('Selo 30 anos · Reverse foil').waitFor(); await shot('45-stamp-card');
+  // Marked by hand, the stamp and then the finish.
+  const label = (t) => page.getByLabel(t).filter({ visible: true }).last();
+  await label(/^Ir para DLR 07[01] sem selo$/).click(); await seen('+ Marcar uma com selo').click();
+  await tapSeen('Prize Pack'); await seen('Prize Pack: qual acabamento?').waitFor(); await shot('45-stamp-finish');
+  await tapSeen('Foil'); await label('Abrir a versão Prize Pack · Foil').waitFor(); await label('Abrir a versão 30 anos · Reverse foil').waitFor();
 });
 
 console.log(steps.join('\n'));

@@ -9,6 +9,12 @@ import type { Card } from '../../types';
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
+/** The Pikachu "30" printed on the cards of the 30th Celebration decks. */
+export const ANNIVERSARY = '30 anos';
+
+/** The stamps lists name in more than one way, under the one name the app keeps. */
+export const stampName = (series: string): string => (/^(pok[eé]mon )?(30 anos|30th( (anniversary|celebration|stamp(ed)?))?)$/i.test(series.trim()) ? ANNIVERSARY : series.trim());
+
 /** "Prize Pack Series Nine" -> "pp9": the short mark of a series in a card id. */
 export function stampSlug(series: string): string {
   const word = series.trim().split(/\s+/).pop()?.toLowerCase() ?? '';
@@ -23,12 +29,12 @@ export function stampShort(series: string): string {
   return /^pp\d+$/.test(slug) ? `Prize Pack ${slug.slice(2)}` : series;
 }
 
-export const stampedId = (originId: string, series: string, foil = false) => `${originId}~${stampSlug(series)}${foil ? 'f' : ''}`;
+export const stampedId = (originId: string, series: string, foil?: Card['foil']) => `${originId}~${stampSlug(series)}${foil === 'reverse' ? 'r' : foil ? 'f' : ''}`;
 
-/** The stamped print of a card: everything of the card, under its own id. A Prize Pack prints some cards both plain and foil. */
-export function stampedCard(base: Card, series: string, foil = false): Card {
+/** The stamped print of a card: everything of the card, under its own id. The same stamp may come plain, foil and reverse foil, each a print apart. */
+export function stampedCard(base: Card, series: string, foil?: Card['foil']): Card {
   const origin = base.origin ?? base.id;
-  return { ...base, id: stampedId(origin, series, foil), origin, stamp: series, foil: foil ? 'holo' : undefined };
+  return { ...base, id: stampedId(origin, series, foil), origin, stamp: series, foil };
 }
 
 /** Fresh data of the original card, kept under the identity of its stamped print. */
