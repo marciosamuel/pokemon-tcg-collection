@@ -20,8 +20,8 @@ export const prizeNumber = (setId: string): number | undefined => {
 /** The name a stamp of the series goes by, the same the card page offers: "Prize Pack Series Nine". */
 export const prizeSeries = (n: number) => `Prize Pack Series ${WORDS[n - 1] ?? n}`;
 const page = (n: number) => `Play! Pokémon ${prizeSeries(n)} (TCG)`;
-/** The mark of a series in the id of its prints: "~pp9", and "~pp9f" for the foil ones. */
-export const inPrizeSeries = (cardId: string, n: number) => new RegExp(`~${stampSlug(prizeSeries(n))}f?$`).test(cardId);
+/** The mark of a series in the id of its prints: "~pp9", and "~pp9f" for the foil ones ("~pp9r" for one marked by hand as reverse). */
+export const inPrizeSeries = (cardId: string, n: number) => new RegExp(`~${stampSlug(prizeSeries(n))}[fr]?$`).test(cardId);
 
 let known: Promise<SetBrief[]> | null = null;
 
@@ -70,7 +70,7 @@ export async function prizePackCards(n: number): Promise<{ cards: Card[]; missed
       if (!detail) return;
       for (const e of rows) {
         const brief = detail.cards.find((c) => sameNumber(c.localId, e.n));
-        if (brief) found.set(e, stampedCard(await cardFromBrief(brief, detail.name), prizeSeries(n), !!e.foil));
+        if (brief) found.set(e, stampedCard(await cardFromBrief(brief, detail.name), prizeSeries(n), e.foil ? 'holo' : undefined));
       }
     }),
   );

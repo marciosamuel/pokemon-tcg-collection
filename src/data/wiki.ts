@@ -29,6 +29,9 @@ export type WikiPrint = {
   /** True for a set released only in Asia outside Japan (Chinese, Thai, Indonesian...). */
   asian: boolean;
   rarity?: string;
+  /** In a list of reprints: the expansion the card first came in, and whether this print is foil. */
+  from?: string;
+  foil?: boolean;
 };
 
 const pad = (s: string) => (/^\d+$/.test(s) ? s.padStart(3, '0') : s.toUpperCase());
@@ -96,7 +99,8 @@ export async function wikiPrints(number: string, total: string, max = 5): Promis
     for (const e of entries) {
       if (e.n !== n || e.t !== t) continue;
       const set = title.replace(/\s*\((A?TCG)\)\s*$/, '');
-      if (!out.some((o) => o.name === e.name && o.set === set)) out.push({ name: e.name, set, asian: /\(ATCG\)\s*$/.test(title), rarity: e.rarity });
+      // A list of reprints has a row for the plain print and another for the foil one.
+      if (!out.some((o) => o.name === e.name && o.set === set && !!o.foil === !!e.foil)) out.push({ name: e.name, set, asian: /\(ATCG\)\s*$/.test(title), rarity: e.rarity, ...(e.set ? { from: e.set, foil: e.foil } : null) });
     }
   }
   return out;

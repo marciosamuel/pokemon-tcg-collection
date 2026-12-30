@@ -126,7 +126,7 @@ export async function findEverywhere(number: string, total: string, first: CardD
 
   // The set lists of the wiki know the prints no database has, such as the simplified Chinese sets.
   const covered = groups.some((g) => g.dbs.includes('en') || g.dbs.includes('ja'));
-  const prints = wiki.status === 'fulfilled' ? wiki.value.slice(0, 4) : [];
+  const prints = wiki.status === 'fulfilled' ? wiki.value.filter((w, i, all) => all.findIndex((x) => x.name === w.name && x.set === w.set) === i).slice(0, 4) : [];
   for (const w of prints) {
     const at = groups.findIndex((g) => g.english && normName(g.english) === normName(w.name));
     if (at >= 0) {

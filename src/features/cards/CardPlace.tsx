@@ -9,7 +9,9 @@ import { useStore } from '../../store';
 import { usePalette } from '../../ui/theme';
 import type { Card } from '../../types';
 import { cardCode } from '../../lib/format';
-import { stampShort, stampedCard, stampedId } from './stamps';
+import { anniversaryPrint } from './anniversary';
+import { printLabel } from './finishes';
+import { stampedCard } from './stamps';
 import { Icon } from '../../ui/Icon';
 import { Body, CardImage, Muted } from '../../ui/ui';
 
@@ -30,15 +32,25 @@ async function otherPrints(card: Card): Promise<Card[]> {
   return same.filter((c): c is Card => !!c);
 }
 
-/** Prize Pack series that reprinted this card, from the set lists of the wiki, which go by the original numbering. */
-export async function prizePacks(card: Card): Promise<string[]> {
+/**
+ * The Prize Pack prints of a card, from the set lists of the wiki, which go by the original
+ * numbering. A series may print the same card plain and foil, each a print of its own.
+ */
+export async function prizePacks(card: Card): Promise<Card[]> {
   if (!/^\d+$/.test(card.number)) return [];
-  const size = (await listSets()).find((s) => s.id === card.setId)?.cardCount?.official;
+  const set = (await listSets()).find((s) => s.id === card.setId);
+  const size = set?.cardCount?.official;
   if (!size) return [];
   const prints = await wikiPrints(card.number, String(size), 8);
-  const packs = prints.filter((w) => /Prize Pack/i.test(w.set) && normName(w.name) === normName(card.name)).map((w) => w.set.replace(/^Play! Pokémon\s+/i, ''));
+  // The expansion and the numbering say which card it is; the name only decides when the list has
+  // no expansion, as the wiki writes some of them its own way ("Growing G Energy").
+  const same = (w: (typeof prints)[number]) => (w.from ? normName(w.from) === normName(set.name) : normName(w.name) === normName(card.name));
+  const packs = prints
+    .filter((w) => /Prize Pack/i.test(w.set) && same(w))
+    .map((w) => stampedCard(card, w.set.replace(/^Play! Pokémon\s+/i, ''), w.foil ? 'holo' : undefined))
+    .sort((a, b) => (a.stamp === b.stamp ? Number(!!a.foil) - Number(!!b.foil) : 0));
   // The one being looked at is not another print of itself.
-  return Array.from(new Set(packs)).filter((x) => x !== card.stamp);
+  return packs.filter((x) => x.id !== card.id);
 }
 
 function Arrow({ icon, label, onPress }: { icon: 'chevron' | 'chevronLeft'; label: string; onPress?: () => void }) {
@@ -76,7 +88,7 @@ export function CardPlace({
   const idx = useOwnedIndex();
   const [set, setSet] = useState<SetDetail | null>(null);
   const [prints, setPrints] = useState<Card[]>([]);
-  const [packs, setPacks] = useState<string[]>([]);
+  const [packs, setPacks] = useState<Card[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -114,11 +126,14 @@ export function CardPlace({
   // The card the stamped print reproduces, which is the one the set lists.
   const baseId = card.origin ?? card.id;
   const base = useStore((s) => (card.origin ? s.cards[card.origin] : undefined));
+  const plainCard: Card = base ?? { ...card, id: baseId, origin: undefined, foil: undefined, stamp: undefined };
+  const anniversary = anniversaryPrint(plainCard);
+  const stamped = [...(anniversary && anniversary.id !== card.id ? [anniversary] : []), ...packs];
   // Every other print, in one row: the card without the stamp, the other expansions, the stamped ones.
   const others: { id: string; card: Card; label: string; open: () => Card }[] = [
-    ...(card.origin ? [{ id: card.origin, card: base ?? { ...card, id: card.origin, origin: undefined, stamp: undefined }, label: card.foil ? `${cardCode(card)} normal` : `${cardCode(card)} sem selo`, open: () => base ?? { ...card, id: card.origin!, origin: undefined, stamp: undefined } }] : []),
+    ...(card.origin ? [{ id: card.origin, card: plainCard, label: card.stamp ? `${cardCode(card)} sem selo` : `${cardCode(card)} normal`, open: () => plainCard }] : []),
     ...prints.map((c) => ({ id: c.id, card: c, label: cardCode(c), open: () => c })),
-    ...packs.map((series) => ({ id: stampedId(baseId, series), card, label: stampShort(series), open: () => stampedCard(card, series) })),
+    ...stamped.map((c) => ({ id: c.id, card: c, label: printLabel(c)!, open: () => c })),
   ];
   const goTo = (o: (typeof others)[number]) => {
     // A stamped print only exists in the app once it is opened.

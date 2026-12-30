@@ -18,11 +18,12 @@ import { useLocalNames } from '../../data/local';
 import { offerItems, ownedKey, useStore } from '../../store';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../../ui/theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../../types';
-import { extraFoils, foilCard, foilId, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from './finishes';
+import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from './finishes';
 import { isReady } from '../decks/deckState';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
-import { restamp, stampShort, stampedCard } from './stamps';
+import { anniversaryPrint } from './anniversary';
+import { ANNIVERSARY, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { CardPlace, prizePacks } from './CardPlace';
 
@@ -123,8 +124,8 @@ function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevro
   );
 }
 
-// Stamps a card of a set can come with, besides the Prize Pack series the wiki lists for it.
-const STAMPS = ['Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', 'Play! Pokémon', 'Promo'];
+// Stamps a card can come with, for the prints the app does not know by itself.
+const STAMPS = [ANNIVERSARY, 'Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', 'Play! Pokémon', 'Promo'];
 
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
@@ -272,7 +273,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     () => Object.values(allCards).filter((c) => c.origin === cardId && (Object.values(owned).some((o) => o.cardId === c.id) || !!useStore.getState().states[c.id])),
     [allCards, owned, cardId],
   );
-  // Foil and reverse foil prints the card came in, then the stamped ones the collection knows.
+  // Prize Pack prints of this card, as the wiki lists them.
+  const [packs, setPacks] = useState<Card[]>([]);
+  // Foil and reverse foil prints the card came in, the stamped ones that exist, then any other the collection knows.
   const versions = useMemo(() => {
     if (!card || card.origin || card.db) return [];
     // A basic Energy is counted only in foil, so its foil print is offered even before the card was read.
@@ -280,10 +283,11 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // A card printed in two reverse foils shows both; the second keeps the name of its pattern once a list gave it one.
     const second = secondReverse(card);
     const out = [...kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k)), ...(second ? [allCards[second.id] ?? second] : [])];
+    const anniversary = anniversaryPrint(card);
+    if (anniversary) out.push(anniversary);
+    out.push(...packs);
     return [...out, ...stamped.filter((c) => !out.some((o) => o.id === c.id))];
-  }, [card, allCards, stamped]);
-  // Prize Pack series that reprinted this card, as the wiki lists them.
-  const [packs, setPacks] = useState<string[]>([]);
+  }, [card, allCards, stamped, packs]);
   const known = !!card && !card.origin && !card.db;
   useEffect(() => {
     let alive = true;
@@ -503,7 +507,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </Muted>
           {card.stamp || card.foil || onlyFoil(card) ? (
             <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: card.foil || onlyFoil(card) ? '#FFD23F' : p.accent }}>
-              <Body style={{ fontSize: 12, fontWeight: '700', color: card.foil || onlyFoil(card) ? '#0A0F1F' : p.onAccent }}>{card.foil ? printLabel(card) : onlyFoil(card) ? 'Foil' : `Selo ${card.stamp}`}</Body>
+              <Body style={{ fontSize: 12, fontWeight: '700', color: card.foil || onlyFoil(card) ? '#0A0F1F' : p.onAccent }}>{card.stamp && !isPatternStamp(card.stamp) ? `Selo ${card.stamp}${card.foil ? ` · ${FOIL_LABELS[card.foil]}` : ''}` : card.foil ? printLabel(card) : 'Foil'}</Body>
             </View>
           ) : null}
           {facts.length ? <Body style={{ fontSize: 13 }}>{facts.join(' · ')}</Body> : null}
@@ -623,12 +627,21 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 onPress={() =>
                   menu(
                     'Qual selo a sua carta tem?',
-                    [...packs.filter((x) => !stamped.some((sc) => sc.stamp === x)), ...STAMPS.filter((x) => !stamped.some((sc) => sc.stamp === x))].map((series) => ({
-                      text: stampShort(series),
+                    STAMPS.map((series) => ({
+                      text: series,
                       icon: 'tag' as const,
-                      onPress: () => bumpStamped(stampedCard(card, series), 1),
+                      // The same stamp comes in more than one finish, each a print of its own.
+                      onPress: () =>
+                        menu(
+                          `${series}: qual acabamento?`,
+                          ([undefined, 'holo', 'reverse'] as const).map((foil) => ({
+                            text: foil ? FOIL_LABELS[foil] : 'Sem foil',
+                            icon: 'tag' as const,
+                            onPress: () => bumpStamped(stampedCard(card, series, foil), 1),
+                          })),
+                        ),
                     })),
-                    packs.length ? 'As séries de Prize Pack que aparecem são as que reimprimiram esta carta.' : 'Entra em Tenho como uma impressão à parte, com quantidade e preço próprios.',
+                    'Entra em Tenho como uma impressão à parte, com quantidade e preço próprios, e conta no deck como esta carta.',
                   )
                 }
               />

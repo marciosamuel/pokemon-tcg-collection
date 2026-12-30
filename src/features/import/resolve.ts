@@ -10,7 +10,7 @@ import {
 import type { Card } from '../../types';
 import { foilCard, isPatternStamp, onlyFoil, patternReverse, secondReverse } from '../cards/finishes';
 import type { ParsedLine } from './parseList';
-import { stampedCard } from '../cards/stamps';
+import { stampName, stampedCard } from '../cards/stamps';
 
 export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The card the print of the line is a finish or a stamp of. */ origin?: Card; /** The stand-in named on the line, when it was found. */ temp?: Card | null };
 
@@ -30,10 +30,7 @@ function cleanName(name: string): string {
 export function printOf(card: Card, line: Pick<ParsedLine, 'finish' | 'stamp'>): Card {
   // "(selo: Reverse Friend Ball)" on a card printed in two reverse foils is its second reverse, by the name of its pattern.
   if (isPatternStamp(line.stamp) && secondReverse(card)) return patternReverse(card, line.stamp!);
-  if (line.stamp) {
-    const stamped = stampedCard(card, line.stamp, line.finish === 'holo');
-    return line.finish === 'reverse' ? { ...stamped, id: `${stamped.id}r`, foil: 'reverse' } : stamped;
-  }
+  if (line.stamp) return stampedCard(card, stampName(line.stamp), line.finish);
   if (!line.finish || (line.finish === 'holo' && onlyFoil(card))) return card;
   return foilCard(card, line.finish);
 }

@@ -49,7 +49,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Tenho por idioma (PT, EN, JP, ZH, KO, ES, FR, DE, IT, outro), com "+ Outro idioma".
 - Quero ter, com quantidade. Cópia que entra em Tenho desconta do Quero.
 - Para troca ou venda: quantidade, estado (M, NM, SP, MP, HP, D), acabamento e preço por carta, com "Usar a cotação".
-- Outras versões da mesma carta: foil, reverse foil, segunda reverse (Heróis Excelsos), cartas com selo (Prize Pack por série, 1ª Edição, pré-lançamento). Cada versão é uma carta própria, com contagem e preço próprios.
+- Outras versões da mesma carta: foil, reverse foil, segunda reverse (Heróis Excelsos), cartas com selo (30 anos, Prize Pack por série com e sem foil, 1ª Edição, pré-lançamento). Cada versão é uma carta própria, com contagem e preço próprios.
 - Cotação: Liga Pokémon lida pelo app (mínimo, médio, máximo e por estado), preço digitado à mão, TCGplayer e Cardmarket convertidos para reais, link para a MYP Cards.
 - Numeração da cópia da pessoa quando difere da carta do app (carta chinesa ou japonesa guardada como a internacional).
 - Fichários em que a carta está, com "+ Novo fichário"; decks em que a carta está; "Adicionar a um deck".

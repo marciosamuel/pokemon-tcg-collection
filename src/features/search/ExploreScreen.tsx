@@ -52,7 +52,7 @@ import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilt
 import { COPY_LIMIT, fitsCopyLimit } from '../decks/deckRules';
 import { isReady } from '../decks/deckState';
 import { ensureDetails, skipDetails } from '../cards/details';
-import { withFoils } from '../cards/finishes';
+import { withPrints } from '../cards/finishes';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -548,7 +548,7 @@ export function ExploreScreen() {
   // Normal basic Energy counts as owned without being marked.
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
   // As in TCG Live, the foil and reverse foil of a card are cards of their own, beside it.
-  const every = useMemo(() => (foils ? withFoils(listed) : listed), [foils, listed]);
+  const every = useMemo(() => (foils ? withPrints(listed) : listed), [foils, listed]);
   const kept = own === 'all' ? every : every.filter((c) => (own === 'have' ? has(c) : !has(c)));
   const shown = useMemo(() => {
     if (order === 'default') return kept;
