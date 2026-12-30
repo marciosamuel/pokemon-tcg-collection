@@ -105,6 +105,7 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
     [prize]: '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol|69}}|Darkness||Rare|Standard Set}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 069/217|I|{{TCG ID|Delta Reign|Absol D|69}}|Darkness||Rare|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 062/217|I|{{TCG ID|Delta Reign|Sableye|62}}|Darkness||Common|Standard Set Foil}}\n{{Setlist/entry|[[Image:SetSymbolNowhere.png|x18px|link=Nowhere (TCG)]] 001/100|I|{{TCG ID|Nowhere|Missingno|1}}|Colorless||Common|Standard Set}}\n{{setlist/footer}}',
     'Play! Pokémon Prize Pack Series Eight (TCG)': '== Card list ==\n{{Setlist/entry|[[Image:SetSymbolDelta Reign.png|x18px|link=Delta Reign (TCG)]] 063/217|H|{{TCG ID|Delta Reign|Umbreon|63}}|Darkness||Rare|Standard Set Foil}}\n{{setlist/footer}}',
     'Terastal Gathering (ATCG)': '== Card list ==\n{{setlist/header|title=Terastal Gathering}}\n{{setlist/entry|017/208|G|{{TCG ID|Terastal Gathering|Wo-Chien|17}}|Grass||R}}\n{{setlist/entry|018/208|H|{{TCG ID|Terastal Gathering|Absol|18}}|Darkness||RR}}\n{{Setlist/entry|070/208|F|[[Zorua V (Terastal Gathering 70)|Zorua]]{{TCGV}}|Darkness||SR}}\n{{setlist/footer}}',
+    'Bonus Round (ATCG)': '== Card list ==\n{{setlist/entry|001/129|G|{{TCG ID|Bonus Round|Sableye|1}}|Grass||C}}\n{{setlist/entry|125/129|G|{{TCG ID|Bonus Round|Absol|125}}|Supporter||U}}\n{{setlist/footer}}',
   };
   const body = u.searchParams.get('list') === 'search'
     ? { query: { search: asked.includes('"018/208"') ? [{ title: 'Terastal Gathering (ATCG)' }] : asked.includes('"069/217"') ? [{ title: prize }] : [] } }
@@ -314,7 +315,7 @@ await step('09-explore', async () => { await page.goto('http://localhost:8099/')
 await step('09b-search-focus', async () => {
   // The search field must keep focus when the list under it switches between sets and results.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Buscar');
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)');
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)');
   await input.click();
   await page.keyboard.type('h');
   await page.getByText('Não tenho', { exact: true }).waitFor();
@@ -349,7 +350,7 @@ await step('09d-classic-collection', async () => {
   await tap('Buscar'); await seen('30th Celebration: Classic Collection').waitFor(); await tapSeen('30th Celebration: Classic Collection');
   // Shown with the 30C numbers the cards are sold under, not the ones of the original prints.
   for (const code of ['30C CC2', '30C CC9', '30C CC16', '30C CC17']) await seen(code, false).waitFor();
-  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('30C CC9');
+  await page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true }).fill('30C CC9');
   await seen('1 carta').waitFor();
   await seen('Dark Tyranitar').waitFor();
   if (await page.getByText('Charizard', { exact: true }).filter({ visible: true }).count()) throw new Error('the code search should find one card');
@@ -357,7 +358,7 @@ await step('09d-classic-collection', async () => {
 await step('09e-chinese-card', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Delta Reign').waitFor();
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true });
   const hold = async (loc) => { const b = await loc.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); };
   const back = () => page.getByLabel('Voltar').filter({ visible: true }).last().click();
   // The numbering printed on a Chinese card is looked up in every database: the Japanese and the
@@ -410,6 +411,16 @@ await step('09e-chinese-card', async () => {
   await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
   await seen('Na Liga: Absol (018/208)').waitFor();
   await back(); await seen('Numeração 018/208  ✕').waitFor();
+  // The code printed on a Chinese card, with or without its last letter or the total of the set.
+  for (const typed of ['csv4 125', 'CSV4C 125/129']) {
+    await input.fill(''); await seen('Delta Reign').waitFor(); await input.fill(typed);
+    await seen('Chinesa · Bonus Round').waitFor(); await seen('Numeração 125/129  ✕').waitFor();
+  }
+  await shot('09e-chinese-code');
+  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Na Liga: Absol (125/129)').waitFor(); await back(); await seen('Numeração 125/129  ✕').waitFor();
+  // A number the set list does not have: Liga Pokémon is asked by the whole numbering.
+  await input.fill('csv4 126'); await seen('Não achei a 126/129').waitFor();
   // A numbering two databases have for different cards: both come, each saying where it is from.
   await input.fill('068/217');
   await seen('2 cartas').waitFor(); await seen('Internacional').waitFor(); await seen('Japonesa').waitFor();
@@ -440,7 +451,7 @@ await step('09g-card-place', async () => {
   // The card page says where the card sits: its expansion, the cards beside it and its other prints.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Delta Reign').waitFor();
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true });
   await input.fill('DLR 68'); await seen('Honchkrow').waitFor(); await page.waitForTimeout(400);
   await seen('Honchkrow').click();
   const label = (t) => page.getByLabel(t).filter({ visible: true }).last();
@@ -473,7 +484,7 @@ await step('09f-portuguese', async () => {
   // Cards and sets show in the language of the screen (Portuguese by default), over the English data.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Megaevolução').waitFor();
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true });
   // A name typed in Portuguese finds the card; the tile shows the Portuguese name.
   await input.fill('ordens do');
   await seen('Ordens do Chefe').first().waitFor(); await shot('09f-search-portuguese');
@@ -486,7 +497,7 @@ await step('09f-portuguese', async () => {
   await tapSeen('Inglês');
   await page.getByLabel('Voltar').filter({ visible: true }).last().click();
   await tap('Buscar'); await seen('Mega Evolution').waitFor();
-  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('boss');
+  await page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true }).fill('boss');
   await seen("Boss's Orders").first().waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await page.getByLabel('Ajustes').click(); await tapSeen('Português');
@@ -708,7 +719,7 @@ await step('11d-binder-organize', async () => {
   await tap('Trocar de lugar'); await seen('Sableye').click(); await seen('Bolsos trocados de lugar').waitFor();
   await page.getByLabel('Bolso vago').filter({ visible: true }).first().click(); await seen('Bolso vago · bolso 2').waitFor();
   await page.getByLabel('Pôr carta').click(); await seen('Carta para o bolso').waitFor();
-  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('Zorua');
+  await page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true }).fill('Zorua');
   await seen('DLR 070').waitFor(); await seen('Zorua').click();
   await seen('Página 1 de 2').waitFor();
   if ((await blanks()) !== 1) throw new Error('the card should fill one blank pocket: ' + (await blanks()));
@@ -723,7 +734,7 @@ await step('11e-blank-pocket', async () => {
   // Outside the organize mode a tap on an empty pocket asks for the card that goes there.
   await page.getByLabel('Bolso vago').filter({ visible: true }).first().click();
   await seen('Carta para o bolso').waitFor();
-  await page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true }).fill('Murkrow');
+  await page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true }).fill('Murkrow');
   await seen('DLR 067').waitFor(); await seen('Murkrow').click();
   await seen('Página 1 de 2').waitFor(); await seen('Murkrow').waitFor();
 });
@@ -797,12 +808,12 @@ await step('11i-share-in-pages', async () => {
   await tapSeen('Criar fichário master set'); await seen('Página 1 de 2').waitFor({ timeout: 8000 });
   await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor();
   await seen('A lista vai em 2 imagens, enviadas juntas.', false).waitFor();
-  await seen('Imagem 1 de 2 · 13 cartas').waitFor(); await seen('Imagem 2 de 2', false).waitFor();
+  await seen('Imagem 1 de 2 · 13 cartas').waitFor(); await tapSeen('Próxima'); await seen('Imagem 2 de 2 · 13 cartas').waitFor();
   await shot('11i-two-images');
   await tapSeen('6'); await seen('A lista vai em 3 imagens, enviadas juntas.', false).waitFor();
   await tapSeen('Uma imagem só'); await seen('A lista vai numa imagem só.', false).waitFor();
   if (await page.getByText('Imagem 1 de', { exact: false }).filter({ visible: true }).count()) throw new Error('one image should not be numbered');
-  await tapSeen('9'); await seen('Imagem 2 de 2', false).waitFor();
+  await tapSeen('9'); await seen(/^Imagem \d de 2/).waitFor();
 });
 await step('11j-collection-value', async () => {
   // The cards quoted at Liga Pokémon add up on the home screen.
@@ -1094,7 +1105,7 @@ await step('27-search-accents', async () => {
   await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await page.getByText('Fichários').first().waitFor();
   await tap('Buscar');
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true });
   await input.fill('energia de escuridao');
   await seen('Energia de Escuridão').first().waitFor({ timeout: 10000 }); await shot('27-search-no-accent');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
@@ -1137,7 +1148,7 @@ await step('28-filters', async () => {
   await label('Tirar o filtro Mega').click(); await label('Tirar o filtro ex').click(); await browsing();
   // Inside an expansion and with a name typed.
   await label('Filtros').click(); await tapSeen('Estágio 2'); await tapSeen('Fechar'); await count(2);
-  const input = page.getByPlaceholder('Nome ou código (ex.: Umbreon, DLR 69)').filter({ visible: true });
+  const input = page.getByPlaceholder('Nome ou código (Umbreon, DLR 69, CSV4C 125)').filter({ visible: true });
   await input.fill('zor'); await seen('Nada com esses filtros').waitFor({ timeout: 10000 });
   await label('Filtros (1)').click(); await tapSeen('Estágio 2'); await tapSeen('Estágio 1'); await tapSeen('Fechar');
   await count(2); await seen('Zoroark').waitFor(); await shot('28-filter-name');
@@ -1537,6 +1548,52 @@ await step('45-stamps', async () => {
   await label(/^Ir para DLR 07[01] sem selo$/).click(); await seen('+ Marcar uma com selo').click();
   await tapSeen('Prize Pack'); await seen('Prize Pack: qual acabamento?').waitFor(); await shot('45-stamp-finish');
   await tapSeen('Foil'); await label('Abrir a versão Prize Pack · Foil').waitFor(); await label('Abrir a versão 30 anos · Reverse foil').waitFor();
+});
+
+await step('46-share-filters', async () => {
+  // A long list of wanted cards: only one image is drawn at a time, and filters pick what goes.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tap('Importar lista');
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Para pedir\n2 Inkay DLR 60\n1 Ultra Ball DLR 64');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await tap('Criar deck'); await seen('Para pedir').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  const all = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].flatMap((n) => ['DLR', 'MEG'].map((c) => `1 Card ${c} ${n}`));
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(all.join('\n'));
+  await tapSeen('Quero'); await tap('Procurar cartas'); await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
+  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Pedir cartas'); await seen('PROCURO').waitFor(); await seen('Filtrar').waitFor();
+  const total = Number((await seen(/^Imagem 1 de/).innerText()).match(/· (\d+)/)[1]);
+  if (total < 28) throw new Error('a long list was expected: ' + total);
+  const tiles = () => page.getByLabel(/ na lista$/).filter({ visible: true }).count();
+  if ((await tiles()) > 9) throw new Error('more than one image drawn: ' + (await tiles()));
+  await seen('Ver e editar o texto todo').waitFor();
+  await tapSeen('Próxima'); await seen(/^Imagem 2 de/).waitFor(); await shot('46-share-long');
+  const label = (t) => page.getByLabel(t, { exact: true }).filter({ visible: true }).last();
+  await tapSeen('Filtrar'); await seen('Quais cartas vão').waitFor(); await seen('DECKS').waitFor(); await shot('46-share-filter-panel');
+  // One Pokémon.
+  await label('Pokémon Umbreon').click(); await seen(/^2 de \d+ cartas/).waitFor();
+  await tapSeen('Fechar'); await seen(/^Vão 2 de/).waitFor(); await shot('46-share-filtered');
+  let text = await page.locator('textarea').last().inputValue();
+  if (!/Umbreon/.test(text) || /Sableye/.test(text)) throw new Error('text of the filtered list: ' + text);
+  await label('Tirar o filtro Umbreon').click(); await seen(/^Imagem 1 de/).waitFor();
+  // A deck, then a type nothing in it has.
+  await tapSeen('Filtrar'); await label('Deck Para pedir').click(); await tapSeen('Fechar'); await seen(/^Vão \d+ de/).waitFor();
+  const inDeck = Number((await seen(/^Vão \d+ de/).innerText()).match(/\d+/)[0]);
+  if (inDeck !== 3) throw new Error('cards of the deck: ' + inDeck);
+  await tapSeen('Filtrar'); await label('Pokémon de Água').click(); await tapSeen('Fechar'); await seen('Nenhuma carta passa nos filtros').waitFor();
+  await tapSeen('Limpar os filtros'); await seen(/^Imagem 1 de/).waitFor();
+  // Every image is made, one after the other, and the text goes to the clipboard.
+  await page.evaluate(() => { globalThis.__SHARED__ = []; });
+  await tapSeen('Outros apps'); await seen(/^Preparando a imagem \d+ de/).waitFor(); await seen('A mensagem foi copiada: cole na conversa depois das imagens.').waitFor({ timeout: 60000 });
+  const sent = await page.evaluate(() => globalThis.__SHARED__);
+  const count = Math.ceil(total / 9);
+  if (sent.length !== 1 || sent[0].length !== count || sent[0].some((text, i) => !text.includes(`Imagem ${i + 1} de ${count}`))) throw new Error('images sent: ' + JSON.stringify(sent) + ' for ' + total);
+  await seen(/^Imagem 1 de/).waitFor();
+  // Stopped halfway, nothing is sent.
+  await tapSeen('Outros apps'); await tapSeen('Parar'); await seen('Parar').waitFor({ state: 'detached' }); await page.waitForTimeout(500);
+  if ((await page.evaluate(() => globalThis.__SHARED__.length)) !== 1) throw new Error('sent after it was stopped');
 });
 
 console.log(steps.join('\n'));

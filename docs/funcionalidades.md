@@ -60,6 +60,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Expansões em cards, agrupadas por série, com capa, progresso e busca por nome da expansão. Prize Packs aparecem como coleções próprias, uma por série.
 - Dentro da expansão: grade das cartas, "Marcar rápido" (um toque marca Tenho), filtro Tenho / Não tenho, versões foil e reverse lado a lado.
 - Busca por nome em qualquer idioma, por código de coleção e número ("MEG 131") ou pela numeração impressa ("068/217"). Procura na base internacional e nas asiáticas (japonês, chinês tradicional e simplificado, coreano).
+- Busca pelo código da carta em chinês simplificado ("CSV4C 125", com ou sem o C final; 2.3.1): a lista da expansão na Bulbapedia diz qual é a carta, e a versão internacional entra como ZH com a numeração guardada (`chineseSets.ts`).
 - Quando a base não tem a numeração, o app pergunta à Liga Pokémon e à Bulbapedia.
 - Filtros (`CardFilterSheet`, `cardFilters.ts`): tipo de carta, tipo do Pokémon, energia que os ataques pedem, estágio, Mega, ex, habilidade, custo de recuo, PS, fraqueza, tipo de Treinador e de Energia, raridade, legais no Standard, na coleção ou não.
 - Ordem dos resultados à escolha.
@@ -121,6 +122,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Imagem com as cartas (clara ou escura, título à escolha, dividida em várias quando a lista é longa) e mensagem pronta.
 - Texto: completo, simples, personalizado (com `{lista}` e `{simples}`) ou sem texto. Modelos de abertura e fecho em Ajustes.
 - O que vai de cada carta: preço, estado, idioma, acabamento, código.
+- Filtrar o que vai: baralho e fichário (basta estar em um dos escolhidos), Pokémon, expansão e os mesmos filtros de carta da Coleção. Não muda a lista de origem; carta adicionada à mão vai sempre.
+- Uma imagem na tela por vez; ao enviar, elas são feitas uma a uma (JPEG), com andamento e Parar.
 - Editar a lista na tela (tirar, mudar quantidade, adicionar carta); a lista editada fica guardada.
 - Enviar no WhatsApp, outros apps, copiar o texto, copiar para a Compra por Lista da Liga, abrir a compra na Liga, proxy destas cartas.
 

@@ -16,6 +16,8 @@ export type Entry = {
   t: string;
   name: string;
   rarity?: string;
+  /** Regulation mark, in the sets that have one. */
+  mark?: string;
   /** In a list of reprints (Prize Packs): the expansion the card first came in, and whether this print is foil. */
   set?: string;
   foil?: boolean;
@@ -34,7 +36,8 @@ export type WikiPrint = {
   foil?: boolean;
 };
 
-const pad = (s: string) => (/^\d+$/.test(s) ? s.padStart(3, '0') : s.toUpperCase());
+/** A number as the set lists write it: "18" is "018". */
+export const padPrint = (s: string) => (/^\d+$/.test(s) ? s.padStart(3, '0') : s.toUpperCase());
 
 /** The rows of the set lists in the wikitext of a page. */
 export function setListEntries(wikitext: string): Entry[] {
@@ -49,9 +52,11 @@ export function setListEntries(wikitext: string): Entry[] {
     const name = (line.match(/\{\{TCG ID\|[^|{}]*\|([^|{}]+)\|/) ?? line.match(/\[\[([^\]|]+?)\s*\([^()|\]]*\d+\)\s*[|\]]/))?.[1]?.trim();
     if (!name) continue;
     const rarity = line.match(/\|\s*([^|{}\n]*?)\s*\}\}\s*$/)?.[1];
+    // The column after the numbering is the regulation mark: 125/129|G|...
+    const mark = row.slice(num[0].length).match(/^\s*([A-Z])\s*\|/)?.[1];
     // The symbol before the numbering links to the expansion: [[Image:SetSymbolX.png|x18px|link=X (TCG)]].
     const set = row.match(/^\s*\[\[[^\]]*?link=([^|\]]+?)\s*\((?:A?TCG)\)\s*\]\]/)?.[1]?.trim();
-    out.push({ n: pad(num[1]), t: pad(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined, ...(set ? { set, foil: /\bFoil\b/i.test(line) } : null) });
+    out.push({ n: padPrint(num[1]), t: padPrint(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined, ...(mark ? { mark } : null), ...(set ? { set, foil: /\bFoil\b/i.test(line) } : null) });
   }
   return out;
 }
@@ -61,7 +66,7 @@ const mem = new Map<string, Entry[]>();
 export async function entriesOf(title: string): Promise<Entry[]> {
   const hit = mem.get(title);
   if (hit) return hit;
-  const key = `wiki:set2:${title}`;
+  const key = `wiki:set3:${title}`;
   try {
     const raw = await cacheGet(key);
     const saved = raw ? (JSON.parse(raw) as { at: number; entries: Entry[] }) : null;
@@ -76,6 +81,8 @@ export async function entriesOf(title: string): Promise<Entry[]> {
   if (!res.ok) throw new Error(`Bulbapedia ${res.status}`);
   const body = (await res.json()) as { parse?: { wikitext?: { '*'?: string } } };
   const entries = setListEntries(body.parse?.wikitext?.['*'] ?? '');
+  // A page without a list may gain one (or was asked by a wrong title): it is not kept.
+  if (!entries.length) return entries;
   mem.set(title, entries);
   void cacheSet(key, JSON.stringify({ at: Date.now(), entries }));
   return entries;
@@ -87,8 +94,8 @@ export async function entriesOf(title: string): Promise<Entry[]> {
  * when two sets have the same size.
  */
 export async function wikiPrints(number: string, total: string, max = 5): Promise<WikiPrint[]> {
-  const n = pad(number);
-  const t = pad(total);
+  const n = padPrint(number);
+  const t = padPrint(total);
   const query = `insource:"${n}/${t}" insource:"setlist/entry"`;
   const res = await fetch(`${API}action=query&list=search&srnamespace=0&srlimit=${max}&srsearch=${encodeURIComponent(query)}`);
   if (!res.ok) throw new Error(`Bulbapedia ${res.status}`);

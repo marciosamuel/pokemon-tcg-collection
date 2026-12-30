@@ -44,12 +44,13 @@ const RARITY: Record<string, string[]> = {
 
 /**
  * International cards that can stand for a print known only by name. With the rarity of the print,
- * only the cards of that rarity stay, which usually leaves the one with the same picture.
+ * only the cards of that rarity stay, which usually leaves the one with the same picture. The
+ * regulation mark, when known, is stronger: a rarity may differ between the Chinese set and ours.
  */
-async function standIns(name: string, rarity?: string): Promise<Card[]> {
-  const cards = await cardsNamed(name, 24);
+export async function standIns(name: string, rarity?: string, mark?: string): Promise<Card[]> {
+  const cards = await cardsNamed(name, 40);
   const want = RARITY[(rarity ?? '').toUpperCase()];
-  if (!want || cards.length < 2) return cards;
+  if ((!want && !mark) || cards.length < 2) return cards;
   const detailed = await Promise.all(
     cards.map((c) =>
       fetchCard(c.id)
@@ -57,8 +58,10 @@ async function standIns(name: string, rarity?: string): Promise<Card[]> {
         .catch(() => c),
     ),
   );
-  const same = detailed.filter((c) => want.includes((c.rarity ?? '').toLowerCase()));
-  return same.length ? same : detailed;
+  const marked = mark ? detailed.filter((c) => c.regulationMark === mark) : [];
+  const pool = marked.length ? marked : detailed;
+  const same = want ? pool.filter((c) => want.includes((c.rarity ?? '').toLowerCase())) : [];
+  return same.length ? same : pool;
 }
 
 /** Whether two cards of different Asian databases, already with the same numbering, are the same card. */

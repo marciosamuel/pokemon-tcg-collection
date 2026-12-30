@@ -661,9 +661,10 @@ export async function englishName(card: Pick<Card, 'name' | 'dexId' | 'db'>): Pr
 
 /** International cards with exactly this English name ("Iron Leaves ex"), newest first as the database lists them. */
 export async function cardsNamed(name: string, limit = 40): Promise<Card[]> {
-  const briefs = await searchByName(name, limit);
-  const exact = briefs.filter((b) => normName(b.name) === normName(name));
-  return Promise.all((exact.length ? exact : briefs).map((b) => cardFromBrief(b)));
+  // The search finds pieces of names ("Rika" is in every "Erika's ..."), so it is asked for more than it keeps.
+  const briefs = await searchByName(name, 250);
+  const exact = briefs.filter((b) => normName(b.name.replace(/\s*\([^)]*\)$/, '')) === normName(name));
+  return Promise.all((exact.length ? exact : briefs).slice(0, limit).map((b) => cardFromBrief(b)));
 }
 
 /** Sets whose official printed count equals `total` (for "123/217" style numbers). */

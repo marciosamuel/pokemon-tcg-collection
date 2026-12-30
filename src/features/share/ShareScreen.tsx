@@ -1,37 +1,41 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { captureJpeg } from '../../native/capture';
 import RNShare, { Social } from '../../native/share';
-import { captureRef } from 'react-native-view-shot';
+import { useShallow } from 'zustand/react/shallow';
 import { listSets } from '../../data/tcgdex';
-import { EnergyPattern } from '../../ui/EnergyPattern';
-import { Logo } from '../../ui/Logo';
 import { CardPicker } from '../cards/CardPicker';
 import { alert, menu } from '../../ui/Dialog';
-import { Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
+import { Button, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
 import type { ShareItem, ShareKind, StackProps } from '../../navigation';
-import { useDeckUsage } from '../../hooks';
+import { useDeckUsage, useStable } from '../../hooks';
 import { useLocalNames } from '../../data/local';
 import { DEFAULT_SELL_TEMPLATE, useStore } from '../../store';
-import { HEADING, usePalette } from '../../ui/theme';
+import { usePalette } from '../../ui/theme';
 import type { Card, ShareField, ShareTextMode } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { shareCardPhoto } from './sharePhoto';
-import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, offerDetails, plainList, simpleList } from '../../lib/format';
-import { printName } from '../cards/finishes';
+import { activeCardFilters } from '../cards/CardFilterSheet';
+import { readsCards } from '../cards/cardFilters';
+import { countShareFilter, noShareFilter, shareChoices, shareTest, type ShareFilter } from './shareFilter';
+import { ShareFilterSheet } from './ShareFilterSheet';
+import { SharePage, type Entry, type Settled } from './SharePage';
+import { fold } from '../../lib/text';
+import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, plainList, simpleList } from '../../lib/format';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
 const PER_IMAGE = [6, 9, 12, 20, 0];
 
-/** `at`: where the entry is in the list as it came, before sorting. */
-type Entry = Omit<ShareItem, 'cardId'> & { card: Card; at: number };
+/** Lines of the message shown before the person asks to see it whole; a text box with hundreds of lines is slow to draw. */
+const MANY_ENTRIES = 15;
+/** How long an image waits for its pictures, and how long a picture found in no database gets to come from the wiki. */
+const PICTURES_MS = 8000;
+const LAST_SOURCE_MS = 2500;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-const BADGE: Record<ShareKind, string> = { want: 'PROCURO', trade: 'TROCO', sell: 'VENDO', have: 'TENHO' };
-const ACCENT: Record<ShareKind, string> = { want: '#4C8DFF', trade: '#FFD23F', sell: '#3DDC97', have: '#C4A5FF' };
-// Darker accents keep prices and badges readable on the light image.
-const ACCENT_LIGHT: Record<ShareKind, string> = { want: '#2F5BFF', trade: '#A86E00', sell: '#0B8554', have: '#6B3FD4' };
 /** Titles the screen gives by itself, for a list and for one card; a title typed by the person is kept. */
 const TITLES: Record<ShareKind, [string, string]> = {
   want: ['Cartas que procuro', 'Procuro esta carta'],
@@ -40,12 +44,6 @@ const TITLES: Record<ShareKind, [string, string]> = {
   have: ['Minhas cartas', 'Tenho esta carta'],
 };
 const HAVE_TEMPLATE = 'Olha o que eu tenho:\n\n{lista}';
-
-/** Colors of the shared image, which has its own theme, apart from the app's. */
-const IMAGE_THEMES = {
-  dark: { bg: '#0A0F1F', text: '#F4F6FF', muted: '#9AA6C7', pattern: 'rgba(255,255,255,0.06)', onAccent: '#0A0F1F' },
-  light: { bg: '#FFFFFF', text: '#0E1430', muted: '#5B6688', pattern: 'rgba(14,20,48,0.06)', onAccent: '#FFFFFF' },
-} as const;
 
 /** What the person can leave out of the image and of the text, and the kinds of list each one is part of. */
 const FIELDS: { id: ShareField; label: string; kinds: ShareKind[] }[] = [
@@ -63,16 +61,44 @@ const TEXT_MODES: { id: ShareTextMode; label: string; hint: string }[] = [
   { id: 'custom', label: 'Personalizado', hint: 'Seu texto fica guardado. Use {lista} para a lista completa e {simples} para a lista simples.' },
 ];
 
+/** Says when offered cards would be missed by a ready deck. Apart from the screen, so its sums run only for a trade or sale list. */
+function DeckWarning({ ids }: { ids: string[] }) {
+  const p = usePalette();
+  const usage = useDeckUsage();
+  const decks = useStore((s) => s.decks);
+  const fromDecks = useMemo(() => {
+    const offered = new Set(ids);
+    const names = new Set<string>();
+    const cardsHit = new Set<string>();
+    for (const d of decks) {
+      for (const [cardId, use] of usage.get(d.id) ?? []) {
+        const qty = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
+        if (offered.has(cardId) && use.trade > 0 && use.avail < qty) {
+          names.add(d.name);
+          cardsHit.add(cardId);
+        }
+      }
+    }
+    return { decks: Array.from(names), cards: cardsHit.size };
+  }, [ids, usage, decks]);
+  if (!fromDecks.cards) return null;
+  return (
+    <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
+      <Text style={{ color: p.warnText, fontSize: 13 }}>
+        {`${fromDecks.cards} ${fromDecks.cards === 1 ? 'carta desta lista faz' : 'cartas desta lista fazem'} falta em ${fromDecks.decks.length === 1 ? 'um deck' : 'decks'} (${fromDecks.decks.join(', ')}). Se sair, o deck fica incompleto.`}
+      </Text>
+    </View>
+  );
+}
+
 export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const cards = useStore((s) => s.cards);
   const settings = useStore((s) => s.settings);
   const [kind, setKind] = useState(route.params.kind);
   const [title, setTitle] = useState(route.params.title);
   const [busy, setBusy] = useState<string | null>(null);
-  const shots = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
   // What the person took out of or put into each kind of list on this screen, before sending.
   // With a `saveKey` (the missing cards of a deck, or of all decks), the changed list is kept and comes back the next time.
   const saveKey = route.params.saveKey;
@@ -101,27 +127,75 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   // What the person left out of the image and of the text.
   const hideKey = (settings.shareHide ?? []).join(',');
   const shows = (f: ShareField) => !hideKey.split(',').includes(f);
+  // Only the cards of this list: the rest of the store changes all the time while details are read.
+  const listed = useStore(useShallow((s) => items.map((it) => s.cards[it.cardId])));
+  const [filter, setFilter] = useState<ShareFilter>(noShareFilter);
+  // The image on screen.
+  const [turned, setTurned] = useState(0);
+  const [filtering, setFiltering] = useState(false);
+  // Once the person edits the text, it is theirs: later data must not overwrite it.
+  const edited = useRef(false);
+  const changeFilter = (f: ShareFilter) => {
+    // The text follows the cards that were picked, or it would ask for the ones left out.
+    edited.current = false;
+    setFilter(f);
+    setTurned(0);
+  };
+  // Cards added by hand on this screen go whatever the filter says.
+  const [byHand, setByHand] = useState<ReadonlySet<string>>(new Set());
+  const filters = countShareFilter(filter);
+  const allDecks = useStore((s) => s.decks);
+  const allLists = useStore((s) => s.lists);
+  const states = useStore((s) => s.states);
+  // The cards of the decks are only read with the panel open or a filter on.
+  const places = useMemo(
+    () => (filtering || filters ? { decks: allDecks, lists: allLists, states, cards: useStore.getState().cards } : undefined),
+    // `listed` is here so the details that arrive are taken in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filtering, filters, allDecks, allLists, states, listed],
+  );
+  const choices = useMemo(() => (places ? shareChoices(listed.filter((c) => !!c), places) : { decks: [], lists: [], pokemon: [], sets: [] }), [places, listed]);
+  const { kept, waiting } = useMemo(() => {
+    if (!filters || !places) return { kept: undefined, waiting: 0 };
+    const test = shareTest(filter, places);
+    const ids = new Set<string>();
+    let unread = 0;
+    for (const card of listed) {
+      if (!card) continue;
+      const ok = byHand.has(card.id) || test(card);
+      if (ok) ids.add(card.id);
+      else if (ok === undefined) unread++;
+    }
+    return { kept: ids, waiting: unread };
+  }, [filters, filter, places, listed, byHand]);
   const entries = useMemo(() => {
     const hidden = new Set(hideKey.split(','));
     // Sorted by the name that is shown, which may be the one in the language of the screen.
     const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.origin ?? c.id] : undefined) ?? c.name;
-    return items
-      .map(({ cardId, ...rest }, at) => ({ ...rest, at, card: cards[cardId] }))
-      .filter((e): e is Entry => !!e.card)
-      .sort((a, b) => shown(a.card).localeCompare(shown(b.card)) || (a.lang ?? '').localeCompare(b.lang ?? ''))
-      .map((e) => ({
-        ...e,
-        price: hidden.has('price') ? undefined : e.price,
-        condition: hidden.has('condition') ? undefined : e.condition,
-        lang: hidden.has('lang') ? undefined : e.lang,
-        finish: hidden.has('finish') ? undefined : e.finish,
-      }));
-  }, [items, cards, localNames, cardLang, hideKey]);
+    const rows: (Entry & { key: string })[] = [];
+    items.forEach(({ cardId, ...rest }, at) => {
+      const card = listed[at];
+      if (!card || (kept && !kept.has(cardId))) return;
+      rows.push({
+        ...rest,
+        at,
+        card,
+        key: `${fold(shown(card))}|${rest.lang ?? ''}`,
+        price: hidden.has('price') ? undefined : rest.price,
+        condition: hidden.has('condition') ? undefined : rest.condition,
+        lang: hidden.has('lang') ? undefined : rest.lang,
+        finish: hidden.has('finish') ? undefined : rest.finish,
+      });
+    });
+    // Folded keys sort without `localeCompare`, which is slow on Android.
+    return rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at)).map(({ key: _key, ...e }): Entry => e);
+  }, [items, listed, kept, localNames, cardLang, hideKey]);
   // One card alone gets a picture that fills the image.
   const single = entries.length === 1;
 
   // The sale total only makes sense when every card has a price.
   const total = entries.reduce((a, e) => a + (e.price ?? 0) * e.qty, 0);
+  const copies = entries.reduce((a, e) => a + e.qty, 0);
   const allPriced = entries.length > 0 && entries.every((e) => !!e.price);
   const templateFor = (k: ShareKind) =>
     k === 'have' ? HAVE_TEMPLATE : k === 'want' ? settings.whatsappWantTemplate : k === 'sell' ? settings.whatsappSellTemplate ?? DEFAULT_SELL_TEMPLATE : settings.whatsappTradeTemplate;
@@ -166,37 +240,22 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     setSettings({ shareTextMode: m });
     setMessage(buildMessage(kind, m));
   };
-  // Once the person edits the text, it is theirs: later data must not overwrite it.
-  const edited = useRef(false);
-
   // Rarity and set name come with the full card details, which may still be loading.
+  // The whole list is read, since a filter needs the details of the cards it leaves out too. Each card is asked for once.
+  const play = readsCards(filter.card);
+  const asked = useRef(new Set<string>());
   useEffect(() => {
-    ensureDetails(entries.map((e) => e.card));
-  }, [entries]);
+    const fresh = listed.filter((c) => !!c && !asked.current.has(`${c.id}|${play}`));
+    if (!fresh.length) return;
+    for (const c of fresh) asked.current.add(`${c.id}|${play}`);
+    ensureDetails(fresh, undefined, play);
+  }, [listed, play]);
   useEffect(() => {
     if (!edited.current) setMessage(buildMessage(kind));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, hideKey]);
 
-  // Offered cards that a built deck would miss.
-  const usage = useDeckUsage();
-  const decks = useStore((s) => s.decks);
-  const fromDecks = useMemo(() => {
-    const ids = new Set(entries.map((e) => e.card.id));
-    const names = new Set<string>();
-    const cardsHit = new Set<string>();
-    for (const d of decks) {
-      for (const [cardId, use] of usage.get(d.id) ?? []) {
-        const qty = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
-        if (ids.has(cardId) && use.trade > 0 && use.avail < qty) {
-          names.add(d.name);
-          cardsHit.add(cardId);
-        }
-      }
-    }
-    return { decks: Array.from(names), cards: cardsHit.size };
-  }, [entries, usage, decks]);
-
+  const offeredIds = useMemo(() => entries.map((e) => e.card.id), [entries]);
   const offering = kind === 'trade' || kind === 'sell';
   const legend = offering ? conditionLegend(entries) : '';
   const switchKind = (k: ShareKind) => {
@@ -209,48 +268,88 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   // A long list goes out as several images, each one easy to read, instead of one very tall image.
   const perImage = settings.sharePerImage ?? 9;
   const split = perImage > 0 && entries.length > 12;
-  const pages: Entry[][] = [];
-  if (split) for (let i = 0; i < entries.length; i += perImage) pages.push(entries.slice(i, i + perImage));
-  else pages.push(entries.slice(0, MAX_IN_IMAGE));
+  const cut = useMemo(() => {
+    if (!split) return [entries.slice(0, MAX_IN_IMAGE)];
+    const out: Entry[][] = [];
+    for (let i = 0; i < entries.length; i += perImage) out.push(entries.slice(i, i + perImage));
+    return out;
+  }, [entries, split, perImage]);
+  // While the images are made they are the ones there were at the tap, whatever arrives meanwhile.
+  const [frozen, setFrozen] = useState<Entry[][] | null>(null);
+  const pages = frozen ?? cut;
+  const at = Math.min(turned, pages.length - 1);
   const most = Math.max(...pages.map((pg) => pg.length));
   const cols = most <= 4 ? 2 : most <= 12 ? 3 : 4;
   const imgW = width - 40;
-  const gap = 10;
-  const tileW = single ? Math.round((imgW - 32) * 0.64) : Math.floor((imgW - 32 - gap * (cols - 1)) / cols);
-  const img = IMAGE_THEMES[imageTheme];
-  const accent = (imageTheme === 'light' ? ACCENT_LIGHT : ACCENT)[kind];
+  const last = at === pages.length - 1;
 
-  // The small line under the name of a card in the image: its code and what is said about the copy.
-  const tileLine = (e: Entry) =>
-    [shows('code') ? cardCode(e.card) : '', kind === 'want' ? '' : kind === 'have' ? (e.lang ?? '') : offerDetails({ finish: e.finish, lang: e.lang, condition: e.condition })]
-      .filter(Boolean)
-      .join(' · ');
+  const shot = useRef<React.ComponentRef<typeof View> | null>(null);
+  const settled = useRef<Settled>(new Map());
+  // The image being made, and the run it belongs to: a new number stops the run.
+  const [making, setMaking] = useState<number | null>(null);
+  const run = useRef(0);
+  const stop = () => {
+    run.current++;
+  };
+  useEffect(() => stop, []);
 
-  const capture = async () => {
-    const uris: string[] = [];
-    for (let i = 0; i < pages.length; i++) {
-      const view = shots.current[i];
-      if (view) uris.push(await captureRef(view, { format: 'png', quality: 1, result: 'tmpfile' }));
+  /** Waits until every picture of an image is there, or until it is clear that some will not come. */
+  const picturesOf = async (page: Entry[], mine: number) => {
+    const start = Date.now();
+    while (run.current === mine) {
+      const got = page.map((e) => settled.current.get(e.at));
+      const spent = Date.now() - start;
+      if (got.every((x) => x === true) || spent > PICTURES_MS) break;
+      if (got.every((x) => x !== undefined) && spent > LAST_SOURCE_MS) break;
+      await pause(40);
     }
-    return uris;
+    // One more frame, so the last picture is painted.
+    await pause(60);
+  };
+
+  /** Makes the images one by one, each mounted alone. Nothing comes back when the person stopped it. */
+  const capture = async (): Promise<string[] | undefined> => {
+    const mine = ++run.current;
+    const before = at;
+    const todo = pages;
+    const uris: string[] = [];
+    setFrozen(todo);
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        setMaking(i);
+        setTurned(i);
+        // Lets the screen draw this image before its pictures are waited for.
+        await pause(32);
+        await picturesOf(todo[i], mine);
+        if (run.current !== mine || !shot.current) return undefined;
+        // JPEG: photos of cards make a PNG that is slow to write and many times larger.
+        uris.push(await captureJpeg(shot));
+      }
+      return run.current === mine ? uris : undefined;
+    } finally {
+      setMaking(null);
+      setFrozen(null);
+      setTurned(before);
+    }
   };
 
   const send = async (whatsapp: boolean) => {
     setBusy(whatsapp ? 'wa' : 'other');
     try {
       const uris = await capture();
+      if (!uris) return;
       const message = outgoing;
       if (message) await Clipboard.setStringAsync(message);
       // One image goes as `url`; several go together as `urls`, which Android delivers as an album.
       const files = uris.length > 1 ? { urls: uris } : { url: uris[0] };
       if (whatsapp) {
         try {
-          await RNShare.shareSingle({ social: Social.Whatsapp, ...files, type: 'image/png', message, filename: 'pokedeck.png' });
+          await RNShare.shareSingle({ social: Social.Whatsapp, ...files, type: 'image/jpeg', message, filename: 'pokedeck.jpg' });
         } catch {
-          await RNShare.open({ ...files, type: 'image/png', message, failOnCancel: false });
+          await RNShare.open({ ...files, type: 'image/jpeg', message, failOnCancel: false });
         }
       } else {
-        await RNShare.open({ ...files, type: 'image/png', message, failOnCancel: false });
+        await RNShare.open({ ...files, type: 'image/jpeg', message, failOnCancel: false });
       }
       if (message) toast(uris.length > 1 ? 'A mensagem foi copiada: cole na conversa depois das imagens.' : 'A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
@@ -281,20 +380,48 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   };
 
   const setQty = (at: number, qty: number) => setItems(items.map((it, i) => (i === at ? { ...it, qty } : it)).filter((it) => it.qty > 0));
-  const onTile = (e: Entry) =>
+  const onTile = useStable((e: Entry) =>
     menu(local.name(e.card), [
       { text: 'Mais uma', icon: 'plus', onPress: () => setQty(e.at, e.qty + 1) },
       ...(e.qty > 1 ? [{ text: 'Menos uma', icon: 'minus' as const, onPress: () => setQty(e.at, e.qty - 1) }] : []),
       { text: 'Tirar da lista', icon: 'trash', style: 'destructive', onPress: () => setQty(e.at, 0) },
-    ], `${cardCode(e.card)} · ${e.qty} nesta lista. Muda só o que vai ser enviado.`);
+    ], `${cardCode(e.card)} · ${e.qty} nesta lista. Muda só o que vai ser enviado.`),
+  );
   const add = (card: Card) => {
     // A plain copy joins the entry of the same card that says nothing about language or condition.
     const i = items.findIndex((it) => it.cardId === card.id && !it.lang && !it.condition && !it.finish);
     setItems(i >= 0 ? items.map((it, j) => (j === i ? { ...it, qty: it.qty + 1 } : it)) : [...items, { cardId: card.id, qty: 1 }]);
+    setByHand((s) => new Set(s).add(card.id));
     toast(`${card.name} entrou na lista`);
   };
 
   const proxy = () => navigation.navigate('Proxy', { title, items: entries.map((e) => ({ cardId: e.card.id, qty: e.qty })) });
+
+  const label = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? '';
+  const without = (group: 'decks' | 'lists' | 'pokemon' | 'sets', key: string): ShareFilter => ({ ...filter, [group]: filter[group].filter((x) => x !== key) });
+  const active: { key: string; label: string; next: ShareFilter }[] = [
+    ...filter.decks.map((id) => ({ key: `d:${id}`, label: label(allDecks, id), next: without('decks', id) })),
+    ...filter.lists.map((id) => ({ key: `l:${id}`, label: label(allLists, id), next: without('lists', id) })),
+    ...filter.pokemon.map((k) => ({ key: `p:${k}`, label: choices.pokemon.find((c) => c.key === k)?.label ?? k, next: without('pokemon', k) })),
+    ...filter.sets.map((k) => ({ key: `e:${k}`, label: choices.sets.find((c) => c.key === k)?.label ?? k, next: without('sets', k) })),
+    ...activeCardFilters(filter.card).map((a) => ({ key: `c:${a.key}`, label: a.label, next: { ...filter, card: a.without } })),
+  ];
+  const filterBar = (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <Button small label="Filtrar" icon="filter" variant={filters ? 'primary' : 'secondary'} onPress={() => setFiltering(true)} />
+        {active.map((a) => (
+          <Chip key={a.key} compact label={`${a.label}  ✕`} accessibilityLabel={`Tirar o filtro ${a.label}`} onPress={() => changeFilter(a.next)} />
+        ))}
+      </View>
+      <Muted>
+        {filters ? `Vão ${entries.length} de ${count(listed.length, 'carta', 'cartas')}.` : 'Por deck, fichário, Pokémon, tipo e mais.'}
+        {waiting ? ` Lendo os dados de ${count(waiting, 'carta', 'cartas')}.` : ''}
+      </Muted>
+    </View>
+  );
+  const [wholeText, setWholeText] = useState(false);
+  const foldText = entries.length > MANY_ENTRIES && !wholeText;
 
   return (
     <Screen>
@@ -307,7 +434,14 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
           </View>
         </View>
 
-        {!entries.length ? (
+        {!entries.length && filters ? (
+          <>
+            {filterBar}
+            <Empty icon="filter" title="Nenhuma carta passa nos filtros" text={waiting ? 'Os dados de algumas cartas ainda estão chegando.' : 'Tire algum filtro para ver as cartas da lista.'}>
+              <Button small label="Limpar os filtros" variant="secondary" onPress={() => changeFilter(noShareFilter)} />
+            </Empty>
+          </>
+        ) : !entries.length ? (
           <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro, ou adicione aqui.">
             <Button small label="Adicionar carta" icon="plus" onPress={() => setAdding(true)} />
             {changed[kind] ? <Button small label="Voltar à original" variant="secondary" onPress={resetItems} /> : null}
@@ -320,80 +454,42 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
               <Chip label="Tenho" active={kind === 'have'} onPress={() => switchKind('have')} />
             </View>
-            {offering && fromDecks.cards ? (
-              <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
-                <Text style={{ color: p.warnText, fontSize: 13 }}>
-                  {`${fromDecks.cards} ${fromDecks.cards === 1 ? 'carta desta lista faz' : 'cartas desta lista fazem'} falta em ${fromDecks.decks.length === 1 ? 'um deck' : 'decks'} (${fromDecks.decks.join(', ')}). Se sair, o deck fica incompleto.`}
-                </Text>
-              </View>
-            ) : null}
+            {items.length > 1 ? filterBar : null}
+            {offering ? <DeckWarning ids={offeredIds} /> : null}
             {kind === 'sell' && shows('price') && !allPriced ? (
               <Muted>Algumas cartas estão sem preço. Abra a carta e preencha em "Para troca ou venda".</Muted>
             ) : null}
 
-            {pages.map((pg, pi) => (
-              <View
-                key={pi}
-                ref={(v) => {
-                  shots.current[pi] = v;
-                }}
-                collapsable={false}
-                style={{ width: imgW, backgroundColor: img.bg, borderRadius: 20, overflow: 'hidden', padding: 16, gap: 14 }}
-              >
-                <EnergyPattern color={img.pattern} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Logo size={34} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: HEADING, fontSize: 18, color: img.text }} numberOfLines={2}>
-                      {title}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: img.muted }}>
-                      {pages.length > 1
-                        ? `Imagem ${pi + 1} de ${pages.length} · ${count(entries.length, 'carta', 'cartas')}`
-                        : single
-                          ? [local.setName(entries[0].card.setId, entries[0].card.setName), printName(entries[0].card)].filter(Boolean).join(' · ')
-                          : `${entries.reduce((a, e) => a + e.qty, 0)} cartas · ${entries.length} diferentes`}
-                    </Text>
-                  </View>
-                  <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: img.onAccent }}>{BADGE[kind]}</Text>
-                  </View>
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, justifyContent: single ? 'center' : 'flex-start' }}>
-                  {pg.map((e) => (
-                    <Pressable key={`${e.card.id}|${pi}|${pg.indexOf(e)}`} onPress={() => onTile(e)} accessibilityLabel={`${local.name(e.card)} na lista`} style={{ width: tileW, gap: 3 }}>
-                      <View>
-                        <CardImage card={e.card} label={local.name(e.card)} quality={cols <= 3 ? 'high' : 'low'} style={{ borderRadius: 6 }} />
-                        <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 12, fontWeight: '800', color: img.onAccent }}>{e.qty}x</Text>
-                        </View>
-                      </View>
-                      <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 9 : 11, fontWeight: '700', color: img.text }}>
-                        {local.name(e.card)}
-                      </Text>
-                      {tileLine(e) ? (
-                        <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 8 : 10, color: img.muted }}>
-                          {tileLine(e)}
-                        </Text>
-                      ) : null}
-                      {offering && e.price ? (
-                        <Text numberOfLines={1} style={{ fontSize: cols >= 4 ? 10 : 12, fontWeight: '800', color: accent }}>
-                          {fmtBRL(e.price)}
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                  ))}
-                </View>
-                {!split && entries.length > MAX_IN_IMAGE ? (
-                  <Text style={{ fontSize: 12, color: img.muted }}>e mais {entries.length - MAX_IN_IMAGE} cartas na mensagem</Text>
-                ) : null}
-                {/* The total and the legend close the list, so they go on the last image only. */}
-                {pi === pages.length - 1 && kind === 'sell' && allPriced ? (
-                  <Text style={{ fontFamily: HEADING, fontSize: 15, color: img.text, textAlign: 'right' }}>Total: {fmtBRL(total)}</Text>
-                ) : null}
-                {pi === pages.length - 1 && legend ? <Text style={{ fontSize: 11, color: img.muted }}>{legend}</Text> : null}
+            <View style={{ width: imgW, borderRadius: 20, overflow: 'hidden' }}>
+              <View ref={shot} collapsable={false}>
+                <SharePage
+                  key={at}
+                  entries={pages[at]}
+                  index={at}
+                  count={pages.length}
+                  different={entries.length}
+                  copies={copies}
+                  left={split ? 0 : Math.max(0, entries.length - MAX_IN_IMAGE)}
+                  cols={cols}
+                  width={imgW}
+                  title={title}
+                  kind={kind}
+                  theme={imageTheme}
+                  showCode={shows('code')}
+                  total={last && kind === 'sell' && allPriced ? `Total: ${fmtBRL(total)}` : undefined}
+                  legend={last && legend ? legend : undefined}
+                  onTile={onTile}
+                  settled={settled}
+                />
               </View>
-            ))}
+            </View>
+            {pages.length > 1 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Button small label="Anterior" variant="secondary" disabled={at === 0 || making !== null} onPress={() => setTurned(at - 1)} />
+                <Muted>{`${at + 1} de ${pages.length} imagens`}</Muted>
+                <Button small label="Próxima" variant="secondary" disabled={last || making !== null} onPress={() => setTurned(at + 1)} />
+              </View>
+            ) : null}
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Muted style={{ flex: 1 }}>Toque numa carta para tirar da lista ou mudar a quantidade.</Muted>
@@ -462,6 +558,15 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                   textAlignVertical="top"
                   style={{ minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, padding: 12, fontSize: 14 }}
                 />
+              ) : mode !== 'none' && foldText ? (
+                <>
+                  <View style={{ borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, padding: 12 }}>
+                    <Text numberOfLines={8} style={{ color: p.text, fontSize: 14 }}>
+                      {message.split('\n', 8).join('\n')}
+                    </Text>
+                  </View>
+                  <Button small label="Ver e editar o texto todo" variant="secondary" onPress={() => setWholeText(true)} />
+                </>
               ) : mode !== 'none' ? (
                 <>
                   <TextInput
@@ -479,9 +584,15 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
               ) : null}
             </Card_>
 
-            <Button label="Enviar no WhatsApp" icon="share" variant="accent" loading={busy === 'wa'} onPress={() => send(true)} />
+            {making !== null && pages.length > 1 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Muted style={{ flex: 1 }}>{`Preparando a imagem ${making + 1} de ${pages.length}.`}</Muted>
+                <Button small label="Parar" variant="secondary" onPress={stop} />
+              </View>
+            ) : null}
+            <Button label="Enviar no WhatsApp" icon="share" variant="accent" loading={busy === 'wa'} disabled={!!busy} onPress={() => send(true)} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button label="Outros apps" icon="share" variant="secondary" style={{ flex: 1 }} loading={busy === 'other'} onPress={() => send(false)} />
+              <Button label="Outros apps" icon="share" variant="secondary" style={{ flex: 1 }} loading={busy === 'other'} disabled={!!busy} onPress={() => send(false)} />
               {outgoing ? (
                 <Button
                   label="Copiar texto"
@@ -524,6 +635,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
           </>
         )}
       </ScrollView>
+      <ShareFilterSheet visible={filtering} onClose={() => setFiltering(false)} filter={filter} onChange={changeFilter} choices={choices} shown={entries.length} total={listed.length} />
       <CardPicker visible={adding} hint="Toque para pôr uma cópia na lista." onPick={add} onClose={() => setAdding(false)} />
     </Screen>
   );

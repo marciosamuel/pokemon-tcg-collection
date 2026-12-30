@@ -28,6 +28,7 @@ import {
 } from '../../data/tcgdex';
 import { PRIZE_SERIE, inPrizeSeries, listPrizePacks, prizeNumber, prizePackCards } from '../../data/prizePacks';
 import { useQuotes } from '../quotes/quotes';
+import { chineseQuery, findChinese } from '../../data/chineseSets';
 import { findEverywhere, type PrintHit } from '../../data/printed';
 import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../cards/CardFilterSheet';
 import { DEFAULT_COVER } from '../binders/Cover';
@@ -310,12 +311,30 @@ export function ExploreScreen() {
         } else {
           const m = q.match(CODE_QUERY);
           const printed = q.match(PRINTED_QUERY);
+          const chinese = chineseQuery(q);
           let name = q;
           let ja = false;
           let international = false;
           let missed: string | undefined;
           let everywhere: Record<string, PrintHit> | null = null;
-          if (m) {
+          if (chinese) {
+            // The code of a simplified Chinese set ("CSV4C 125"), from any tab.
+            name = '';
+            const answer = await findChinese(chinese);
+            cards = answer.hits.map((h) => h.card);
+            everywhere = Object.fromEntries(answer.hits.map((h) => [h.card.id, h]));
+            if (my === seq.current) {
+              setPrint(!cards.length || answer.hits.some((h) => h.print) ? answer.print : undefined);
+              if (!cards.length && answer.print) setAsk({ print: answer.print, state: 'reading' });
+              if (!cards.length && db === 'en') {
+                setAsLang('ZH');
+                autoLang.current = true;
+              } else if (autoLang.current) {
+                autoLang.current = false;
+                setAsLang(undefined);
+              }
+            }
+          } else if (m) {
             const hit = db === 'en' ? await findByCode(m[1], m[2]) : await findInSet(m[1], m[2], db);
             if (hit) cards = [hit];
           } else if (printed && !printed[1].trim()) {
@@ -572,7 +591,8 @@ export function ExploreScreen() {
   const dbLabel = (CARD_DBS.find((d) => d.id === db)?.label ?? '').toLowerCase();
   // The international database is where the cards in the language of the screen are, so it carries that name.
   const chipLabel = (d: (typeof CARD_DBS)[number]) => (d.id === 'en' && cardLang !== 'EN' ? `${LANG_NAMES[cardLang as Lang].replace(/\s*\(.*/, '')} · internacional` : d.label);
-  const onlyNumber = !!print && query.trim().replace(/[()\s]/g, '') === print;
+  const typedChinese = chineseQuery(query);
+  const onlyNumber = !!print && (!!typedChinese || query.trim().replace(/[()\s]/g, '') === print);
   // What the search in every database has to say about its answer.
   const hits = found && !browsing ? results.map((c) => found[c.id]).filter(Boolean) : [];
   const byLiga = (h: PrintHit) => h.source.startsWith('Liga · ');
@@ -583,8 +603,8 @@ export function ExploreScreen() {
   const inBases = hits.filter((h) => !byLiga(h));
   // Where each card came from is only worth a line when the answer mixes databases.
   const mixed = hits.some((h) => h.source !== 'Internacional');
-  const numbered = !!found && !browsing && !!query.trim().match(PRINTED_QUERY);
-  const typedPrint = (query.trim().match(PRINTED_QUERY) ?? []).slice(2, 4).join('/');
+  const numbered = !!found && !browsing && (typedChinese ? !!print : !!query.trim().match(PRINTED_QUERY));
+  const typedPrint = typedChinese ? (print ?? '') : (query.trim().match(PRINTED_QUERY) ?? []).slice(2, 4).join('/');
   const japanese = hits.some((h) => h.lang === 'JP' && !h.print);
   const standLang = asLang ?? hits.find((h) => h.print)?.lang ?? 'ZH';
 
@@ -605,7 +625,7 @@ export function ExploreScreen() {
         <View style={{ flex: 1 }}>
           <Input
             icon="search"
-            placeholder="Nome ou código (ex.: Umbreon, DLR 69)"
+            placeholder="Nome ou código (Umbreon, DLR 69, CSV4C 125)"
             value={query}
             onChangeText={setQuery}
             autoCorrect={false}
@@ -657,7 +677,7 @@ export function ExploreScreen() {
         <View style={{ gap: 6 }}>
           <Muted style={{ fontSize: 12 }}>
             {[
-              !inBases.length ? '' : inBases.some((h) => h.source !== 'Internacional') ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.',
+              !inBases.length || typedChinese ? '' : inBases.some((h) => h.source !== 'Internacional') ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.',
               standIns.length ? `A base não tem a figura de ${standIns.join(' nem de ')}, então aparece a versão internacional: ao marcar, ela entra como ${standLang} com a numeração guardada.` : '',
               ligaSays.length ? `Na Liga Pokémon, essa numeração é de ${ligaSays.join(' ou ')}. Abaixo estão as versões internacionais: toque na que tem a mesma figura, e ela entra como ${standLang} com a numeração guardada.` : '',
             ]
@@ -937,7 +957,7 @@ export function ExploreScreen() {
           ) : db !== 'en' ? (
             <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
           ) : (
-            <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217)." />
+            <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217). Carta chinesa também sai pelo código dela (CSV4C 125)." />
           )
         }
         ListFooterComponent={
