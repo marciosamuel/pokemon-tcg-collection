@@ -113,6 +113,9 @@ eq('EX Trainer Kit 2 Minun', ptcgioSet({ setId: 'tk-ex-m', setName: 'EX Trainer 
 eq('an ordinary set has no extra folder', ptcgioSet({ setId: 'me05', setName: 'Delta Reign' }), undefined);
 eq('wiki titles of a Trainer Kit card', wikiTitles({ name: 'Totodile', setName: 'HS Trainer Kit (Gyarados)', number: '01' }), ['Totodile (Gyarados Half Deck 1)', 'Totodile (HS Trainer Kit (Gyarados) 1)']);
 eq('wiki titles of a McDonald\'s card', wikiTitles({ name: 'Totodile', setName: "McDonald's Collection 2021", number: '18' })[0], "Totodile (McDonald's Collection 2021 18)");
+eq('wiki title of a promo', wikiTitles({ name: 'Feraligatr', setName: 'SVP Black Star Promos', setCode: 'SVP', number: '213' }), ['Feraligatr (SVP Promo 213)', 'Feraligatr (SVP Black Star Promos 213)']);
+eq('wiki title of a promo numbered with letters', wikiTitles({ name: 'Pikachu', setName: 'SWSH Black Star Promos', number: 'SWSH020' })[0], 'Pikachu (SWSH Promo 20)');
+eq('pictures to try for a promo', imageCandidates({ setId: 'svp', setName: 'SVP Black Star Promos', setCode: 'SVP', number: '213' }), ['https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVP/SVP_213_R_EN_SM.png', 'https://images.pokemontcg.io/svp/213.png']);
 eq('no wiki title for an Asian card', wikiTitles({ name: 'x', setName: 'y', number: '1', db: 'ja' }), []);
 eq('the wiki answer follows the redirect', pickImage(['Totodile (Gyarados Half Deck 1)'], { normalized: [], redirects: [{ from: 'Totodile (Gyarados Half Deck 1)', to: 'Totodile (HeartGold & SoulSilver 86)' }], pages: { 84598: { title: 'Totodile (HeartGold & SoulSilver 86)', thumbnail: { source: 'https://archives.bulbagarden.net/t.jpg' } } } }), 'https://archives.bulbagarden.net/t.jpg');
 eq('a missing page gives nothing', pickImage(['A (B 1)'], { pages: { '-1': { title: 'A (B 1)' } } }), undefined);

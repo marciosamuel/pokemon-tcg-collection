@@ -339,14 +339,14 @@ export function CardImage({
     if (direct) return;
     let alive = true;
     setWiki(undefined);
-    wikiImage({ name, setName, number, db }, quality === 'high' ? 800 : 420)
+    wikiImage({ name, setName, setCode, number, db }, quality === 'high' ? 800 : 420)
       .catch(() => undefined)
       .then((url) => url ?? twinImage({ name, id: twinOf, db, category }, quality))
       .then((url) => alive && setWiki(url), () => undefined);
     return () => {
       alive = false;
     };
-  }, [direct, name, setName, number, db, quality, twinOf, category]);
+  }, [direct, name, setName, setCode, number, db, quality, twinOf, category]);
   const src = direct ?? (wiki && !failed[wiki] ? wiki : undefined);
   // The stamp is drawn to the size of the picture, which only a stamped print needs to know.
   const [width, setWidth] = useState(0);
