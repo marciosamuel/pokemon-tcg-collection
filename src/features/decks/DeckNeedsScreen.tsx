@@ -9,11 +9,9 @@ import { useStore } from '../../store';
 import { chip, HEADING, usePalette } from '../../ui/theme';
 import type { Card } from '../../types';
 import { needTotals, type DeckNeed } from './deckNeeds';
+import { NEEDS_SAVE_KEY, useNeedsActions } from './needsActions';
 import { ensureDetails } from '../cards/details';
 import { cardCode, count } from '../../lib/format';
-
-/** Under this key the share screen keeps the list as the person changed it. */
-const SAVE_KEY = 'decks';
 
 type Row = DeckNeed & { card: Card };
 
@@ -24,7 +22,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const decks = useStore((s) => s.decks);
   const cards = useStore((s) => s.cards);
   const off = useStore((s) => s.settings.needDecksOff);
-  const saved = useStore((s) => s.settings.shareSaved?.[SAVE_KEY]);
+  const saved = useStore((s) => s.settings.shareSaved?.[NEEDS_SAVE_KEY]);
   const setSettings = useStore((s) => s.setSettings);
   const { rows: needs, picked } = useDeckNeeds();
   const local = useLocalNames();
@@ -49,7 +47,6 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const totals = needTotals(rows);
   const lacking = rows.filter((r) => r.missing > 0);
   const shown = only && lacking.length ? lacking : rows;
-  const items = lacking.map((r) => ({ cardId: r.cardId, qty: r.missing }));
 
   const toggle = (id: string) => {
     const cur = off ?? [];
@@ -57,8 +54,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
     const next = (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]).filter((x) => decks.some((d) => d.id === x));
     setSettings({ needDecksOff: next.length ? next : undefined });
   };
-  const ask = () => navigation.navigate('Share', { saveKey: SAVE_KEY, kind: 'want', title: 'Faltam para os meus decks', items });
-  const proxy = () => navigation.navigate('Proxy', { title: 'Proxy das faltantes dos decks', items });
+  const { ask, proxy } = useNeedsActions(rows);
 
   const stat = (label: string, value: number, color: string) => {
     const c = chip(color, p);
@@ -96,16 +92,6 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
               </View>
             </View>
 
-            <Card_>
-              <H2>Decks na soma</H2>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {decks.map((d) => (
-                  <Chip key={d.id} label={d.name} active={!off?.includes(d.id)} accessibilityLabel={`${d.name} na soma`} onPress={() => toggle(d.id)} />
-                ))}
-              </View>
-              <Muted>Toque num deck para tirar ou pôr na soma. A escolha fica guardada.</Muted>
-            </Card_>
-
             {picked.length ? (
               <>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -129,20 +115,31 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                     <Button label="Proxy das faltantes" icon="printer" variant="secondary" onPress={proxy} />
                   </>
                 ) : null}
-                {rows.length ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
-                      {lacking.length ? (
-                        <>
-                          <Chip label={`Faltam · ${lacking.length}`} active={only} onPress={() => setOnly(true)} />
-                          <Chip label={`Todas · ${rows.length}`} active={!only} onPress={() => setOnly(false)} />
-                        </>
-                      ) : null}
-                    </View>
-                    <ViewToggle layout={layout} onToggle={toggleLayout} />
-                  </View>
-                ) : null}
               </>
+            ) : null}
+
+            <Card_>
+              <H2>Decks na soma</H2>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {decks.map((d) => (
+                  <Chip key={d.id} label={d.name} active={!off?.includes(d.id)} accessibilityLabel={`${d.name} na soma`} onPress={() => toggle(d.id)} />
+                ))}
+              </View>
+              <Muted>Toque num deck para tirar ou pôr na soma. A escolha fica guardada.</Muted>
+            </Card_>
+
+            {picked.length && rows.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
+                  {lacking.length ? (
+                    <>
+                      <Chip label={`Faltam · ${lacking.length}`} active={only} onPress={() => setOnly(true)} />
+                      <Chip label={`Todas · ${rows.length}`} active={!only} onPress={() => setOnly(false)} />
+                    </>
+                  ) : null}
+                </View>
+                <ViewToggle layout={layout} onToggle={toggleLayout} />
+              </View>
             ) : null}
           </View>
         }
