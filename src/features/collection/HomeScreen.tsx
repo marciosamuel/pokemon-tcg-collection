@@ -16,6 +16,7 @@ import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
 import { GUTTER, radius, space, type as text } from '../../ui/tokens';
+import { DeckNeedsCard } from '../decks/DeckNeedsCard';
 import { needTotals } from '../decks/deckNeeds';
 import type { Deck, UserList } from '../../types';
 import { isReady, sortDecks } from '../decks/deckState';
@@ -370,7 +371,8 @@ export function HomeScreen() {
   const half = useGridWidth(2, GUTTER, 10);
   const third = useGridWidth(3, GUTTER, 10);
   // What all the decks ask for together, against the collection.
-  const needs = needTotals(useDeckNeeds().rows);
+  const { rows: needRows, picked } = useDeckNeeds();
+  const needs = needTotals(needRows);
   // Expansions with at least one owned card, the fullest first.
   const topSets = useMemo(
     () =>
@@ -516,6 +518,8 @@ export function HomeScreen() {
             <Button small label="Importar lista" icon="download" onPress={() => nav.navigate('Import', { target: 'deck' })} />
           </Empty>
         )}
+
+        {decks.some((d) => d.cards.length) ? <DeckNeedsCard rows={needRows} picked={picked} /> : null}
 
         <Section title="Fichários" link="Ver todos" onPress={() => nav.navigate('Lists')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
