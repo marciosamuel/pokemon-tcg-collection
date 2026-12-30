@@ -677,7 +677,7 @@ export function ExploreScreen() {
         <View style={{ gap: 6 }}>
           <Muted style={{ fontSize: 12 }}>
             {[
-              !inBases.length ? '' : inBases.some((h) => h.source !== 'Internacional') ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.',
+              !inBases.length || typedChinese ? '' : inBases.some((h) => h.source !== 'Internacional') ? 'Cartas com essa numeração em todas as bases. A mesma carta em vários idiomas aparece uma vez só.' : 'Só a base internacional tem essa numeração. A carta é a mesma em português, inglês, espanhol e nos outros idiomas dela.',
               standIns.length ? `A base não tem a figura de ${standIns.join(' nem de ')}, então aparece a versão internacional: ao marcar, ela entra como ${standLang} com a numeração guardada.` : '',
               ligaSays.length ? `Na Liga Pokémon, essa numeração é de ${ligaSays.join(' ou ')}. Abaixo estão as versões internacionais: toque na que tem a mesma figura, e ela entra como ${standLang} com a numeração guardada.` : '',
             ]

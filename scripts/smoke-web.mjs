@@ -808,12 +808,12 @@ await step('11i-share-in-pages', async () => {
   await tapSeen('Criar fichário master set'); await seen('Página 1 de 2').waitFor({ timeout: 8000 });
   await tap('Pedir as que faltam'); await page.getByText('Enviar no WhatsApp').waitFor();
   await seen('A lista vai em 2 imagens, enviadas juntas.', false).waitFor();
-  await seen('Imagem 1 de 2 · 13 cartas').waitFor(); await seen('Imagem 2 de 2', false).waitFor();
+  await seen('Imagem 1 de 2 · 13 cartas').waitFor(); await tapSeen('Próxima'); await seen('Imagem 2 de 2 · 13 cartas').waitFor();
   await shot('11i-two-images');
   await tapSeen('6'); await seen('A lista vai em 3 imagens, enviadas juntas.', false).waitFor();
   await tapSeen('Uma imagem só'); await seen('A lista vai numa imagem só.', false).waitFor();
   if (await page.getByText('Imagem 1 de', { exact: false }).filter({ visible: true }).count()) throw new Error('one image should not be numbered');
-  await tapSeen('9'); await seen('Imagem 2 de 2', false).waitFor();
+  await tapSeen('9'); await seen(/^Imagem \d de 2/).waitFor();
 });
 await step('11j-collection-value', async () => {
   // The cards quoted at Liga Pokémon add up on the home screen.
@@ -1548,6 +1548,52 @@ await step('45-stamps', async () => {
   await label(/^Ir para DLR 07[01] sem selo$/).click(); await seen('+ Marcar uma com selo').click();
   await tapSeen('Prize Pack'); await seen('Prize Pack: qual acabamento?').waitFor(); await shot('45-stamp-finish');
   await tapSeen('Foil'); await label('Abrir a versão Prize Pack · Foil').waitFor(); await label('Abrir a versão 30 anos · Reverse foil').waitFor();
+});
+
+await step('46-share-filters', async () => {
+  // A long list of wanted cards: only one image is drawn at a time, and filters pick what goes.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Decks'); await tap('Importar lista');
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Para pedir\n2 Inkay DLR 60\n1 Ultra Ball DLR 64');
+  await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await tap('Criar deck'); await seen('Para pedir').waitFor();
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  const all = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].flatMap((n) => ['DLR', 'MEG'].map((c) => `1 Card ${c} ${n}`));
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(all.join('\n'));
+  await tapSeen('Quero'); await tap('Procurar cartas'); await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
+  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await tap('Pedir cartas'); await seen('PROCURO').waitFor(); await seen('Filtrar').waitFor();
+  const total = Number((await seen(/^Imagem 1 de/).innerText()).match(/· (\d+)/)[1]);
+  if (total < 28) throw new Error('a long list was expected: ' + total);
+  const tiles = () => page.getByLabel(/ na lista$/).filter({ visible: true }).count();
+  if ((await tiles()) > 9) throw new Error('more than one image drawn: ' + (await tiles()));
+  await seen('Ver e editar o texto todo').waitFor();
+  await tapSeen('Próxima'); await seen(/^Imagem 2 de/).waitFor(); await shot('46-share-long');
+  const label = (t) => page.getByLabel(t, { exact: true }).filter({ visible: true }).last();
+  await tapSeen('Filtrar'); await seen('Quais cartas vão').waitFor(); await seen('DECKS').waitFor(); await shot('46-share-filter-panel');
+  // One Pokémon.
+  await label('Pokémon Umbreon').click(); await seen(/^2 de \d+ cartas/).waitFor();
+  await tapSeen('Fechar'); await seen(/^Vão 2 de/).waitFor(); await shot('46-share-filtered');
+  let text = await page.locator('textarea').last().inputValue();
+  if (!/Umbreon/.test(text) || /Sableye/.test(text)) throw new Error('text of the filtered list: ' + text);
+  await label('Tirar o filtro Umbreon').click(); await seen(/^Imagem 1 de/).waitFor();
+  // A deck, then a type nothing in it has.
+  await tapSeen('Filtrar'); await label('Deck Para pedir').click(); await tapSeen('Fechar'); await seen(/^Vão \d+ de/).waitFor();
+  const inDeck = Number((await seen(/^Vão \d+ de/).innerText()).match(/\d+/)[0]);
+  if (inDeck !== 3) throw new Error('cards of the deck: ' + inDeck);
+  await tapSeen('Filtrar'); await label('Pokémon de Água').click(); await tapSeen('Fechar'); await seen('Nenhuma carta passa nos filtros').waitFor();
+  await tapSeen('Limpar os filtros'); await seen(/^Imagem 1 de/).waitFor();
+  // Every image is made, one after the other, and the text goes to the clipboard.
+  await page.evaluate(() => { globalThis.__SHARED__ = []; });
+  await tapSeen('Outros apps'); await seen(/^Preparando a imagem \d+ de/).waitFor(); await seen('A mensagem foi copiada: cole na conversa depois das imagens.').waitFor({ timeout: 60000 });
+  const sent = await page.evaluate(() => globalThis.__SHARED__);
+  const count = Math.ceil(total / 9);
+  if (sent.length !== 1 || sent[0].length !== count || sent[0].some((text, i) => !text.includes(`Imagem ${i + 1} de ${count}`))) throw new Error('images sent: ' + JSON.stringify(sent) + ' for ' + total);
+  await seen(/^Imagem 1 de/).waitFor();
+  // Stopped halfway, nothing is sent.
+  await tapSeen('Outros apps'); await tapSeen('Parar'); await seen('Parar').waitFor({ state: 'detached' }); await page.waitForTimeout(500);
+  if ((await page.evaluate(() => globalThis.__SHARED__.length)) !== 1) throw new Error('sent after it was stopped');
 });
 
 console.log(steps.join('\n'));
