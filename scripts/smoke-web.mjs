@@ -1982,6 +1982,10 @@ await step('53-coming', async () => {
   await tapSeen('Chegaram todas'); await seen('Chegaram todas?').waitFor(); await tapSeen('Chegaram todas');
   await is('me05-072', '1 0 3', 'all arrived'); await is('me05-073', '0 0 1', 'all arrived');
   await seen('Nenhuma carta a caminho').waitFor(); await shot('53-empty');
+  // Each tap on a card of the search says on the card how many are on their way.
+  await tapSeen('Adicionar carta'); await page.getByPlaceholder('Nome ou código', { exact: false }).filter({ visible: true }).last().fill('Absol');
+  const absol = page.getByLabel(/^Absol DLR 069/).filter({ visible: true }).last();
+  await absol.click(); await seen('1 a caminho').waitFor(); await absol.click(); await seen('2 a caminho').waitFor(); await shot('53-add');
   // Marked on the page of the card, it shows on the cards and on the counter of the collection.
   await home(); await bring('2 Hydreigon DLR 73'); await tapSeen('A caminho'); await tap('Marcar como a caminho'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await home(); await shot('53-home'); await tap('Coleção'); await seen('Hydreigon').scrollIntoViewIfNeeded(); await shot('53-collection');

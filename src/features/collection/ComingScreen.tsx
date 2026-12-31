@@ -7,7 +7,7 @@ import { cardCode, count } from '../../lib/format';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import type { Card } from '../../types';
-import { alert, menu, toast, toastUndo } from '../../ui/Dialog';
+import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { tick } from '../../ui/haptics';
 import { MARKS, TERMS } from '../../ui/terms';
 import { usePalette } from '../../ui/theme';
@@ -67,9 +67,8 @@ export function ComingScreen({ navigation }: StackProps<'Coming'>) {
   const add = (card: Card) => {
     const s = useStore.getState();
     s.upsertCards([card]);
-    const next = (s.states[card.id]?.coming ?? 0) + 1;
-    s.setComing(card.id, next);
-    toast(`${localName(card)}: ${next} a caminho`);
+    s.setComing(card.id, (s.states[card.id]?.coming ?? 0) + 1);
+    tick();
   };
 
   return (
@@ -125,7 +124,7 @@ export function ComingScreen({ navigation }: StackProps<'Coming'>) {
           );
         }}
       />
-      <CardPicker visible={adding} hint="Toque na carta que você comprou. Cada toque soma uma cópia." owned={(c) => idx.get(c.id)?.qty ?? 0} onPick={add} onClose={() => setAdding(false)} />
+      <CardPicker visible={adding} hint="Toque na carta que você comprou. Cada toque soma uma cópia." owned={(c) => idx.get(c.id)?.qty ?? 0} mark={(c) => (states[c.id]?.coming ? `${states[c.id].coming} a caminho` : undefined)} onPick={add} onClose={() => setAdding(false)} />
     </Screen>
   );
 }
