@@ -1,8 +1,8 @@
 import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { imageCandidates } from '../../data/tcgdex';
 import { twinImage } from '../../data/twinImage';
 import { wikiImage } from '../../data/wikiImage';
+import { sharePdfFile } from '../../lib/sharePdf';
 import type { Card } from '../../types';
 import { DEFAULT_GAP_MM, proxySheetHtml, type SheetImage } from './proxySheet';
 
@@ -84,5 +84,5 @@ export async function shareProxyPdf(
   onProgress?: (done: number, total: number) => void,
 ) {
   const uri = await makeProxyPdf(entries, title, opts, onProgress);
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
+  await sharePdfFile(uri, title);
 }

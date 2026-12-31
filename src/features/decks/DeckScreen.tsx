@@ -19,7 +19,8 @@ import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { printLabel } from '../cards/finishes';
 import { deckCoverCards } from './deckCover';
-import { printRows } from './deckPrints';
+import { copiedNote, readDeckLines } from './deckLines';
+import { linesOf, printRows } from './deckPrints';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
 import { cardQuickMenu } from '../cards/quickMenu';
@@ -80,11 +81,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     [deck, cards, usage, printCounts],
   );
   // The cards of the deck whatever their print, for what goes by the card: the other editions and the list for the game.
-  const lines = useMemo(() => (deck?.cards ?? []).map((dc) => ({ card: cards[dc.cardId], qty: dc.qty })).filter((x) => !!x.card), [deck, cards]);
+  const lines = useMemo(() => (deck ? linesOf(deck, cards) : []), [deck, cards]);
 
   useEffect(() => {
-    ensureDetails(rows.map((r) => r.card));
-  }, [rows]);
+    ensureDetails([...rows, ...lines].map((r) => r.card));
+  }, [rows, lines]);
 
   const alts = useOwnedPrints(useMemo(() => lines.map((x) => x.card), [lines]));
 
@@ -155,8 +156,6 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     ], `${localName(row.card)} · ${printName(row.card)} · ${row.qty} cópias no deck`);
   };
 
-  // The game knows the card, not the print.
-  const exportText = exportTcgLive(lines);
 
   const copyWhole = async () => {
     // With the "# Deck:" line the import knows which deck to update.
@@ -166,8 +165,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   };
 
   const copyExport = async () => {
-    await Clipboard.setStringAsync(exportText);
-    toast('Lista copiada. Cole em Importar no TCG Live.', true);
+    // The game knows the card, not the print.
+    const { lines: list, unread } = await readDeckLines(deck);
+    await Clipboard.setStringAsync(exportTcgLive(list));
+    toast(copiedNote(unread), true);
   };
 
   const missingToWant = () => {
@@ -189,7 +190,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const send = () =>
     menu('Exportar ou compartilhar', [
       { text: 'Copiar para o TCG Live', icon: 'copy', onPress: copyExport },
-      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: () => void RNShare.share({ message: exportText }) },
+      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: async () => void RNShare.share({ message: exportTcgLive((await readDeckLines(deck)).lines) }) },
       ...(missing.length
         ? [
             {

@@ -436,7 +436,7 @@ export function Badge({ text, bg, fg }: { text: string | number; bg: string; fg:
 }
 
 /** Thin bar with "have / total" and the percentage. */
-export function ProgressBar({ value, total, label = true }: { value: number; total: number; label?: boolean }) {
+export function ProgressBar({ value, total, label = true, what }: { value: number; total: number; label?: boolean; /** What is counted, written after the total: "versões". */ what?: string }) {
   const p = usePalette();
   const ratio = total > 0 ? Math.min(1, value / total) : 0;
   const done = total > 0 && value >= total;
@@ -448,7 +448,7 @@ export function ProgressBar({ value, total, label = true }: { value: number; tot
       </View>
       {label ? (
         <Text style={{ fontSize: 11, fontWeight: '600', color: value ? p.text : p.muted }}>
-          {value ? `${value} de ${total} na coleção · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}`}
+          {value ? `${value} de ${total}${what ? ` ${what}` : ''} na coleção · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}${what ? ` ${what}` : ''}`}
         </Text>
       ) : null}
     </View>
