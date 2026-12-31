@@ -835,7 +835,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} label={ligaLabel} prizePack={!!ligaEdition(card)} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} label={ligaLabel} edition={{ name: card.setName, code: card.setCode }} prizePack={!!ligaEdition(card)} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
         <Button
           small
           variant="secondary"

@@ -7,7 +7,24 @@ import { pagePrices, type LigaFinish, type PageFinish, type PagePrice } from '..
  */
 export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>>; lang?: Lang; about?: Condition[] };
 /** What the copy to price is like beyond its finish, and what the page told of each offer besides its text. */
-export type LigaAsk = { lang?: Lang; offers?: string[]; /** The card is the Prize Pack print: the page has to be of that edition. */ prizePack?: boolean };
+export type LigaAsk = { lang?: Lang; offers?: string[]; data?: PageData; /** The card is the Prize Pack print: the page has to be of that edition. */ prizePack?: boolean };
+
+/**
+ * What a card page lists of the card in its own script (seen on 2026-12-31): the range of each extra
+ * (`p`, `m`, `g`: lowest, average, highest), all the offers, not only the first ones shown, and the
+ * names of its codes. An offer has its condition (`q`), language (`l`), extras (`x`), price (`v`, 0 when
+ * the page shows it as a picture), whether it is graded (`g`) and the kind of sale (`s`, 1 for a plain one).
+ */
+export type PageData = {
+  code?: string;
+  num?: string;
+  price: Record<string, { p?: string; m?: string; g?: string }>;
+  names?: Record<string, string>;
+  langs?: Record<string, string>;
+  stock: { q: number; l: number; x: string; v: number; g?: number; s?: number }[];
+};
+/** A card a list of the store shows: its address, and the text about it. */
+export type PageLink = { u: string; t: string };
 
 const PRIZE_PACK = /prize\s*pack/i;
 
@@ -24,7 +41,7 @@ export function ligaSummary(text: string, finish: LigaFinish = 'normal', ask: Li
   if (ask.prizePack && !isPrizePackPage(text)) return null;
   const card = cardPage(text, finish, ask);
   if (card !== undefined) return card;
-  if (finish === 'foil') finish = 'holo';
+  if (finish === 'foil' || finish === 'foil-holo') finish = 'holo';
   if (finish === 'only') finish = 'normal';
   const prices = pagePrices(text, 200);
   const named = (re: RegExp) => prices.find((x) => x.label && re.test(x.label))?.value;
@@ -107,17 +124,79 @@ export function cardPagePrices(text: string, hints?: string[], prizePack?: boole
   return out;
 }
 
+/** The extras of the store that are a finish. Any other one ("Promo", "Shattered Holo") is a print apart. */
+const EXTRAS: Record<string, PageFinish> = { '0': 'normal', '2': 'holo', '3': 'reverse' };
+
+/**
+ * The prices of a card page from what its script lists. The text of the page shows the range of the
+ * normal print and of one foil only, "F", which on a card with both is the plain foil and not the
+ * reverse; and only the first offers, the cheapest ones. Here each finish has its own range, and every
+ * offer its language. An offer shown as a picture is still not read: as in the text, it stands for the
+ * next price written, except the first one of a finish, which costs the lowest price of its range.
+ */
+export function dataPrices(data: PageData): PagePrice[] {
+  const out: PagePrice[] = [];
+  const lowest: Partial<Record<PageFinish, number>> = {};
+  for (const [extra, range] of Object.entries(data.price)) {
+    const finish = EXTRAS[extra];
+    if (!finish) continue;
+    [range.p, range.m, range.g].forEach((v, i) => {
+      const value = parseFloat(v ?? '');
+      if (value > 0) out.push({ label: RANGE_NAMES[i], finish, value });
+      if (value > 0 && !i) lowest[finish] = value;
+    });
+  }
+  const written = data.stock.filter((x) => x.v > 0).map((x) => x.v);
+  const sorted = written.every((v, i) => !i || v >= written[i - 1]);
+  const bound: number[] = [];
+  let next = 0;
+  for (let i = data.stock.length - 1; i >= 0; i--) {
+    if (data.stock[i].v > 0) next = data.stock[i].v;
+    bound[i] = next;
+  }
+  const seen = new Set<PageFinish>();
+  data.stock.forEach((x, i) => {
+    const finish = EXTRAS[x.x];
+    if (!finish || x.g || (x.s ?? 1) !== 1) return;
+    const first = !seen.has(finish);
+    seen.add(finish);
+    const cond = ORDER[x.q - 1];
+    const lang = offerLang(data.langs?.[x.l] ?? '');
+    const offer = { cond, finish, lang };
+    if (x.v > 0) return out.push({ ...offer, value: x.v });
+    if (!sorted) return;
+    const low = lowest[finish];
+    if (first && low && (!bound[i] || low <= bound[i])) out.push({ ...offer, value: low });
+    else if (bound[i]) out.push({ ...offer, value: bound[i], about: true });
+  });
+  return out;
+}
+
+/** The prices of a card page: from its script when that was read, from its text otherwise. */
+const allPrices = (text: string, ask: Pick<LigaAsk, 'offers' | 'data' | 'prizePack'>): PagePrice[] | undefined => {
+  const listed = ask.data && dataPrices(ask.data);
+  return listed?.length ? listed : cardPagePrices(text, ask.offers, ask.prizePack);
+};
+
 /**
  * The prices of the finish asked for. "foil" is the second print of a card with two: every foil offer,
  * reverse or not, and the range of the reverse foil ("RF") when the page has one, else the foil one ("F").
  */
-const ofFinish = (all: PagePrice[], finish: LigaFinish): PagePrice[] => {
+const ofFinish = (all: PagePrice[], finish: LigaFinish, listed = false): PagePrice[] => {
   if (finish === 'only') {
     // A card of one finish: the store may file it as normal or as foil.
     const normal = all.filter((x) => x.finish === 'normal');
     return normal.length ? normal : all;
   }
-  if (finish !== 'foil') return all.filter((x) => x.finish === finish);
+  if (listed && (finish === 'foil' || finish === 'foil-holo')) {
+    // Each foil has a range of its own. A store may file the foil of the card under the other one, so
+    // that one stands for it when the page has nothing under its own.
+    const own: PageFinish = finish === 'foil' ? 'reverse' : 'holo';
+    const other: PageFinish = finish === 'foil' ? 'holo' : 'reverse';
+    const mine = all.filter((x) => x.finish === own);
+    return mine.length ? mine : all.filter((x) => x.finish === other);
+  }
+  if (finish !== 'foil' && finish !== 'foil-holo') return all.filter((x) => x.finish === finish);
   const range: PageFinish = all.some((x) => x.label && x.finish === 'reverse') ? 'reverse' : 'holo';
   return all.filter((x) => (x.label ? x.finish === range : x.finish !== 'normal'));
 };
@@ -140,6 +219,29 @@ export function otherCard(text: string, label?: string): string | undefined {
   if (!titles.length || titles.some((t) => t.number === want.number && (t.size === want.size || t.name === want.name))) return undefined;
   // The title is the last numbering before the prices.
   return titles[titles.length - 1].title;
+}
+
+/** The edition of a card: its name as the card database writes it, in English, and its code. */
+export type Edition = { name?: string; code?: string };
+
+/**
+ * The page of the card in a list of the store. Two expansions can have a card with the same name and
+ * numbering ("Weedle (001/086)" is in Holon Research Tower and in Chaos Rising), and then the address
+ * by name and number opens a list, which writes each edition in English. Undefined when the text is of
+ * no such list, or the list does not have the edition: nothing is guessed.
+ */
+export function listedPage(text: string, links: PageLink[] | undefined, uri: string, label?: string, edition?: Edition): string | undefined {
+  if (!label || !edition?.name || /Pre[çc]o M[ée]dio\s*\n|Lojas Vendendo/i.test(text)) return undefined;
+  const name = plainName(edition.name);
+  const want = plainName(label);
+  const names = (t: string) => t.split('\n').some((l) => plainName(l) === name);
+  // The name and the numbering come on two lines, and the edition on the next one.
+  const inList = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!inList.some((l, i) => plainName(l) === name && plainName(inList.slice(Math.max(0, i - 2), i).join(' ')) === want)) return undefined;
+  const mine = [...new Set((links ?? []).filter((l) => names(l.t) && plainName(l.t).includes(want)).map((l) => l.u))].filter((u) => !!ligaPageToKeep(u) && !sameLigaPage(u, uri));
+  if (mine.length) return mine.length === 1 ? mine[0] : undefined;
+  // No address of its own in what was read: the store takes the edition by its code, most times the one of the card.
+  return edition.code && !/[?&]ed=/.test(uri) ? `${uri}&ed=${encodeURIComponent(edition.code)}` : undefined;
 }
 
 const LANG_WORDS: [RegExp, Lang][] = [
@@ -169,19 +271,20 @@ export function offerLang(hint: string): Lang | undefined {
  * The prices a page shows for one finish: on a card page only that finish, on another page, or with
  * no finish (a card with more than one foil), all of them.
  */
-export function pricesFor(text: string, finish: LigaFinish | undefined, hints?: string[]): PagePrice[] {
-  const card = cardPagePrices(text, hints)?.filter((x) => !x.about);
-  return card ? (finish ? ofFinish(card, finish) : card) : pagePrices(text, 200);
+export function pricesFor(text: string, finish: LigaFinish | undefined, hints?: string[], data?: PageData): PagePrice[] {
+  const card = allPrices(text, { offers: hints, data })?.filter((x) => !x.about);
+  return card ? (finish ? ofFinish(card, finish, !!data) : card) : pagePrices(text, 200);
 }
 
 /** ligaSummary of a card page; null when it has no price of this finish, undefined when it is no card page. */
 function cardPage(text: string, finish: LigaFinish, ask: LigaAsk): LigaSummary | null | undefined {
-  const all = cardPagePrices(text, ask.offers, ask.prizePack);
+  const all = allPrices(text, ask);
   if (!all) return undefined;
   // Offers of a foil with a pattern (Poké Ball, Master Ball): the card has more than one foil, which
   // only a filter of the page tells apart, so its foils are priced by hand.
-  if (finish !== 'normal' && finish !== 'only' && /(pok[eé]|master)\s*ball/i.test(text.slice(Math.max(0, text.search(/Lojas Vendendo/i))))) return null;
-  const mine = ofFinish(all, finish);
+  const patterns = ask.data ? Object.keys(ask.data.price).map((x) => ask.data?.names?.[x] ?? '') : [];
+  if (finish !== 'normal' && finish !== 'only' && /(pok[eé]|master)\s*ball/i.test([text.slice(Math.max(0, text.search(/Lojas Vendendo/i))), ...patterns].join('\n'))) return null;
+  const mine = ofFinish(all, finish, !!ask.data);
   const named = (label: string) => mine.find((x) => x.label === label)?.value;
   // When the page tells the language of its offers, only the ones in the language of the copy count.
   const told = !!ask.lang && all.some((x) => !x.label && x.lang);

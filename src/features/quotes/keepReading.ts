@@ -3,11 +3,11 @@ import { useStore } from '../../store';
 import { finishSiblings, ligaFinish } from '../cards/finishes';
 import { fillEmptyPrices } from '../collection/offers';
 import { ligaPrintOf } from './liga';
-import { ligaSummary, priceFor, type LigaSummary } from './ligaPage';
+import { ligaSummary, priceFor, type LigaSummary, type PageData } from './ligaPage';
 import { useQuotes } from './quotes';
 
 /** What a page of the store said, as it was read. */
-export type LigaReading = { text: string; offers?: string[] };
+export type LigaReading = { text: string; offers?: string[]; data?: PageData };
 
 /** The language of the copy a quote is for: the one of a copy the person has, else the usual one. */
 export const copyLang = (cardId: string): Lang => {
@@ -43,7 +43,7 @@ export async function keepSiblings(card: Card, uri: string, reading: LigaReading
     if (!cares || !finish || (quote && !quote.auto && !queued)) continue;
     // Its own page may be another one: kept by hand, or of another numbering.
     if ((pages[sib.id] ?? (await ligaPrintOf(sib)).page) !== uri) continue;
-    const found = ligaSummary(reading.text, finish, { lang: copyLang(sib.id), offers: reading.offers, prizePack: false });
+    const found = ligaSummary(reading.text, finish, { lang: copyLang(sib.id), offers: reading.offers, data: reading.data, prizePack: false });
     if (!found) {
       none.push(sib.id);
       continue;
