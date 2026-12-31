@@ -1864,6 +1864,14 @@ await step('52-league-print', async () => {
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('tcgdex')) localStorage.removeItem(k); });
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Buscar' }).click();
   const field = page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last();
+  // Grouped, the print is behind the card with the others; loose, it is in the list by itself.
+  await field.fill('Colress'); await seen('SFA 057', false).waitFor({ timeout: 10000 });
+  const group = page.getByLabel('Agrupar as versões da mesma carta', { exact: true }).filter({ visible: true }).last();
+  const loose = page.getByLabel('Mostrar cada versão solta', { exact: true }).filter({ visible: true }).last();
+  if (await group.count()) await group.click();
+  await seen('3 versões').click(); await seen('Play! Pokémon · Reverse foil').waitFor(); await shot('52-league-sheet'); await page.keyboard.press('Escape');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Buscar' }).click();
+  await field.fill('Colress'); await loose.click();
   for (const words of ['Colress', 'Tenacidade do Colress', 'SFA 57']) {
     await field.fill(words); await shot('52-search-' + words.replace(/ /g, '-')); await seen('Play! Pokémon · Reverse foil').waitFor({ timeout: 10000 });
   }

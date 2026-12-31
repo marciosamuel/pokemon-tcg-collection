@@ -24,13 +24,14 @@ const CELEBRATION: Record<string, number[]> = {
 /**
  * Reverse foils with the Play! Pokémon logo behind the text, given out at the leagues. No list has
  * them all: these are the ones seen in a photo or in the news (read on 2026-12-31). The others are
- * marked by hand on the page of the card.
+ * marked by hand on the page of the card. By the id of the expansion too, as the Prize Packs are: a
+ * card read while the expansions did not answer has no code.
  */
-const LEAGUES: Record<string, number[]> = { SFA: [57], MEW: [16] };
+const LEAGUES: Record<string, number[]> = { SFA: [57], 'sv06.5': [57], MEW: [16], 'sv03.5': [16] };
 
 /** The prints of a card with a stamp the app knows of by itself, each in the finish it came in. */
 export function knownStamps(card: Card): Card[] {
   if (card.origin || card.db || !/^\d+$/.test(card.number)) return [];
-  const has = (list: Record<string, number[]>) => !!list[card.setCode]?.includes(Number(card.number));
+  const has = (list: Record<string, number[]>) => !!(list[card.setCode] ?? list[card.setId])?.includes(Number(card.number));
   return [...(has(CELEBRATION) ? [stampedCard(card, ANNIVERSARY, 'reverse')] : []), ...(has(LEAGUES) ? [stampedCard(card, LEAGUE, 'reverse')] : [])];
 }
