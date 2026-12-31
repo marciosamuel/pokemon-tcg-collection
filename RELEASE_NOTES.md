@@ -1,6 +1,13 @@
-Pokédeck 2.7.0: selo e brilho na própria carta.
+Pokédeck 2.8.0: montar deck só com o que vale, e versões agrupadas.
 
-- O selo do Prize Pack e o de 30 anos aparecem como o símbolo de verdade, no lugar em que vêm na carta, em vez da etiqueta
-- Foil brilha na ilustração, reverse foil brilha em volta dela, e o foil do Prize Pack tem pontinhos na carta toda
-- Promos de Liga Pokémon com o logo atrás do texto: Colress's Tenacity SFA 057 e Pidgey 151 já aparecem ao lado da carta normal; as outras você marca em "+ Marcar uma com selo", Play! Pokémon
-- As cartas do Prize Pack 9 usam a imagem oficial da Pokémon, em português quando houver
+Montar deck no Standard
+
+- Só aparecem cartas válidas na rotação atual, agora também quando você busca pelo código e quando procura por expansão
+- Carta fora da rotação diz "Fora do Standard", com um botão para mostrar mesmo assim
+- Impressão antiga que você tem continua valendo quando a carta foi reimpressa, e não aparece mais como "Fora do Standard" no deck, na lista de torneio e na página da carta
+
+Agrupadas ou Soltas
+
+- Na busca e ao montar deck, um botão junta as versões da mesma carta em uma só, com o número de versões embaixo
+- Toque em "versões" para ver todas e escolher qual usar. No deck, as cópias que já estavam lá trocam junto, com Desfazer
+- Montar deck começa agrupado, já na versão que você tem. A Buscar começa com cada versão solta. O app lembra a sua escolha
