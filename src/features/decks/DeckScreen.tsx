@@ -8,7 +8,7 @@ import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVE
 import { Icon } from '../../ui/Icon';
 import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
-import { COVER_GONE } from '../../ui/CoverStatusBar';
+import { useCoverScroll } from '../../ui/CoverStatusBar';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
 import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
@@ -61,7 +61,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const top = useScrollTop();
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
@@ -311,9 +311,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   return (
     <Screen>
-      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" onScroll={(e) => { top.onScroll(e); clock.onScroll(e); }} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scroller} {...clock.scroll} onScroll={(e) => { top.onScroll(e); clock.scroll.onScroll(e); }} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
-          gone={clock.far}
+          gone={clock.gone}
+          onLayout={clock.onLayout}
           color={color}
           type={type}
           art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}

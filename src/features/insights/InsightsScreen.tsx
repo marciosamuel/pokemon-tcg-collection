@@ -8,10 +8,9 @@ import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import type { Card, UserList } from '../../types';
 import { toast } from '../../ui/Dialog';
-import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
+import { CoverStatusBar, useCoverScroll } from '../../ui/CoverStatusBar';
 import { Icon } from '../../ui/Icon';
 import { Scene } from '../../ui/Scene';
-import { useScrollTop } from '../../ui/ScrollTop';
 import type { SceneKey } from '../../ui/scenes';
 import { DISPLAY, HEADING, TYPE_COLORS, usePalette } from '../../ui/theme';
 import { GUTTER, radius, space, type as text } from '../../ui/tokens';
@@ -460,7 +459,7 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<InsightTab>(route.params?.tab ?? 'value');
   const [busy, setBusy] = useState(false);
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   const mine = useMine();
   const total = useMemo(() => Math.round(mine.reduce((a, x) => a + (x.price ?? 0) * x.qty, 0) * 100) / 100, [mine]);
   // The moment the screen was opened: what is recent does not change under the finger.
@@ -524,10 +523,10 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
 
   return (
     <Screen>
-      <CoverStatusBar ink="#FFFFFF" gone={clock.far} />
+      <CoverStatusBar ink="#FFFFFF" gone={clock.gone} />
       {/* The panels with fields are opened from inside this list. Without "handled" here the first tap on one of their buttons would only close the keyboard. */}
-      <ScrollView keyboardShouldPersistTaps="handled" onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
-        <View style={{ backgroundColor: '#0B1024', minHeight: 272 + insets.top, paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, justifyContent: 'space-between', gap: space.xl }}>
+      <ScrollView keyboardShouldPersistTaps="handled" {...clock.scroll} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        <View onLayout={clock.onLayout} style={{ backgroundColor: '#0B1024', minHeight: 272 + insets.top, paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, justifyContent: 'space-between', gap: space.xl }}>
           <Scene scene={TABS.find((t) => t.key === tab)!.scene} scrim />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <IconButton glass icon="back" label="Voltar" color="#FFFFFF" onPress={() => navigation.goBack()} />

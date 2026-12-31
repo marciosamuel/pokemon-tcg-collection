@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -287,6 +287,7 @@ export function CoverHeader({
   subtitle,
   onBack,
   gone,
+  onLayout,
   right,
   children,
   sleeve,
@@ -309,6 +310,8 @@ export function CoverHeader({
   onBack?: () => void;
   /** The page was scrolled past the cover, which is no longer behind the clock. */
   gone?: boolean;
+  /** Measures the cover, for `gone` (see useCoverScroll). */
+  onLayout?: (e: LayoutChangeEvent) => void;
   right?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -319,6 +322,7 @@ export function CoverHeader({
   const soft = sceneOf(color, place) ? 'rgba(11,16,36,0.55)' : fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
   return (
     <View
+      onLayout={onLayout}
       style={{
         backgroundColor: color,
         paddingTop: insets.top + 12,
