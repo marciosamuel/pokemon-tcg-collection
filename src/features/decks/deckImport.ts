@@ -1,4 +1,5 @@
 import type { DeckCard } from '../../types';
+import { foldPrints } from './deckPrints';
 
 /**
  * How an imported list lands in a deck that already has cards:
@@ -9,25 +10,22 @@ import type { DeckCard } from '../../types';
 export type DeckImportMode = 'replace' | 'new' | 'add';
 
 /** The same card on more than one line of a list counts once, with the copies added up. */
-export const sumLines = (lines: DeckCard[]): DeckCard[] => {
-  const agg = new Map<string, number>();
-  for (const l of lines) agg.set(l.cardId, (agg.get(l.cardId) ?? 0) + l.qty);
-  return Array.from(agg, ([cardId, qty]) => ({ cardId, qty }));
-};
+export const sumLines = foldPrints;
 
 /** The cards of the deck after the import. Cards the deck had keep their place; new ones go after them. */
-export const mergeDeckImport = (current: DeckCard[], incoming: DeckCard[], mode: DeckImportMode): DeckCard[] => {
+export const mergeDeckImport = (cards: DeckCard[], incoming: DeckCard[], mode: DeckImportMode): DeckCard[] => {
   const list = sumLines(incoming);
   if (mode === 'replace') return list;
+  const current = foldPrints(cards);
   const inDeck = new Set(current.map((c) => c.cardId));
-  const extra = new Map(list.map((c) => [c.cardId, c.qty]));
-  const kept = current.map((c) => (mode === 'add' && extra.has(c.cardId) ? { ...c, qty: c.qty + extra.get(c.cardId)! } : c));
+  const kept = mode === 'add' ? foldPrints([...current, ...list.filter((c) => inDeck.has(c.cardId))]) : current;
   return [...kept, ...list.filter((c) => !inDeck.has(c.cardId))];
 };
 
 /** What the import changes, in copies, for the text shown before it is applied. */
-export const deckImportSummary = (current: DeckCard[], incoming: DeckCard[], mode: DeckImportMode) => {
+export const deckImportSummary = (cards: DeckCard[], incoming: DeckCard[], mode: DeckImportMode) => {
   const list = sumLines(incoming);
+  const current = foldPrints(cards);
   const inDeck = new Set(current.map((c) => c.cardId));
   const copies = (cs: DeckCard[]) => cs.reduce((a, c) => a + c.qty, 0);
   const fresh = list.filter((c) => !inDeck.has(c.cardId));

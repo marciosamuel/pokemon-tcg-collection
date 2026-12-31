@@ -1,4 +1,4 @@
-Pokédeck 2.8.0: cotação automática.
+Pokédeck 2.11.0: cotação automática.
 
 - O app atualiza sozinho os preços da Liga, até 60 cartas por vez e no máximo duas vezes por dia: primeiro as sem preço, depois as antigas de maior valor
 - A cotação continua enquanto você usa outras telas, minimiza o app ou bloqueia o celular, com uma notificação que mostra o andamento

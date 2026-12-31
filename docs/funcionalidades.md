@@ -64,7 +64,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Quando a base não tem a numeração, o app pergunta à Liga Pokémon e à Bulbapedia.
 - Filtros (`CardFilterSheet`, `cardFilters.ts`): tipo de carta, tipo do Pokémon, energia que os ataques pedem, estágio, Mega, ex, habilidade, custo de recuo, PS, fraqueza, tipo de Treinador e de Energia, raridade, legais no Standard, na coleção ou não.
 - Ordem dos resultados à escolha.
-- Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
+- Agrupadas ou Soltas: uma carta só para todas as versões dela, com o número de versões e a troca entre elas (`versions.ts`, `VersionsSheet.tsx`). Montar deck começa agrupado, na versão que está no deck ou de que há mais cópias, e a troca leva as cópias do deck; a Buscar começa com cada versão solta. Cada lugar lembra a escolha.
+- Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias; com Standard ligado, que é o padrão, só entra carta válida, também pelo código e nas expansões, e impressão antiga vale enquanto a carta tem reimpressão na rotação, `legality.ts`), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
 
 ## 6. Escanear (`ScanScreen`, `scan.ts`)
@@ -139,7 +140,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - O app abre a página da carta na Liga Pokémon dentro dele e lê os preços: por estado e por acabamento, com mínimo, médio e máximo.
 - Cotar em fila: cartas que tenho sem preço, cotações com mais de 7 dias, Quero ou faltantes dos decks, uma após a outra, com a tela ligada e pausa quando o aparelho bloqueia.
 - Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
-- Cotação automática (2.8.0): até 60 cartas por vez, a cada 12 horas, com o app aberto, minimizado ou com a tela bloqueada (serviço em primeiro plano com notificação). Fechado na lista de apps recentes, para. Notificação quando a Liga pede a verificação. Desliga em Ajustes.
+- Cotação automática (2.11.0): até 60 cartas por vez, a cada 12 horas, com o app aberto, minimizado ou com a tela bloqueada (serviço em primeiro plano com notificação). Fechado na lista de apps recentes, para. Notificação quando a Liga pede a verificação. Desliga em Ajustes.
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).
