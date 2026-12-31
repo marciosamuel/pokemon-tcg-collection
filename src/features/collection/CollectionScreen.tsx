@@ -207,7 +207,12 @@ export function CollectionScreen() {
         icon: 'share',
         onPress: () => {
           setPicked(null);
-          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
+          if (view === 'trade' || view === 'want') return nav.navigate('Share', { kind: view, title, items: shareItems(its) });
+          // A mixed list says what each card is: the image offers the ones there are, and asks for the ones on the wish list.
+          const have = its.filter((it) => it.owned > 0).map((it) => ({ cardId: it.card.id, qty: it.owned }));
+          const want = its.filter((it) => it.want > 0).map((it) => ({ cardId: it.card.id, qty: it.want }));
+          const kind = have.length || !want.length ? 'have' : 'want';
+          nav.navigate('Share', { kind, title, items: kind === 'have' && have.length ? have : kind === 'want' ? want : shareItems(its), byKind: { ...(have.length ? { have } : {}), ...(want.length ? { want } : {}) } });
         },
       },
       { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },

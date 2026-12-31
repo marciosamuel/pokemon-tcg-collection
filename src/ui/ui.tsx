@@ -326,15 +326,13 @@ export function CardImage({
     () => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp', local),
     [image, db, setId, setCode, number, serieId, setName, quality, local],
   );
-  const english = useMemo(
-    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp')),
-    [image, db, setId, setCode, number, serieId, setName, quality],
-  );
+  // Only asked for when a picture in the language was tried, to tell which of the two came.
+  const isEnglish = (url: string) => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp').includes(url);
   const loaded = (url: string) => {
     if (local && url !== own) {
       const seen = localArt.get(artKey) ?? 0;
       // One picture in the language is enough to keep asking; three misses in a row give up on the set.
-      if (!english.has(url)) localArt.set(artKey, 1);
+      if (!isEnglish(url)) localArt.set(artKey, 1);
       else if (seen <= 0) localArt.set(artKey, seen - 1);
     }
     onLoadEnd?.(true);
@@ -536,6 +534,7 @@ export function CardTile({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`].filter(Boolean).join(', ') : undefined}
       onPress={
         onPress
           ? (e) => {
@@ -558,6 +557,14 @@ export function CardTile({
         </View>
         <PriceTag cardId={card.id} over />
       </View>
+      {short ? (
+        // A name cut to five letters says nothing: the picture tells the card, and one line under it which
+        // print it is. It is also what lets a screen of forty cards keep up with a fast scroll.
+        <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: label && !note ? '700' : '400', color: label && !note ? (card.foil || onlyFoil(card) ? (p.dark ? '#FFD23F' : '#805800') : p.link) : p.muted }}>
+          {note ?? label ?? cardCode(card)}
+        </Text>
+      ) : (
+      <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {/* The type of the Pokémon, in its color, once the card was read. */}
         {tint ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} /> : null}
@@ -575,6 +582,8 @@ export function CardTile({
           {note ?? label}
         </Text>
       ) : null}
+      </>
+      )}
     </Pressable>
   );
 }

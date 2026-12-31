@@ -1831,6 +1831,26 @@ await step('51-trade-binder', async () => {
   if (!(sent.indexOf('Zorua') >= 0 && sent.indexOf('Zorua') < sent.indexOf('Zoroark'))) throw new Error('the list is not in the order of the binder: ' + sent);
 });
 
+await step('52-whats-new-once', async () => {
+  // Leaving with the back button counts as having read it.
+  const seenV3 = (value) => page.evaluate((v) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); if (v !== undefined) s.state.settings.seenV3 = v; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); return s.state.settings.seenV3; }, value);
+  await seenV3(false);
+  await page.goto('http://localhost:8099/'); await seen('O que mudou').waitFor({ timeout: 8000 }); await page.waitForTimeout(1200);
+  await page.goBack(); await page.waitForTimeout(1200);
+  if (!(await seenV3())) throw new Error('going back did not count as seen');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.waitForTimeout(1200);
+  if (await seen('O que mudou').count()) throw new Error('shown again');
+});
+
+await step('53-share-whole-collection', async () => {
+  // The whole collection is what the person has, not what they look for.
+  await page.goto('http://localhost:8099/collection'); await seen('Enviar').click(); await page.waitForTimeout(500);
+  await seen('Enviar todas', false).or(seen('Imagem e mensagem para o WhatsApp')).first().waitFor();
+  if (!(await seen('Imagem e mensagem para o WhatsApp').count())) await seen('Enviar todas', false).click();
+  await tapSeen('Imagem e mensagem para o WhatsApp'); await seen('TENHO').waitFor();
+  if (await seen('PROCURO').count()) throw new Error('the image asks for cards the person has');
+});
+
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();
 server.close();

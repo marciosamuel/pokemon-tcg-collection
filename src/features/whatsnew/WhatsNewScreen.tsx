@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '../../navigation';
@@ -23,10 +23,8 @@ export function WhatsNewScreen() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
-  const close = () => {
-    useStore.getState().setSettings({ seenV3: true });
-    nav.goBack();
-  };
+  // Seen is seen, however the person leaves: the button, the system back or closing the app.
+  useEffect(() => useStore.getState().setSettings({ seenV3: true }), []);
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 24, paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 24, gap: space.lg }}>
@@ -45,7 +43,7 @@ export function WhatsNewScreen() {
             </View>
           </View>
         ))}
-        <Button label="Entendi" onPress={close} />
+        <Button label="Entendi" onPress={() => nav.goBack()} />
       </ScrollView>
     </Screen>
   );
