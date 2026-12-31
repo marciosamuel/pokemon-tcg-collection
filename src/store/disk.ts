@@ -23,6 +23,8 @@ export type Saved = { at: number; bytes: number };
 
 export type SlotStorage = {
   getItem: (name: string) => Promise<string | null>;
+  /** The same, already read as JSON: a big collection is then parsed only once. */
+  getValue: (name: string) => Promise<unknown>;
   /** `value` may be a function that writes the text: it is only called when the file is written. */
   setItem: (name: string, value: string | (() => string)) => void;
   removeItem: (name: string) => Promise<void>;
@@ -37,20 +39,27 @@ export type SlotStorage = {
 const SLOTS = ['a', 'b'] as const;
 const slotFile = (name: string, slot: string) => `${name}.${slot}.json`;
 
-/** A slot as it was read: its counter and the state in it, or null when it is missing or cut short. */
-function parseSlot(text: string | null): { seq: number; value: string } | null {
+type Slot = { seq: number; value: string };
+
+/** A slot as it was read: its counter and the text of the state, or null when it is missing. The text may still be cut short. */
+function openSlot(text: string | null): Slot | null {
   if (!text) return null;
   const br = text.indexOf('\n');
   const seq = Number(text.slice(0, br));
   const value = text.slice(br + 1);
-  if (br < 1 || !Number.isFinite(seq) || !value) return null;
-  try {
-    JSON.parse(value);
-  } catch {
-    // A save that was interrupted halfway.
-    return null;
+  return br < 1 || !Number.isFinite(seq) || !value ? null : { seq, value };
+}
+
+/** The newest slot that is whole. A save that was interrupted halfway does not parse, and the one before it is used. */
+function newest(slots: (Slot | null)[]): (Slot & { parsed: unknown }) | null {
+  for (const slot of slots.filter((s): s is Slot => !!s).sort((a, b) => b.seq - a.seq)) {
+    try {
+      return { ...slot, parsed: JSON.parse(slot.value) };
+    } catch {
+      // Cut short.
+    }
   }
-  return { seq, value };
+  return null;
 }
 
 export function slotStorage(
@@ -96,29 +105,34 @@ export function slotStorage(
     return chain;
   };
 
+  const read = async (name: string): Promise<{ text: string | null; parsed?: unknown }> => {
+    const best = newest(await Promise.all(SLOTS.map((s) => disk.read(slotFile(name, s)).then(openSlot, () => null))));
+    if (best) {
+      seqs.set(name, best.seq);
+      loaded.add(name);
+      return { text: best.value, parsed: best.parsed };
+    }
+    let old: string | null;
+    try {
+      old = await legacy.getItem(name);
+    } catch (e) {
+      // What is there could not be read: nothing is written over it in this run.
+      onError(e as Error);
+      throw e;
+    }
+    if (old) moved.add(name);
+    loaded.add(name);
+    return { text: old };
+  };
+
   return {
     saved,
     moved,
     flush,
-    getItem: async (name) => {
-      const slots = await Promise.all(SLOTS.map((s) => disk.read(slotFile(name, s)).then(parseSlot, () => null)));
-      const best = slots.filter((s): s is { seq: number; value: string } => !!s).sort((a, b) => b.seq - a.seq)[0];
-      if (best) {
-        seqs.set(name, best.seq);
-        loaded.add(name);
-        return best.value;
-      }
-      let old: string | null;
-      try {
-        old = await legacy.getItem(name);
-      } catch (e) {
-        // What is there could not be read: nothing is written over it in this run.
-        onError(e as Error);
-        throw e;
-      }
-      if (old) moved.add(name);
-      loaded.add(name);
-      return old;
+    getItem: async (name) => (await read(name)).text,
+    getValue: async (name) => {
+      const { text, parsed } = await read(name);
+      return parsed ?? (text ? JSON.parse(text) : null);
     },
     setItem: (name, value) => {
       if (!loaded.has(name)) return;

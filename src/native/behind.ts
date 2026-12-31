@@ -16,17 +16,20 @@ export const quotesAlone = (): boolean => true;
 
 let release: (() => void) | undefined;
 let wanted = 0;
+/** Said while the service was still starting. */
+let pending: { text: string; value: number; max: number } | undefined;
 
 /** Holds the app running. False when Android refused it (only an app in front may ask). */
 export async function hold(title: string, text: string, onLost: () => void): Promise<boolean> {
   const turn = ++wanted;
+  pending = undefined;
   BackgroundService.removeAllListeners();
   try {
     await BackgroundService.start(() => new Promise<void>((done) => (release = done)), {
       taskName: 'liga',
       taskTitle: title,
       taskDesc: text,
-      taskIcon: { name: 'ic_launcher', type: 'mipmap' },
+      taskIcon: { name: 'notification_icon', type: 'drawable' },
       color: '#FFCB05',
       linkingURI: HOME,
       foregroundServiceType: ['dataSync'],
@@ -38,11 +41,14 @@ export async function hold(title: string, text: string, onLost: () => void): Pro
   // Android ends the service after six hours in a day, or when it runs short of memory.
   BackgroundService.on('expiration', onLost);
   BackgroundService.on('stopped', onLost);
+  const said = pending as { text: string; value: number; max: number } | undefined;
+  if (said) tell(said.text, said.value, said.max);
   return BackgroundService.isRunning();
 }
 
 /** Says how far the work is, in the notification of the service. */
 export function tell(text: string, value: number, max: number): void {
+  pending = { text, value, max };
   if (BackgroundService.isRunning()) BackgroundService.updateNotification({ taskDesc: text, progressBar: { value, max } }).catch(() => undefined);
 }
 

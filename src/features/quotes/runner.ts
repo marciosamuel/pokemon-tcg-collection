@@ -52,8 +52,8 @@ export const useRunner = create<Runner>()((set) => ({
 /** Whether there are cards still to go in the run in course, stopped or not. */
 export const unfinished = (s: Pick<Runner, 'at' | 'queue'>): boolean => s.at < s.queue.length;
 
-/** The person got past the check of the store on one of its pages: the run that waited for it goes on. */
+/** The person got to a page of the store, past its check: the run that had stopped goes on. */
 export const checkPassed = (): void => {
   const s = useRunner.getState();
-  if (s.stop?.why === 'check') s.resume();
+  if (s.stop) s.resume();
 };

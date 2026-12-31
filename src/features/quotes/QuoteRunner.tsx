@@ -9,9 +9,9 @@ import { cardCode } from '../../lib/format';
 import { ligaFinish } from '../cards/finishes';
 import { fillEmptyPrices } from '../collection/offers';
 import { copyLang, keepSiblings, keepSummary, type LigaReading } from './keepReading';
-import { isHumanCheck, ligaEdition, ligaPrintOf, readsAlone } from './liga';
+import { ligaEdition, ligaPrintOf, readsAlone } from './liga';
 import { LigaAuto, type LigaSummary } from './LigaAuto';
-import { otherCard } from './ligaPage';
+import { isHumanCheck, otherCard } from './ligaPage';
 import { AUTO_EVERY, autoQueue } from './queue';
 import { useQuotes } from './quotes';
 import { STREAK, useRunner, type Failure } from './runner';
@@ -36,14 +36,22 @@ function startAlone() {
   const queue = autoQueue({ cards, owned, states, liga, pages, lacking: [], now, alone: readsAlone }, tried);
   if (!queue.length) return;
   if (settings.autoQuoteTold) return s.start('auto', queue);
-  // The first time, it says what it is about to do before Android asks about notifications.
-  useStore.getState().setSettings({ autoQuoteTold: true });
+  // The first time, it says what it is about to do before Android asks about notifications. Closed
+  // without an answer it quotes nothing, and asks again when the next run would be due.
+  useQuotes.getState().setAutoAt(now);
+  const answer = (autoQuote: boolean) => useStore.getState().setSettings({ autoQuoteTold: true, autoQuote });
   alert(
     'Cotação automática',
     'O Pokédeck agora atualiza sozinho os preços da Liga, algumas cartas por vez, mesmo com o app minimizado. Quando a Liga pedir a verificação de que é uma pessoa, ele para e avisa numa notificação. Você pode desligar em Ajustes.',
     [
-      { text: 'Desligar', style: 'cancel', onPress: () => useStore.getState().setSettings({ autoQuote: false }) },
-      { text: 'Pode cotar', onPress: () => void allowNotices(true).then(() => useRunner.getState().start('auto', queue)) },
+      { text: 'Desligar', style: 'cancel', onPress: () => answer(false) },
+      {
+        text: 'Pode cotar',
+        onPress: () => {
+          answer(true);
+          void allowNotices(true).then(() => useRunner.getState().start('auto', queue));
+        },
+      },
     ],
   );
 }
@@ -58,7 +66,8 @@ export function QuoteRunner() {
   const [page, setPage] = useState<{ cardId: string; run: number; uri: string; label?: string; try: number } | null>(null);
   // Finishes whose page was read for another finish of the card and had no price for them.
   const known = useRef(new Set<string>());
-  const streak = useRef(0);
+  // Cards in a row without a price. They only count as tried once a page after them shows the store was answering.
+  const streak = useRef<string[]>([]);
   const tries = useRef(0);
   const [front, setFront] = useState(() => AppState.currentState !== 'background');
   // Whether Android lets the run go on out of sight. Without it, a page read with the display
@@ -68,7 +77,7 @@ export function QuoteRunner() {
 
   useEffect(() => {
     known.current.clear();
-    streak.current = 0;
+    streak.current = [];
     setPage(null);
   }, [run]);
 
@@ -175,10 +184,15 @@ export function QuoteRunner() {
       setPage(null);
       s.next();
     };
+    const answered = () => {
+      for (const id of streak.current) useQuotes.getState().setTried(id);
+      streak.current = [];
+    };
+    const away = AppState.currentState !== 'active';
     if (found) {
       keepSummary(card.id, found);
       fillEmptyPrices(card.id);
-      streak.current = 0;
+      answered();
       // The other finishes are on the same page: priced now, they need no visit of their own.
       if (reading) for (const id of await keepSiblings(card, page.uri, reading, queue.map((c) => c.id)).catch(() => [])) known.current.add(id);
       return go();
@@ -187,24 +201,29 @@ export function QuoteRunner() {
       // The same card is tried again once the person has answered the check.
       setPage(null);
       s.halt({ cardId: card.id, why: 'check' });
-      if (AppState.currentState !== 'active') void notice('A Liga pediu a verificação', 'Toque para passar por ela. A cotação continua de onde parou.', card.id);
+      if (away) void notice('A Liga pediu a verificação', 'Toque para passar por ela. A cotação continua de onde parou.', card.id);
       else if (auto) toast('A Liga pediu a verificação de que é uma pessoa. Toque em Cotações, no Início, para passar por ela.', true);
       return;
     }
-    useQuotes.getState().setTried(card.id);
     if (reading && otherCard(reading.text, page.label)) {
       // The store answered, with another card: nothing is kept, and it is no sign of a check.
+      answered();
+      useQuotes.getState().setTried(card.id);
       s.fail({ cardId: card.id, why: 'other' });
       return go();
     }
     s.fail({ cardId: card.id, why: 'price' });
-    if (++streak.current >= STREAK) {
-      streak.current = 0;
+    streak.current.push(card.id);
+    if (streak.current.length >= STREAK) {
+      // It may be the store that is not answering, so these cards are not put aside.
+      streak.current = [];
       s.halt({ cardId: card.id, why: 'streak' });
-    }
+      if (away) void notice('A cotação parou', `${STREAK} cartas seguidas vieram sem preço. Toque para abrir a página da Liga e continuar.`, card.id);
+      else if (auto) toast('A cotação parou: várias cartas seguidas sem preço. Toque em Cotações, no Início, para ver.', true);
+    } else if (at + 1 >= queue.length) answered();
     go();
   };
 
   if (!page || !card || !working || !able) return null;
-  return <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={ligaFinish(card)} lang={copyLang(card.id)} label={page.label} prizePack={!!ligaEdition(card)} />;
+  return <LigaAuto away key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={ligaFinish(card)} lang={copyLang(card.id)} label={page.label} prizePack={!!ligaEdition(card)} />;
 }

@@ -29,7 +29,8 @@ const config: ExpoConfig = {
   // The web build only serves the screen check: one page, no server.
   web: { output: 'single' },
   plugins: [
-    'expo-notifications',
+    // The name of the drawable it makes, notification_icon, is also the icon of the service in src/native/behind.ts.
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: '#FFCB05' }],
     'expo-router',
     'expo-image',
     'expo-font',

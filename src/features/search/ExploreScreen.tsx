@@ -26,7 +26,7 @@ import {
   type Serie,
   type SetBrief,
 } from '../../data/tcgdex';
-import { PRIZE_SERIE, inPrizeSeries, listPrizePacks, prizeNumber, prizePackCards } from '../../data/prizePacks';
+import { PRIZE_SERIE, inPrizeSeries, listPrizePacks, prizeFinder, prizeNumber, prizePackCards, type PrizeFinder } from '../../data/prizePacks';
 import { useQuotes } from '../quotes/quotes';
 import { chineseQuery, findChinese } from '../../data/chineseSets';
 import { findEverywhere, type PrintHit } from '../../data/printed';
@@ -58,7 +58,8 @@ import { COPY_LIMIT, fitsCopyLimit } from '../decks/deckRules';
 import { builderFilters, capMineFirst, KINDS, kindOf, toggleKind, toggleType } from '../decks/builderFilters';
 import { isReady } from '../decks/deckState';
 import { ensureDetails, skipDetails } from '../cards/details';
-import { withPrints } from '../cards/finishes';
+import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
+import { plainPrint } from '../cards/stamps';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -98,6 +99,8 @@ export function ExploreScreen() {
   const [series, setSeries] = useState<Serie[] | null>(null);
   // The Prize Packs, one collection per series, from the lists of the wiki.
   const [prize, setPrize] = useState<SetBrief[]>([]);
+  // Finds the Prize Pack prints of the cards listed, once the lists of the series were read.
+  const [prizes, setPrizes] = useState<PrizeFinder>();
   const [openSerie, setOpenSerie] = useState<Serie | null>(null);
   const serieName = useLocalSerieNames();
   const [own, setOwn] = useState<OwnFilter>('all');
@@ -170,7 +173,12 @@ export function ExploreScreen() {
       .then((g) => alive && setSeries(g.length > 1 ? g : null))
       .catch(() => undefined);
     setPrize([]);
-    if (db === 'en') listPrizePacks().then((s) => alive && setPrize(s));
+    if (db === 'en') {
+      listPrizePacks().then((s) => alive && setPrize(s));
+      prizeFinder()
+        .then((find) => alive && setPrizes(() => find))
+        .catch(() => undefined);
+    }
     return () => {
       alive = false;
     };
@@ -291,7 +299,9 @@ export function ExploreScreen() {
         if (!q && !openSet) {
           // What can be told from a line of the list is told before the cut, so the cut keeps the right cards.
           const mine = (id: string) => (idx.get(id)?.qty ?? 0) > 0;
-          const briefs = (await searchByFilters(filterParams(f))).filter((b) => (!f.mega || isMega(b.name)) && (!f.ex || isEx(b.name)) && (own === 'all' || mine(b.id) === (own === 'have')));
+          // Owning only a foil or stamped print of a card is enough for it to be listed.
+          const minePrint = new Set([...idx].filter(([id, o]) => o.qty > 0 && id.includes('~')).map(([id]) => id.split('~')[0]));
+          const briefs = (await searchByFilters(filterParams(f))).filter((b) => (!f.mega || isMega(b.name)) && (!f.ex || isEx(b.name)) && (own === 'all' || (own === 'have' ? mine(b.id) || minePrint.has(b.id) : !mine(b.id))));
           all = briefs.length;
           cards = await Promise.all((deckId ? capMineFirst(briefs, LIST_CAP, mine) : briefs.slice(0, LIST_CAP)).map((b) => cardFromBrief(b)));
           how = 'server';
@@ -303,6 +313,8 @@ export function ExploreScreen() {
         } else if (!q && openSet && prizeNumber(openSet.id)) {
           // A Prize Pack: its cards come from the list of the wiki, as stamped prints of the cards they reproduce.
           cards = (await prizePackCards(prizeNumber(openSet.id)!)).cards;
+          // A deck lists the card itself, whatever print of it is played.
+          if (deckId) cards = [...new Map(cards.map((c) => [c.id.split('~')[0], plainPrint(c)])).values()];
           how = active ? 'client' : null;
           if (my === seq.current) {
             setFromJa(false);
@@ -490,7 +502,7 @@ export function ExploreScreen() {
 
   // Language a copy of this card gets: the one chosen here, or the one of the database it came from.
   const langOf = (c: Card): Lang | undefined => {
-    const hit = found?.[c.id];
+    const hit = found?.[c.origin ?? c.id];
     if (asLang || !hit) return markLang;
     // From a Chinese tab, the Japanese print with the same numbering stands for the Chinese card.
     return hit.lang === 'JP' && db.startsWith('zh') ? 'ZH' : hit.lang;
@@ -502,7 +514,7 @@ export function ExploreScreen() {
   // kept for the next one: any card of any later search would get it. A numbering the screen no
   // longer shows is kept nowhere.
   const keepPrint = (c: Card) => {
-    const hit = found?.[c.id];
+    const hit = found?.[c.origin ?? c.id];
     if (!printShown || !print || c.db || (found && !hit?.print)) return;
     useQuotes.getState().setPrint(c.id, print);
     if (!found) setPrint(undefined);
@@ -531,13 +543,18 @@ export function ExploreScreen() {
     setAsk(null);
   };
   // As in a deck builder: a tap puts one copy in, up to four of the same name.
+  // Notes stay above the deck, whose count and buttons they would cover.
+  const overTray = trayHeight ? trayHeight + 12 : undefined;
+  // Copies of one card taken out one tap after the other come back together.
+  const taking = useRef<{ cardId: string; qty: number; at: number } | null>(null);
   const putIn = (c: Card) => {
     // Read from the store: taps can come faster than the screen is drawn.
     const now = useStore.getState().decks.find((d) => d.id === deckId);
     if (!now) return;
-    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
-    if (!fitsCopyLimit(now, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.', false, overTray);
+    if (!fitsCopyLimit(now, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`, false, overTray);
     tick();
+    taking.current = null;
     useStore.getState().upsertCards([c]);
     useStore.getState().setDeckQty(now.id, c.id, (now.cards.find((x) => x.cardId === c.id)?.qty ?? 0) + 1);
   };
@@ -545,10 +562,13 @@ export function ExploreScreen() {
     const now = useStore.getState().decks.find((d) => d.id === deckId);
     const cur = now?.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
     if (!now || !cur) return;
-    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.', false, overTray);
     tick();
     useStore.getState().setDeckQty(now.id, c.id, cur - 1);
-    if (cur === 1) toastUndo(`${localName(c)} saiu do deck`, () => useStore.getState().setDeckQty(now.id, c.id, 1));
+    const run = taking.current;
+    const from = run && run.cardId === c.id && Date.now() - run.at < 4000 ? run.qty : cur;
+    taking.current = { cardId: c.id, qty: from, at: Date.now() };
+    if (cur === 1) toastUndo(from > 1 ? `${localName(c)} saiu do deck (${from} cópias)` : `${localName(c)} saiu do deck`, () => useStore.getState().setDeckQty(now.id, c.id, from), overTray);
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
@@ -602,7 +622,26 @@ export function ExploreScreen() {
   // Normal basic Energy counts as owned without being marked.
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
   // As in TCG Live, the foil and reverse foil of a card are cards of their own, beside it.
-  const every = useMemo(() => (foils ? withPrints(listed) : listed), [foils, listed]);
+  // The stamped prints were never made in Chinese, Japanese or Korean, so marking in those shows only the finishes.
+  const every = useMemo(
+    () => (foils ? listed.flatMap((c) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], prizes))) : listed),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [foils, listed, prizes, asLang, db, found],
+  );
+  // The stamped prints sit beside their card, but an expansion is complete without them.
+  const ofSet = every.filter((c) => !c.origin || !c.stamp || isPatternStamp(c.stamp) || !!prizeNumber(openSet?.id ?? ''));
+  // A deck lists each card once, with the special prints of it the person has written under it.
+  const special = useMemo(() => {
+    const out = new Map<string, string>();
+    if (!deckId) return out;
+    const cards = useStore.getState().cards;
+    for (const [id, o] of ownIdx) {
+      const c = o.qty > 0 ? cards[id] : undefined;
+      const label = c?.origin ? printLabel(c) : undefined;
+      if (label) out.set(c!.origin!, [out.get(c!.origin!), label].filter(Boolean).join(', '));
+    }
+    return out;
+  }, [deckId, ownIdx]);
   const kept = own === 'all' ? every : every.filter((c) => (own === 'have' ? has(c) : !has(c)));
   const shown = useMemo(() => {
     if (order === 'default') return kept;
@@ -617,7 +656,7 @@ export function ExploreScreen() {
   }, [kept.map((c) => c.id).join(','), order, idx]);
   // The card page can go on to the next card of what is listed here.
   const around = shown.map((c) => c.id);
-  const haveCount = every.filter(has).length;
+  const haveCount = ofSet.filter(has).length;
   const inSet = !!openSet && !query.trim();
   const browsing = !query.trim() && !openSet && !active;
   const chosen = activeCardFilters(f);
@@ -889,7 +928,7 @@ export function ExploreScreen() {
       {notes}
       {!browsing ? (
         <View style={{ gap: 10 }}>
-          {inSet && !loading && every.length ? <ProgressBar value={haveCount} total={every.length} /> : null}
+          {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
@@ -958,7 +997,7 @@ export function ExploreScreen() {
   const held = useMemo(() => new Map([...inUse].filter(([, n]) => n.ready).map(([id, n]) => [id, { ready: n.ready, test: 0 }])), [inUse]);
   const pressCard = useStable(onTile);
   const holdCard = useStable(onHold);
-  const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet }), [idx, states, deck, inUse, found, mixed, inSet]);
+  const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet, special }), [idx, states, deck, inUse, found, mixed, inSet, special]);
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
@@ -1061,7 +1100,7 @@ export function ExploreScreen() {
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
           ) : unread.length && reading ? (
             <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
-          ) : narrowed ? (
+          ) : narrowed && !setHits.length ? (
             <Empty icon="search" title="Nada com esses filtros" text={own !== 'all' ? `Nenhuma carta que você ${own === 'have' ? 'tem' : 'não tem'} passa nos filtros escolhidos${inSet ? ' nesta expansão' : ''}.` : `Nenhuma carta passa nos filtros escolhidos${inSet ? ' nesta expansão' : query.trim() ? ' com esse nome' : ''}.`}>
               <Button
                 small
@@ -1153,7 +1192,7 @@ export function ExploreScreen() {
                 inUse={deckId ? held.get(item.id) : inUse.get(item.id)}
                 onPressCard={pressCard}
                 onHoldCard={holdCard}
-                note={mixed ? found?.[item.id]?.source : undefined}
+                note={mixed ? found?.[item.id]?.source : special.has(item.id) ? `Tenho em ${special.get(item.id)}` : undefined}
               />
               {inDeck && deckId ? (
                 // How many copies the deck has, on a button that takes one out.

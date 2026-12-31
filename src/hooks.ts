@@ -4,12 +4,13 @@ import { ownedIndex, useStore } from './store';
 import { cardLangOf, useLocal } from './data/local';
 import { samePrints } from './data/samePrints';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './data/tcgdex';
-import type { Card, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
+import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
 import { deckCounts, deckUsage } from './features/decks/deckState';
 import { ensureDetails } from './features/cards/details';
 import { needsDetail, sortCards } from './features/cards/sort';
+import { once } from './lib/once';
 import { fold, hasText } from './lib/text';
 
 /**
@@ -38,15 +39,14 @@ export function useLayout(key: LayoutKey, fallback: Layout = 'list'): [Layout, (
 }
 
 export function useOwnedIndex() {
-  const owned = useStore((s) => s.owned);
-  return useMemo(() => ownedIndex(owned), [owned]);
+  return ownedIndex(useStore((s) => s.owned));
 }
 
 /**
  * What the person has of each card to play with: a foil, reverse foil or stamped print (Prize
  * Pack) plays as the card it is a print of, so its copies count for that card too.
  */
-export function playPool(idx: Map<string, { qty: number; trade: number }>, cards: Record<string, Card>): Map<string, { qty: number; trade: number }> {
+export const playPool = once((idx: Map<string, { qty: number; trade: number }>, cards: Record<string, Card>): Map<string, { qty: number; trade: number }> => {
   const pool = new Map<string, { qty: number; trade: number }>(idx);
   for (const [id, o] of idx) {
     const origin = cards[id]?.origin;
@@ -55,27 +55,30 @@ export function playPool(idx: Map<string, { qty: number; trade: number }>, cards
     pool.set(origin, { qty: (base?.qty ?? 0) + o.qty, trade: (base?.trade ?? 0) + o.trade });
   }
   return pool;
-}
+});
 
 export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
-  return useMemo(() => playPool(idx, cards), [idx, cards]);
+  return playPool(idx, cards);
 }
 
 export { deckUsage, type DeckUse } from './features/decks/deckState';
 
+const countsOf = once(deckCounts);
+const usageOf = once((decks: Deck[], pool: ReturnType<typeof playPool>, cards: Record<string, Card>) => deckUsage(decks, pool, (id) => isBasicEnergy(cards[id])));
+
 /** Copies of each card in use in the decks, for the mark over the card pictures. */
 export function useDeckCounts() {
   const decks = useStore((s) => s.decks);
-  return useMemo(() => deckCounts(decks), [decks]);
+  return countsOf(decks);
 }
 
 export function useDeckUsage() {
   const decks = useStore((s) => s.decks);
   const pool = usePlayPool();
   const cards = useStore((s) => s.cards);
-  return useMemo(() => deckUsage(decks, pool, (id) => isBasicEnergy(cards[id])), [decks, pool, cards]);
+  return usageOf(decks, pool, cards);
 }
 
 /**
@@ -307,26 +310,36 @@ export function useBinderItems(list: UserList | undefined): { items: BinderItem[
   return { items, loading: master && setCardIds === null && !error, error };
 }
 
+/** Different prints owned of each set, for the master sets. */
+const ownedBySet = once((idx: ReturnType<typeof ownedIndex>, cards: Record<string, Card>) => {
+  const out = new Map<string, number>();
+  for (const [id, o] of idx) {
+    const setId = cards[id]?.setId;
+    if (o.qty > 0 && setId) out.set(setId, (out.get(setId) ?? 0) + 1);
+  }
+  return out;
+});
+
+/** Owned and total cards of every custom binder, in one pass over the collection. */
+const customProgress = once((states: Record<string, CardState>, idx: ReturnType<typeof ownedIndex>) => {
+  const out = new Map<string, [number, number]>();
+  for (const id of Object.keys(states)) {
+    const has = (idx.get(id)?.qty ?? 0) > 0 ? 1 : 0;
+    // A binder counts a card once, even if it was put in it twice.
+    for (const list of new Set(states[id].lists)) {
+      const cur = out.get(list) ?? [0, 0];
+      out.set(list, [cur[0] + has, cur[1] + 1]);
+    }
+  }
+  return out;
+});
+
 /** Quick progress for a collection without loading its set: [owned, total]. */
 export function useListProgress(list: UserList): [number, number] {
   const cards = useStore((s) => s.cards);
   const states = useStore((s) => s.states);
   const idx = useOwnedIndex();
-  return useMemo(() => {
-    if (list.kind === 'master' && list.setId) {
-      let owned = 0;
-      for (const [id, o] of idx) if (o.qty > 0 && cards[id]?.setId === list.setId) owned++;
-      return [owned, list.setTotal ?? 0];
-    }
-    let owned = 0;
-    let total = 0;
-    for (const [id, st] of Object.entries(states)) {
-      if (!st.lists.includes(list.id)) continue;
-      total++;
-      if ((idx.get(id)?.qty ?? 0) > 0) owned++;
-    }
-    return [owned, total];
-  }, [list, cards, states, idx]);
+  return list.kind === 'master' && list.setId ? [ownedBySet(idx, cards).get(list.setId) ?? 0, list.setTotal ?? 0] : customProgress(states, idx).get(list.id) ?? [0, 0];
 }
 
 export const binderLabel = (l: UserList) => {

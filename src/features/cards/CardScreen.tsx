@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brlRates, isExact, priceFor, quoteNote, useQuotes } from '../quotes/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../quotes/LigaAuto';
 import { keepSiblings, keepSummary, type LigaReading } from '../quotes/keepReading';
-import { otherCard } from '../quotes/ligaPage';
+import { isHumanCheck, otherCard } from '../quotes/ligaPage';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../../data/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../../data/setCodes';
 import { Icon } from '../../ui/Icon';
@@ -15,7 +15,7 @@ import { alert, menu, toast } from '../../ui/Dialog';
 import { haptic } from './quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../../ui/ui';
 import type { ShareKind, StackProps } from '../../navigation';
-import { isHumanCheck, ligaEdition, PRINT, readsAlone, useLigaPrint } from '../quotes/liga';
+import { ligaEdition, PRINT, readsAlone, useLigaPrint } from '../quotes/liga';
 import { useLocalNames } from '../../data/local';
 import { offerItems, ownedKey, useStore } from '../../store';
 import { useLanding } from '../../ui/flight';
@@ -29,6 +29,7 @@ import { fillEmptyPrices } from '../collection/offers';
 import { anniversaryPrint } from './anniversary';
 import { ANNIVERSARY, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
+import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
@@ -758,7 +759,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               <Body style={{ fontWeight: '700' }}>
                 {ab.type ?? 'Ability'}: {ab.name}
               </Body>
-              {ab.effect ? <Muted>{ab.effect}</Muted> : null}
+              {ab.effect ? <Muted>{energyWords(ab.effect)}</Muted> : null}
             </View>
           ))}
           {text.attacks?.map((at, i) => (
@@ -772,10 +773,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 <Body style={{ fontWeight: '700', flex: 1 }}>{at.name}</Body>
                 {at.damage !== undefined && at.damage !== '' ? <Text style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>{at.damage}</Text> : null}
               </View>
-              {at.effect ? <Muted>{at.effect}</Muted> : null}
+              {at.effect ? <Muted>{energyWords(at.effect)}</Muted> : null}
             </View>
           ))}
-          {text.effect ? <Muted>{text.effect}</Muted> : null}
+          {text.effect ? <Muted>{energyWords(text.effect)}</Muted> : null}
           <Muted style={{ fontSize: 12 }}>
             {[
               text.weaknesses?.length ? `Fraqueza: ${text.weaknesses.map((w) => `${typeLabel(w.type)} ${w.value ?? ''}`.trim()).join(', ')}` : undefined,

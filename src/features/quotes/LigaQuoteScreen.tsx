@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ligaPageToKeep, sameLigaPage, useQuotes } from './quotes';
 import { READ_PAGE, READ_STRUCTURE, ligaPrintSearch, pageReport } from './LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
-import { isHumanCheck, ligaEdition, useLigaPrint } from './liga';
+import { ligaEdition, useLigaPrint } from './liga';
 import { checkPassed } from './runner';
 import { useLocalNames } from '../../data/local';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
@@ -16,7 +16,7 @@ import { usePalette } from '../../ui/theme';
 import type { Condition } from '../../types';
 import { ligaFinish } from '../cards/finishes';
 import { cardCode, fmtBRL, ligaUrl, type PagePrice } from '../../lib/format';
-import { pricesFor } from './ligaPage';
+import { isHumanCheck, pricesFor } from './ligaPage';
 
 /**
  * Liga Pokémon does not let an app read its prices, so the person reads them: the page of the card
