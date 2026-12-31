@@ -1,4 +1,6 @@
-Pokédeck 2.4.1: dois consertos achados no teste em Android.
+Pokédeck 2.4.3: Prize Pack na busca.
 
-- Os títulos do Início saem inteiros ("Decks", "Fichários" e "Pokédeck" perdiam o fim quando o app abria)
-- Prize Pack 10: as versões da Energia Voltaica (PBL 084) aparecem nela, e não mais repetidas na Energia Sombria (PBL 083)
+- As versões de Prize Pack, com e sem foil, aparecem ao lado da carta na Buscar: pelo nome, pelos filtros e dentro da expansão
+- Vale também ao escolher cartas para um fichário
+- O progresso da expansão continua contando só as cartas dela, sem as de selo
+- Ao montar deck, cada carta aparece uma vez, contando todas as suas cópias, e mostra embaixo as versões especiais que você tem dela

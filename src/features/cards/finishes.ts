@@ -116,11 +116,11 @@ export function withFoils(cards: Card[]): Card[] {
   return cards.flatMap((c) => [c, ...extraPrints(c)]);
 }
 
-/** Every print of the expansion and, after them, the one with the 30 years stamp, which comes in a deck and never in a booster. */
-export function withPrints(cards: Card[]): Card[] {
+/** Every print of the expansion and, after them, the stamped ones, which never come in a booster: 30 years, from a deck, and Prize Pack, from the finder. */
+export function withPrints(cards: Card[], prizes?: (card: Card) => Card[]): Card[] {
   return cards.flatMap((c) => {
     const stamped = anniversaryPrint(c);
-    return [c, ...extraPrints(c), ...(stamped ? [stamped] : [])];
+    return [c, ...extraPrints(c), ...(stamped ? [stamped] : []), ...(prizes && !c.origin && !c.db ? prizes(c) : [])];
   });
 }
 
