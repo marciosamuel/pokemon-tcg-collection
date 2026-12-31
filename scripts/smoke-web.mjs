@@ -1252,7 +1252,7 @@ await step('31-finishes', async () => {
   await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints of the cards are beside them too: Umbreon, Sableye and the two of Absol.
-  await seen('19 cartas').waitFor(); await seen('Prize Pack 8 · Foil').waitFor();
+  await seen('19 versões').waitFor(); await seen('Prize Pack 8 · Foil').waitFor();
   await shot('31-reverse-tile');
   // Marking fast: a tap on the reverse foil counts that print.
   await tapSeen('Marcar rápido'); await seen('Reverse foil').click(); await seen('Sableye: tenho 1').waitFor();
@@ -1366,7 +1366,7 @@ await step('34-prize-packs', async () => {
   if (await seen('Séries').count()) { await seen('Play! Pokémon Prize Pack').waitFor({ timeout: 10000 }); await shot('34-prize-serie'); await tapSeen('Play! Pokémon Prize Pack'); }
   await seen('Prize Pack 8').waitFor({ timeout: 10000 });
   await tapSeen('Prize Pack 9'); await seen('Absol').first().waitFor({ timeout: 10000 });
-  await seen('3 cartas').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
+  await seen('3 versões').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
   await shot('34-prize-cards');
   await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: tenho 1').waitFor();
   await tapSeen('✓ Marcando rápido');
@@ -1772,7 +1772,21 @@ await step('50-deck-prints', async () => {
   await page.getByLabel('Umbreon no deck').filter({ visible: true }).first().click(); await tapSeen('Trocar por outra versão');
   const print = page.getByLabel('Umbreon DLR 063 Prize Pack 8 · Foil', { exact: true }).filter({ visible: true }).last();
   await print.waitFor({ timeout: 10000 }); await shot('50-deck-picker'); await print.click(); await seen('4x').waitFor();
-  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]); await shot('50-deck-chosen');
+  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]);
+  // A Trainer whose card was never read, only its print, still goes to its own section of the list.
+  // The saved data is changed from an empty page, where the app does not write over it.
+  await page.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p>blank</p>' })); await page.goto('http://localhost:8099/blank.html');
+  await page.evaluate(() => {
+    const key = 'pokedeck-store-v1'; const saved = JSON.parse(localStorage.getItem(key)); const { cards, decks } = saved.state;
+    const { category, trainerType, detailed, ...brief } = cards['me05-064']; cards['me05-064'] = brief;
+    cards['me05-064~pp9'] = { ...brief, id: 'me05-064~pp9', origin: 'me05-064', stamp: 'Prize Pack Series Nine' };
+    decks.push({ id: 'live', name: 'Seções', cards: [{ cardId: 'me05-064', qty: 1, prints: { 'me05-064~pp9': 1 } }], createdAt: 1, updatedAt: Date.now() });
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Decks' }).click();
+  await seen('formato Standard', false).waitFor(); await page.waitForTimeout(500); await tapSeen('Seções'); await tapSeen('Exportar ou compartilhar'); await tapSeen('Copiar para o TCG Live'); await seen('Lista copiada. Cole em Importar no TCG Live.').waitFor();
+  const sections = await page.evaluate(() => navigator.clipboard.readText());
+  if (!/^Trainer: 1\n1 Ultra Ball/m.test(sections) || /Pokémon:/.test(sections)) throw new Error('sections: ' + sections); await shot('50-deck-chosen');
 });
 
 await step('51-trade-binder', async () => {

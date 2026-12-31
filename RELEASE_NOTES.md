@@ -1,6 +1,5 @@
-Pokédeck 2.10.1: a versão que você tem, ao montar deck.
+Pokédeck 2.10.2: conserto na lista para o TCG Live.
 
-- Montar deck mostra logo a impressão antiga que você tem, como a Ultra Bola SVI 196, com a sua quantidade, em vez da edição mais nova
-- A folha de versões nunca esconde uma versão que você tem atrás de "Ver mais de outras edições"
-- Uma carta que você só tem em foil ou com selo também conta como sua
-- Os PDFs de torneio e de proxies saem com o nome do deck, e não com um código
+- Copiar ou enviar a lista para o TCG Live põe cada carta na seção certa, também quando o deck usa uma versão trocada (Prize Pack, foil, selo)
+- A folha de trocar versão mostra os nomes no idioma do app
+- Ao abrir uma expansão, o app diz quantas são cartas, quantas são versões com foil e reverse e quantas têm selo

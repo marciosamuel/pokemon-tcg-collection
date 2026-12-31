@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalNames } from '../../data/local';
 import { usePrizeFinder } from '../../data/usePrizeFinder';
 import { samePrints } from '../../data/samePrints';
 import { cardFromBrief, findByCode, normName, searchByName } from '../../data/tcgdex';
@@ -50,6 +51,7 @@ export function CardPicker({
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
   const tileW = Math.floor((width - 40 - 24) / 3);
+  const local = useLocalNames(results);
   const known = useStore((s) => (owned && visible ? s.cards : null));
   const prizes = usePrizeFinder(!!owned && visible);
   const prints = useMemo(() => (known ? withPrints(results.map((c) => known[c.id] ?? c), prizes) : results), [known, results, prizes]);
@@ -116,7 +118,7 @@ export function CardPicker({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <H2>{artOf ? 'Trocar a arte' : 'Adicionar carta'}</H2>
-              <Muted numberOfLines={2}>{hint ?? (artOf ? `Outras versões de ${artOf.name}.` : 'Toque na carta para escolher.')}</Muted>
+              <Muted numberOfLines={2}>{hint ?? (artOf ? `Outras versões de ${local.name(artOf)}.` : 'Toque na carta para escolher.')}</Muted>
             </View>
             <IconButton icon="close" label="Fechar busca" onPress={onClose} />
           </View>
@@ -147,10 +149,10 @@ export function CardPicker({
           renderItem={({ item }) => {
             const current = artOf?.id === item.id;
             return (
-              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={[item.name, cardCode(item), owned && printLabel(item)].filter(Boolean).join(' ')} style={{ width: tileW, gap: 4 }}>
+              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={[local.name(item), cardCode(item), owned && printLabel(item)].filter(Boolean).join(' ')} style={{ width: tileW, gap: 4 }}>
                 <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
                 <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
-                  {item.name}
+                  {local.name(item)}
                 </Text>
                 <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
                   {cardCode(item)}
