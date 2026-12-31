@@ -1,10 +1,13 @@
 // Checks of the names Liga Pokémon is asked for and of the numberings kept per card.
 // Run: npx tsx scripts/liga-test.ts
-import type { Owned } from '../src/types';
+import type { Card, CardState, Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/lib/format';
 import { strayPrints } from '../src/features/cards/prints';
 import { readFileSync } from 'node:fs';
-import { ligaPageToKeep, ligaSummary, offerLang, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
+import { isExact, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
+import { ligaEdition, readsAlone } from '../src/features/quotes/edition';
+import { finishSiblings, foilCard, ligaFinish } from '../src/features/cards/finishes';
+import { quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -113,5 +116,58 @@ eq('another site is not kept', ligaPageToKeep('https://example.com/?view=cards/c
 eq('nothing is not kept', ligaPageToKeep(undefined), undefined);
 eq('same page, other encoding', sameLigaPage('https://www.ligapokemon.com.br/?view=cards/card&card=Pikachu+ex+(057/191)&num=057', 'https://www.ligapokemon.com.br/?view=cards/card&card=Pikachu%20ex%20(057%2F191)&num=057'), true);
 eq('another edition is another page', sameLigaPage(cardUrl, cardUrl.replace('CSV9.5C', 'SV8a')), false);
+
+// The title of a page tells which card it is of.
+eq('the page of the card asked for', otherCard(bronzong, 'Bronzong (064/084)'), undefined);
+eq('a page of another card', otherCard(bronzong, 'Bronzong (065/084)'), 'Bronzong (064/084)');
+eq('same number and name, another size of the set', otherCard(bronzong, 'Bronzong (064/090)'), undefined);
+eq('same number, another card of another set', otherCard(bronzong, 'Murkrow (064/128)'), 'Bronzong (064/084)');
+eq('a name in Portuguese with the same numbering', otherCard('Talento do Lauro (139/131)\nPreço Médio\n', "Larry's Skill (139/131)"), undefined);
+eq('a promo and an energy', [otherCard('Zarude (88/∞)\nPreço Médio', 'Zarude (088/∞)'), otherCard('Water Energy (Mega Evolution) (MEE003/008)\nPreço Médio', 'Water Energy (Mega Evolution) (MEE003/008)')], [undefined, undefined]);
+eq('a page that does not tell, or nothing to compare', [otherCard('Preço Médio\nN', 'Zarude (088/∞)'), otherCard(bronzong), otherCard('Just a moment...', 'Zarude (088/∞)')], [undefined, undefined, undefined]);
+
+// What the queue goes through.
+const DAY = 24 * 60 * 60 * 1000;
+const now = 100 * DAY;
+const mk = (id: string, more: object = {}) => ({ id, name: id, number: '1', setId: 'sv1', setCode: 'SVI', ...more }) as unknown as Card;
+const deck = Object.fromEntries([mk('none'), mk('older'), mk('old'), mk('new'), mk('hand'), mk('linked'), mk('stamped', { stamp: 'Prize Pack' }), mk('want'), mk('lack')].map((c) => [c.id, c]));
+const input = {
+  cards: deck,
+  owned: Object.fromEntries(['none', 'older', 'old', 'new', 'hand', 'linked', 'stamped'].map((id) => [id, own(id, 'PT')])),
+  states: { want: { want: 1 }, new: { want: 1 } } as unknown as Record<string, CardState>,
+  liga: { older: { brl: 1, at: now - 30 * DAY, auto: true }, old: { brl: 1, at: now - 8 * DAY, auto: true }, new: { brl: 1, at: now - DAY, auto: true }, hand: { brl: 1, at: now - 30 * DAY }, linked: { brl: 1, at: now - 20 * DAY }, stamped: { brl: 1, at: now - 30 * DAY, auto: true } },
+  pages: { linked: 'https://x' },
+  lacking: ['lack', 'old', 'new', 'gone'],
+  now,
+  alone: (c: Card) => !c.stamp,
+};
+const queued = (scope: QuoteScope) => quoteQueue(scope, input).map((c) => c.id);
+eq('queue: owned with no quote', queued('missing'), ['none']);
+eq('queue: old quotes, oldest first, a price picked by hand only with its page', queued('old'), ['older', 'linked', 'old']);
+eq('queue: wanted', queued('want'), ['want']);
+eq('queue: missing from the decks', queued('decks'), ['lack', 'old']);
+
+// The finishes that share a page.
+const common = mk('c', { rarity: 'Common' });
+const all = { c: common };
+eq('the reverse goes with the normal, both ways', [finishSiblings(common, all).map((c) => c.id), finishSiblings(foilCard(common, 'reverse'), all).map((c) => c.id)], [['c~reverse'], ['c']]);
+eq('a stamped print goes alone', finishSiblings({ ...common, id: 's', origin: 'c', stamp: 'Prize Pack' }, all), []);
+
+// Prize Pack prints: an edition of the store with its own page.
+const prize = (series: string, more: object = {}) => mk('p', { stamp: series, origin: 'c', rarity: 'Common', ...more });
+eq('the edition of a Prize Pack', [ligaEdition(prize('Prize Pack Series Three')), ligaEdition(prize('Prize Pack Series Ten')), ligaEdition(prize('30 anos')), ligaEdition(common)], ['PPPS3', 'PPPS10', undefined, undefined]);
+eq('its finish: plain, foil, and a card only printed in foil', [ligaFinish(prize('Prize Pack Series Three')), ligaFinish(prize('Prize Pack Series Three', { foil: 'holo' })), ligaFinish(prize('Prize Pack Series Three', { rarity: 'Double rare' }))], ['normal', 'foil', 'only']);
+eq('what the app reads alone', [readsAlone(common), readsAlone(prize('Prize Pack Series Three')), readsAlone(prize('30 anos'))], [true, true, false]);
+const prizePage = `Play! Pokémon Prize Pack Series Three\n${cardPage}`;
+eq('a Prize Pack is not priced by the regular page', ligaSummary(cardPage, 'normal', { prizePack: true }), null);
+eq('and is by its own', ligaSummary(prizePage, 'normal', { prizePack: true })?.byCond, { NM: 0.22, SP: 0.15 });
+const mixed = cardPage + offer('NM', '', ['0,10']).replace('Equilíbrio Perfeito', 'Play! Pokémon Prize Pack Series Three');
+eq('stamped offers stay out of the regular card', ligaSummary(mixed, 'normal', { prizePack: false })?.byCond, { NM: 0.22, SP: 0.15 });
+
+// A card of one finish is filed as normal or as foil.
+const onlyFoilPage = 'Mew ex (232/091)\nPreço Médio\nF\nR$ 90,00\nR$ 99,00\nR$ 120,00\nLojas Vendendo\n' + offer('SP', 'Foil', ['80,00']) + offer('NM', 'Foil', ['95,00']);
+eq('an ex filed as foil', ligaSummary(onlyFoilPage, 'only'), { min: 90, avg: 99, max: 120, byCond: { NM: 95, SP: 80 } });
+eq('and one filed as normal keeps the foil offers out', ligaSummary(cardPage, 'only')?.byCond, { NM: 0.22, SP: 0.15 });
+eq('exact or about', [isExact({ auto: true, cond: 'NM' }), isExact({ auto: true, cond: 'NM', about: ['NM'] }), isExact({ auto: true }), isExact({})], [true, false, false, true]);
 
 if (failed) process.exit(1);

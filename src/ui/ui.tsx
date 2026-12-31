@@ -12,7 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { useQuotes } from '../features/quotes/quotes';
+import { isExact, useQuotes } from '../features/quotes/quotes';
 import { imageCandidates } from '../data/tcgdex';
 import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
@@ -498,9 +498,10 @@ function Marker({ label, value, bg, fg }: { label: string; value: number | strin
  */
 export function PriceTag({ cardId, over }: { cardId: string; over?: boolean }) {
   const p = usePalette();
-  const brl = useQuotes((s) => s.liga[cardId]?.brl);
-  if (!brl) return null;
-  const price = fmtBRL(brl);
+  const quote = useQuotes((s) => s.liga[cardId]);
+  if (!quote?.brl) return null;
+  // Not of an offer in the condition asked for, or read from a picture: about that much.
+  const price = `${isExact(quote) ? '' : '≈ '}${fmtBRL(quote.brl)}`;
   return (
     <View
       accessibilityLabel={`Cotação ${price}`}

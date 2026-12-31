@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import { useQuotes } from './quotes';
 import { englishName, listSets, type CardDb } from '../../data/tcgdex';
 import type { Card } from '../../types';
+import { ligaEdition } from './edition';
 import { isEnergySet, isPromoSet, ligaCardName, ligaCardUrl, ligaName, ligaNumber, ligaUrl } from '../../lib/format';
+
+export { ligaEdition, readsAlone } from './edition';
+
+/** The page of a print, in the edition of its Prize Pack when it is of one. */
+const pageOf = (card: Card, label: string, number: string) => {
+  const ed = ligaEdition(card);
+  return `${ligaCardUrl(label, number)}${ed ? `&ed=${ed}` : ''}`;
+};
 
 /** "018/208": a numbering as it is printed in the corner of a card. */
 export const PRINT = /^\s*(\d{1,3})\s*\/\s*(\d{2,3})\s*$/;
@@ -65,7 +74,7 @@ export function useLigaPrint(card?: Card): LigaPrint {
   if (!storeName) return { print };
   const typed = print?.match(PRINT);
   const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size?.official, size?.promo, size?.energies);
-  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : ligaNumber(card.number, size?.energies)) : undefined, search: ligaUrl(storeName), print };
+  return { label, page: label ? pageOf(card, label, typed ? typed[1] : ligaNumber(card.number, size?.energies)) : undefined, search: ligaUrl(storeName), print };
 }
 
 /** The same as `useLigaPrint`, outside a screen: where a card is at Liga Pokémon, asked once. */
@@ -82,7 +91,7 @@ export async function ligaPrintOf(card: Card): Promise<LigaPrint> {
   const label = typed
     ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})`
     : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }), energies);
-  return { label, page: label ? ligaCardUrl(label, typed ? typed[1] : ligaNumber(card.number, energies)) : undefined, search: ligaUrl(storeName), print };
+  return { label, page: label ? pageOf(card, label, typed ? typed[1] : ligaNumber(card.number, energies)) : undefined, search: ligaUrl(storeName), print };
 }
 
 /**

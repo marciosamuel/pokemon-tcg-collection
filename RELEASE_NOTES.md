@@ -1,4 +1,4 @@
-Pokédeck 2.4.2: consertos achados no teste em Android.
+Pokédeck 2.5.1: consertos achados no teste em Android.
 
 - Restaurar aceita também o arquivo .json de dentro do backup, e diz em português quando o arquivo não é um backup
 - Montar deck: o aviso com "Desfazer" fica acima do deck, sem cobrir o botão Pronto, e devolve todas as cópias que você tirou em seguida

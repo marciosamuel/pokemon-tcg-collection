@@ -44,7 +44,7 @@ await page.addInitScript(() => { globalThis.__PAGE_TEXT__ = 'Honchkrow (068/217)
 // With `smoke-block` set, the store answers its check that a person is browsing instead of the page of a card.
 // Counts the holds on the display, to check that the queue of quotes keeps the phone from locking.
 await page.addInitScript(() => { globalThis.__AWAKE__ = { held: 0, asked: 0 }; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { const w = globalThis.__AWAKE__; w.held++; w.asked++; return { release: async () => { w.held--; } }; } } }); });
-await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : localStorage.getItem('smoke-block') && uri.includes('view=cards/card') ? 'Just a moment...\nVerifying you are human. This may take a few seconds.\nligapokemon.com.br needs to review the security of your connection before proceeding.' : undefined); });
+await page.addInitScript(() => { globalThis.__PAGE_TEXT_FOR__ = (uri) => (uri.includes('&ed=PPPS9') ? 'Play! Pokémon Prize Pack Series Nine\nPreço Médio\nN\nR$ 5,10\nR$ 6,00\nR$ 9,00\nF\nR$ 12,00\nR$ 15,00\nR$ 20,00\nLojas Vendendo\nC\n#001\nPlay! Pokémon Prize Pack Series Nine\nNM\nR$ 5,10\nComprar\n' : uri.includes('cards/search') && uri.includes('123%2F124') ? 'Liga Pokémon\nBusca\nZorua (123/124)\nColeção chinesa\nR$ 5,00' : localStorage.getItem('smoke-block') && uri.includes('view=cards/card') ? 'Just a moment...\nVerifying you are human. This may take a few seconds.\nligapokemon.com.br needs to review the security of your connection before proceeding.' : undefined); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 6).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text().slice(0, 300)); });
@@ -467,13 +467,14 @@ await step('09g-card-place', async () => {
   await shot('09g-next-in-set');
   // The Prize Pack print of it is a card of its own, with its own count; the one without the stamp is a tap away.
   await page.getByLabel('Ir para Prize Pack 9', { exact: true }).filter({ visible: true }).last().click(); await seen('Selo Prize Pack Series Nine').waitFor();
-  await seen('Na página da Liga, escolha a edição Prize Pack Series Nine', false).waitFor();
+  // Its price is read on the page of its own edition at the store.
+  await seen('Menor preço NM na Liga Pokémon · hoje às', false).waitFor(); await seen('R$ 5,10').first().waitFor();
   const owned = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
   await owned.click(); await seen('Tenho 1').first().waitFor(); await shot('09g-prize-pack');
   const box = await owned.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
   await seen('Tenho 0').first().waitFor();
   // The same series has it in foil too, as a print apart.
-  await label('Ir para Prize Pack 9 · Foil').click(); await seen('Selo Prize Pack Series Nine · Foil').waitFor(); await shot('09g-prize-pack-foil');
+  await label('Ir para Prize Pack 9 · Foil').click(); await seen('Selo Prize Pack Series Nine · Foil').waitFor(); await seen('≈ R$ 12,00').first().waitFor({ timeout: 12000 }); await shot('09g-prize-pack-foil');
   await label('Ir para DLR 069 sem selo').click(); await page.getByText('Selo Prize Pack Series Nine · Foil').waitFor({ state: 'detached' });
   await seen('OUTRAS VERSÕES').scrollIntoViewIfNeeded(); await label('Abrir a versão Prize Pack 9 · Foil').waitFor(); await shot('09g-versions');
   await seen('Carta 10 de 14 · toque para abrir a expansão').waitFor();
@@ -899,6 +900,25 @@ await step('21-quote-all', async () => {
   const after = await page.getByText(/Pelas suas cotações da Liga: \d+ de \d+ cartas cotadas\./).filter({ visible: true }).last().innerText();
   if (Number(after.match(/: (\d+) de/)[1]) <= had) throw new Error('no new quote: ' + after);
   await shot('21-home');
+});
+await step('21b-quote-old', async () => {
+  // Quotes older than a week are read again, the oldest first; the other lists are a tap away.
+  await page.waitForTimeout(1500);
+  const aged = await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1'));
+    const owned = Object.values(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga).length;
+    for (const q of Object.values(raw.state.liga)) if (q.auto) { q.at = Date.now() - 9 * 86400000; q.brl = 0.5; }
+    localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw));
+    return owned;
+  });
+  if (!aged) throw new Error('no quote to age');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText(/^(Cotar as \d+|Cotar a que falta|Atualizar \d+)$/).filter({ visible: true }).click();
+  await tapSeen('Preço com mais de 7 dias'); await seen('Atualizar cotações').waitFor(); await seen(/^Carta \d+ de \d+$/).waitFor(); await shot('21b-old');
+  await seen('Terminei').waitFor({ timeout: 40000 }); await seen(/^\d+ cartas? cotadas? agora$/).waitFor(); await shot('21b-old-done');
+  await tapSeen('Preço com mais de 7 dias'); await seen('Tudo cotado').waitFor();
+  await tapSeen('Quero'); await seen('Cotar o que quero').waitFor();
+  await tapSeen('Faltantes dos decks'); await seen('Cotar faltantes dos decks').waitFor(); await shot('21b-decks');
 });
 await step('22-series', async () => {
   // The expansions come grouped: a list of series, and each series opens its expansions.

@@ -3,8 +3,10 @@ import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brlRates, priceFor, quoteNote, useQuotes } from '../quotes/quotes';
+import { brlRates, isExact, priceFor, quoteNote, useQuotes } from '../quotes/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../quotes/LigaAuto';
+import { keepSiblings, keepSummary, type LigaReading } from '../quotes/keepReading';
+import { otherCard } from '../quotes/ligaPage';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../../data/tcgdex';
 import { ROTATING_NEXT, LEGAL_MARKS } from '../../data/setCodes';
 import { Icon } from '../../ui/Icon';
@@ -13,7 +15,7 @@ import { alert, menu, toast } from '../../ui/Dialog';
 import { haptic } from './quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../../ui/ui';
 import type { ShareKind, StackProps } from '../../navigation';
-import { isHumanCheck, PRINT, useLigaPrint } from '../quotes/liga';
+import { isHumanCheck, ligaEdition, PRINT, readsAlone, useLigaPrint } from '../quotes/liga';
 import { useLocalNames } from '../../data/local';
 import { offerItems, ownedKey, useStore } from '../../store';
 import { useLanding } from '../../ui/flight';
@@ -216,14 +218,14 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const [rates, setRates] = useState<{ USD: number; EUR: number } | null>(null);
   // The page of this exact print at Liga: its name in English and the numbering printed on it.
   const liga = useLigaPrint(card);
-  // The store keeps a stamped print as another edition on the page of the card, so its price is
-  // picked by eye there instead of read out of sight, where the app could not tell the editions apart.
+  // A Prize Pack is an edition of its own at the store, with its own page. Any other stamp is picked by
+  // eye on the page of the card, where the app could not tell the editions apart.
   // A foil print is on the page of its card too, in the offers that say "Foil" or "Reverse", unless
   // the card has more than one foil, which only a filter of the page tells apart.
   const ligaFinishOf = card ? ligaFinish(card) : undefined;
   // The page the person priced the card on by hand comes before the one built from name and numbering.
   const keptPage = useQuotes((s) => s.pages[cardId]);
-  const ligaPage = card?.stamp || !ligaFinishOf ? undefined : (keptPage ?? liga.page);
+  const ligaPage = card && readsAlone(card) ? (keptPage ?? liga.page) : undefined;
   const [printText, setPrintText] = useState(liga.print ?? '');
   useEffect(() => {
     setPrintText(liga.print ?? '');
@@ -255,10 +257,16 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     if (ligaPage) setLigaState('reading');
     else navigation.navigate('LigaQuote', { cardId });
   };
-  const onLigaRead = (found: LigaSummary | null) => {
+  // The page the person kept was chosen by eye, so only the one the app builds is checked against the card.
+  const ligaLabel = keptPage ? undefined : liga.label;
+  // The card the page turned out to be of, when it was not this one.
+  const [wrongCard, setWrongCard] = useState<string | undefined>();
+  const onLigaRead = (found: LigaSummary | null, _text: string, reading?: LigaReading) => {
+    setWrongCard(found || !reading ? undefined : otherCard(reading.text, ligaLabel));
     if (!found) return setLigaState('failed');
-    const { brl, cond: of } = priceFor(found, wantCond.current);
-    useQuotes.getState().setLiga(cardId, brl, { auto: true, cond: of, byCond: found.byCond, lang: found.lang, about: found.about, min: found.min, avg: found.avg, max: found.max });
+    keepSummary(cardId, found, wantCond.current);
+    // The other finishes are on the same page: no need to load it again for them.
+    if (card && ligaPage && reading) void keepSiblings(card, ligaPage, reading);
     setLigaState('idle');
   };
   useEffect(() => {
@@ -315,8 +323,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const [extraLangs, setExtraLangs] = useState<Lang[]>(askedLang ? [askedLang] : []);
   const shownLangs = LANGS.filter((l) => langsShown.includes(l) || extraLangs.includes(l));
 
-  // The quote is for one condition: the one picked here, or the one of the copy offered, or near mint.
-  const cond: Condition = pickedCond ?? mine.find((o) => o.condition)?.condition ?? 'NM';
+  // The quote is for one condition: near mint, unless another is picked here.
+  const cond: Condition = pickedCond ?? 'NM';
   wantCond.current = cond;
   useEffect(() => {
     // In braces: the store hands back a promise, which React would take for a cleanup.
@@ -791,7 +799,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         </View>
         {ligaQuote ? (
           <View style={{ backgroundColor: p.surface2, borderRadius: 14, padding: 12, gap: 2 }}>
-            <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{fmtBRL(ligaQuote.brl)}</Text>
+            <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.text }}>{`${isExact(ligaQuote) ? '' : '≈ '}${fmtBRL(ligaQuote.brl)}`}</Text>
             <Muted style={{ fontSize: 12 }}>
               {!ligaQuote.auto
                 ? `Liga Pokémon · preço${ligaQuote.cond ? ` ${ligaQuote.cond}` : ''} que você escolheu`
@@ -809,7 +817,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} label={ligaLabel} prizePack={!!ligaEdition(card)} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
         <Button
           small
           variant="secondary"
@@ -823,7 +831,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Muted style={{ fontSize: 12 }}>
               {isHumanCheck(lastLigaText)
                 ? 'A Liga pediu a verificação de que é uma pessoa navegando. Abra a página e passe pela verificação: o preço aparece lá para você tocar, ou volte e eu leio de novo.'
-                : 'Não consegui ler o preço na página da Liga. Abra a página e escolha o preço olhando:'}
+                : wrongCard
+                  ? `A Liga abriu a página de outra carta, ${wrongCard}, e não gravei o preço dela. Abra a página e procure a sua:`
+                  : 'Não consegui ler o preço na página da Liga. Abra a página e escolha o preço olhando:'}
             </Muted>
             <Button
               small
@@ -854,7 +864,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </Pressable>
         ) : null}
         {keptPage ? <Muted style={{ fontSize: 12 }}>{ligaPage ? 'A cotação desta carta é lida na página da Liga que você gravou.' : 'A página da Liga que você gravou abre direto ao cotar.'}</Muted> : null}
-        {card.stamp ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
+        {card.stamp && !ligaPage ? <Muted style={{ fontSize: 12 }}>Na página da Liga, escolha a edição {card.stamp} para ver o preço desta impressão com selo.</Muted> : null}
         {liga.label && (asianCopy || !international) ? <Muted style={{ fontSize: 12 }}>Na Liga: {liga.label}</Muted> : null}
         {asianCopy ? (
           <View style={{ gap: 6 }}>
