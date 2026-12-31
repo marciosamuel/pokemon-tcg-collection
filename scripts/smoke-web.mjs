@@ -1290,6 +1290,7 @@ await step('32-deck-builder', async () => {
   const count = (n) => page.getByLabel(new RegExp(`^Montando: ${n} de 60`)).filter({ visible: true }).last().waitFor();
   // The builder opens on the cards of the format, with no expansion to choose first.
   await count(2); await seen('Pokémon 1 · Treinador 1').waitFor(); await seen('Sableye').first().waitFor(); await shot('32-deck-start');
+  const counter = await seen(/^\d+ cartas$/).boundingBox(); if (counter.height > 30) throw new Error('the count is squeezed: ' + JSON.stringify(counter));
   // One kind at a time.
   await label('Só Item').click(); await seen('Umbreon').waitFor({ state: 'detached' }); await tile('Ultra Ball').waitFor();
   await label('Só Energia básica').click(); await tile('Energia de Escuridão').waitFor(); await shot('32-deck-kind');

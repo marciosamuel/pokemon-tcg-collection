@@ -180,7 +180,7 @@ export function ExploreScreen() {
   // The cards of an Asian database are checked one by one, by the mark each one has.
   const standardOnly = !!deckId && filters.standard;
   const asianStandard = standardOnly && db !== 'en';
-  const standard = useStandard(standardOnly, idx);
+  const standard = useStandard(standardOnly, idx, !loading);
   // A filter picked among the expansions asks for the cards it is about.
   const narrow = (next: CardFilters) => {
     setFilters(next);
@@ -982,8 +982,9 @@ export function ExploreScreen() {
           ) : null}
         </>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Muted style={{ flex: 1 }}>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
+        // The buttons go to a second line before they squeeze the count.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Muted numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
           {everywhere ? (
             <Chip
               compact
@@ -1207,6 +1208,8 @@ export function ExploreScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={pad}
         data={cells}
+        // Cards that join the list above must not push it down: a new list opens at its top.
+        maintainVisibleContentPosition={{ disabled: true }}
         columns={3}
         // What a cell shows also comes from the collection, the deck and the binder being filled.
         extraData={cellData}

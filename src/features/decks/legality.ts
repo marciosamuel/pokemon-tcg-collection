@@ -30,6 +30,27 @@ async function standardIndex() {
   return index;
 }
 
+/** A card with its text, from the collection when it was read before. */
+async function read(id: string): Promise<Card> {
+  const known = useStore.getState().cards[id];
+  return known?.detailed && playKey(known) ? known : (await fetchCard(id)).card;
+}
+
+/** Runs `work` over a list a few at a time, so a long list does not hold what the screen is asking for. */
+async function few<T, R>(list: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(list.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      while (next < list.length) {
+        const i = next++;
+        out[i] = await work(list[i]);
+      }
+    }),
+  );
+  return out;
+}
+
 const answers = new Map<string, boolean>();
 /** Whether a card without a mark of the format has the same card reprinted with one. Rejects when the database cannot tell. */
 async function hasLegalReprint(card: Card): Promise<boolean> {
@@ -41,9 +62,9 @@ async function hasLegalReprint(card: Card): Promise<boolean> {
   const twins = names.get(playName(card)) ?? names.get(normName(card.name)) ?? [];
   let ok = false;
   if (twins.length) {
-    const mine = card.category && playKey(card) ? card : (await fetchCard(id)).card;
+    const mine = card.category && playKey(card) ? card : await read(id);
     if (mine.category !== 'Pokemon') ok = !!mine.category;
-    else for (const t of twins) if ((ok = playKey((await fetchCard(t)).card) === playKey(mine))) break;
+    else for (const t of twins) if ((ok = playKey(await read(t)) === playKey(mine))) break;
   }
   answers.set(id, ok);
   return ok;
@@ -85,12 +106,15 @@ export function useOutOfStandard(cards: Card[]): { ids: Set<string>; checked: bo
   return useMemo(() => ({ ids: new Set(out.key === key ? out.ids : []), checked: !key || out.key === key }), [out, key]);
 }
 
-/** For the deck builder: the expansions with a card of the format, and the old prints the person has that are still legal. */
-export function useStandard(on: boolean, owned: Map<string, { qty: number }>): { sets: Set<string> | null; old: Card[] } {
+/**
+ * For the deck builder: the expansions with a card of the format, and the old prints the person has
+ * that are still legal. Those are looked for once the screen has its list (`idle`).
+ */
+export function useStandard(on: boolean, owned: Map<string, { qty: number }>, idle: boolean): { sets: Set<string> | null; old: Card[] } {
   const [sets, setSets] = useState<Set<string> | null>(null);
   const [old, setOld] = useState<Card[]>([]);
   useEffect(() => {
-    if (!on) return;
+    if (!on || !idle) return;
     let alive = true;
     (async () => {
       const { names, sets: legal } = await standardIndex();
@@ -99,7 +123,7 @@ export function useStandard(on: boolean, owned: Map<string, { qty: number }>): {
       const mine = [...owned].filter(([, o]) => o.qty > 0).map(([id]) => cards[id]);
       // A card not read yet is told by its id: the prints with a mark of the format are in the answer.
       const maybe = mine.filter((c): c is Card => !!c && !c.db && !c.origin && !inStandard(c) && !!names.get(playName(c)) && !names.get(playName(c))!.includes(c.id));
-      const ok = await Promise.all(maybe.map((c) => hasLegalReprint(c).catch(() => false)));
+      const ok = await few(maybe, (c) => (alive ? hasLegalReprint(c).catch(() => false) : Promise.resolve(false)));
       const legalOld = maybe.filter((_, i) => ok[i]);
       ensureDetails(legalOld, undefined, true);
       if (alive) setOld(legalOld);
@@ -107,6 +131,6 @@ export function useStandard(on: boolean, owned: Map<string, { qty: number }>): {
     return () => {
       alive = false;
     };
-  }, [on, owned]);
+  }, [on, owned, idle]);
   return { sets: on ? sets : null, old };
 }

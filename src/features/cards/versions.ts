@@ -18,6 +18,9 @@ export function playKey(card: Card): string | undefined {
   return card.moves === undefined ? undefined : `p:${playName(card)}#${card.hp ?? ''}#${card.moves}`;
 }
 
+/** An expansion with more prints of a name than this has different cards under it (the Pikachu of 30th Celebration). */
+const SAME_SET = 4;
+
 export type Version = {
   key: string;
   /** The print shown for all of them. */
@@ -31,16 +34,18 @@ export type Version = {
  * was. A card not read yet goes with the prints of its name in the same expansion, which are nearly
  * always the same card in another art, and stands alone otherwise until it is read.
  */
-export function groupVersions(cards: Card[], pick: (key: string, prints: Card[]) => Card): Version[] {
+export function groupVersions(cards: Card[], pick: (key: string, prints: Card[]) => Card, keyOf: (card: Card) => string | undefined = playKey): Version[] {
   const near = new Map<string, string>();
+  const crowd = new Map<string, number>();
   const place = (c: Card) => `${c.db ?? ''}|${c.setId}|${playName({ name: c.name, category: c.category })}`;
   for (const c of cards) {
-    const key = playKey(c);
+    const key = keyOf(c);
     if (key && !near.has(place(c))) near.set(place(c), key);
+    if (!c.origin) crowd.set(place(c), (crowd.get(place(c)) ?? 0) + 1);
   }
   const groups = new Map<string, Card[]>();
   for (const c of cards) {
-    const key = c.db ? `id:${c.id}` : playKey(c) ?? near.get(place(c)) ?? `u:${place(c)}`;
+    const key = c.db ? `id:${c.id}` : keyOf(c) ?? (crowd.get(place(c))! > SAME_SET ? `id:${c.origin ?? c.id}` : near.get(place(c)) ?? `u:${place(c)}`);
     const group = groups.get(key);
     if (group) group.push(c);
     else groups.set(key, [c]);

@@ -595,12 +595,45 @@ export async function searchByName(query: string, limit = 120, db: CardDb = 'en'
     const sa = order.get(setIdFromCardId(a.id)) ?? -1;
     const sb = order.get(setIdFromCardId(b.id)) ?? -1;
     if (sa !== sb) return sb - sa;
-    return a.localId.localeCompare(b.localId, undefined, { numeric: true });
+    return byNumber(a.localId, b.localId);
   });
 }
 
 // The last answers to a list by filters: changing "tenho / não tenho" asks for the same list again.
 const filtered = new Map<string, { at: number; data: CardBrief[] }>();
+
+/**
+ * Order of the numbers of a set: 2 before 10, and the plain ones before "TG01". Written out because
+ * `localeCompare` with numbers is slow on the phone, and a list by filters has thousands of cards.
+ */
+export function byNumber(a: string, b: string): number {
+  const [, wa, na, ra] = a.match(/^(\D*)(\d*)(.*)$/)!;
+  const [, wb, nb, rb] = b.match(/^(\D*)(\d*)(.*)$/)!;
+  if (wa !== wb) return wa < wb ? -1 : 1;
+  return Number(na) - Number(nb) || (ra === rb ? 0 : ra < rb ? -1 : 1);
+}
+
+const KEEP_FILTERED = 24 * 60 * 60 * 1000;
+const asking = new Map<string, Promise<CardBrief[]>>();
+/** One question at a time for each list. The list of the format, which every deck starts from, is kept on the phone for a day. */
+function askFiltered(filters: string): Promise<CardBrief[]> {
+  const same = asking.get(filters);
+  if (same) return same;
+  const long = /^regulationMark=[^&]*$/.test(filters);
+  const key = `tcgdex:filter:${filters}`;
+  const now = (async () => {
+    if (long) {
+      const kept = await cacheGet(key).then((raw) => (raw ? (JSON.parse(raw) as { at: number; data: CardBrief[] }) : null)).catch(() => null);
+      if (kept && Date.now() - kept.at < KEEP_FILTERED) return kept.data;
+    }
+    const data = await fetchJson<CardBrief[]>(`/cards?${filters}`);
+    if (!Array.isArray(data)) return [];
+    if (long && data.length) void cacheSet(key, JSON.stringify({ at: Date.now(), data: data.map(({ id, localId, name, image }) => ({ id, localId, name, image })) }));
+    return data;
+  })().finally(() => asking.delete(filters));
+  asking.set(filters, now);
+  return now;
+}
 
 /**
  * Every card of the international database that passes these filters ("types=Water&stage=Stage2"),
@@ -611,8 +644,7 @@ export async function searchByFilters(filters: string): Promise<CardBrief[]> {
   const hit = filtered.get(filters);
   let found = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.data : undefined;
   if (!found) {
-    const data = await fetchJson<CardBrief[]>(`/cards?${filters}`);
-    found = Array.isArray(data) ? data : [];
+    found = await askFiltered(filters);
     if (filtered.size > 8) filtered.clear();
     filtered.set(filters, { at: Date.now(), data: found });
   }
@@ -623,7 +655,7 @@ export async function searchByFilters(filters: string): Promise<CardBrief[]> {
     const sa = order.get(setIdFromCardId(a.id)) ?? -1;
     const sb = order.get(setIdFromCardId(b.id)) ?? -1;
     if (sa !== sb) return sb - sa;
-    return a.localId.localeCompare(b.localId, undefined, { numeric: true });
+    return byNumber(a.localId, b.localId);
   });
 }
 
