@@ -33,4 +33,7 @@ const voltaic = { id: 'me05-084', name: 'Voltaic Lightning Energy', setId: 'me05
 eq('a list has the Prize Pack prints beside the card', withPrints([voltaic], find).map((c) => c.id), ['me05-084', 'me05-084~reverse', 'me05-084~30anosr', 'me05-084~pp10', 'me05-084~pp10f']);
 eq('a print is not reprinted again', withPrints(find(voltaic), find).length, 2);
 eq('a card out of the series has none', find({ ...voltaic, number: '012' }), []);
+// Reshiram of Series Nine: the footnote speaks of foil, the card is not.
+const noted = setListEntries('{{Setlist/entry|[[Image:SetSymbolPhantasmal Flames.png|x18px|link=Phantasmal Flames (TCG)]] 017/094|I|{{TCG ID|Phantasmal Flames|Reshiram|17}}|Fire||Rare|Standard Set {{tt|*|Erroneously listed as Standard Set Foil on the official setlist.}}}}');
+eq('a footnote about foil does not make the card foil', noted.map((r) => [r.n, r.name, r.foil]), [['017', 'Reshiram', false]]);
 if (failed) process.exit(1);
