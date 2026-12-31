@@ -100,7 +100,8 @@ export type CardState = {
 /** A physical accessory (sleeves, deck box, binder) with a display color. */
 export type Accessory = { name: string; color: string };
 
-export type ListKind = 'custom' | 'master';
+/** `trade`: fills itself with the cards that have copies marked for trade or sale. */
+export type ListKind = 'custom' | 'master' | 'trade';
 export type SortKey = 'pokedex' | 'type' | 'set' | 'rarity' | 'number' | 'name' | 'custom';
 
 /** A user collection, usually mapped to a physical binder. */
@@ -203,6 +204,8 @@ export type Settings = {
   player?: { name?: string; id?: string; birth?: string; division?: 'Junior' | 'Senior' | 'Masters' };
   /** Foil copies counted inside a card were moved to the cards of their finish. */
   foilsSplit?: boolean;
+  /** The trade binder was made once; deleted by the person, it does not come back. */
+  tradeBinder?: boolean;
   /** Set once the person saw where things went in version 2. */
   seenV2?: boolean;
 };
