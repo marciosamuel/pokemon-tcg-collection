@@ -37,6 +37,9 @@ export function stampedCard(base: Card, series: string, foil?: Card['foil']): Ca
   return { ...base, id: stampedId(origin, series, foil), origin, stamp: series, foil };
 }
 
+/** The card a foil or stamped print reproduces, which is the one a deck lists. */
+export const plainPrint = (card: Card): Card => (card.origin ? { ...card, id: card.origin, origin: undefined, foil: undefined, stamp: undefined } : card);
+
 /** Fresh data of the original card, kept under the identity of its stamped print. */
 export const restamp = (fresh: Card, print: Pick<Card, 'id' | 'origin' | 'stamp' | 'foil'>): Card =>
   print.origin ? { ...fresh, id: print.id, origin: print.origin, stamp: print.stamp, foil: print.foil } : fresh;

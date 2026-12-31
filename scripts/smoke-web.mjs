@@ -238,7 +238,7 @@ await step('05b-liga-quote', async () => {
   await seen('A cotação desta carta é lida na página da Liga que você gravou.').waitFor(); await shot('05c-liga-kept-page');
   // The page kept is the one that opens from then on, and the one the price is read from.
   await tapSeen('Escolher outro preço na página da Liga'); await seen('Cotar na Liga').waitFor();
-  await seen('&ed=DRI&num=068', false).waitFor(); await seen('Esta é a página que você gravou para esta carta.', false).waitFor(); await shot('05c-liga-kept-open');
+  await seen('&ed=DRI&num=068', false).waitFor(); await seen('Esquecer o link gravado').waitFor(); await shot('05c-liga-kept-open');
   // Forgetting it brings back the page built from the name and the numbering.
   await tapSeen('Esquecer o link gravado'); await seen('?view=cards/card&card=Honchkrow%20(068%2F217)&num=068', false).waitFor();
   if (await seen('Esquecer o link gravado').count()) throw new Error('kept page still offered');
@@ -327,7 +327,7 @@ await step('06e-share-reset', async () => { await tap('Completo'); await tap('Im
 await step('07-binder', async () => { await page.goBack(); await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Dark'); await page.getByText('Página 1 de 1').waitFor({ timeout: 8000 }); });
 await step('08-deck-import', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Decks'); await tap('Importar lista'); await tap('Exemplo'); await tap('Procurar cartas');
+  await page.getByRole('tab', { name: 'Decks' }).click(); await seen('formato Standard', false).waitFor(); await tapSeen('Importar lista'); await tap('Exemplo'); await tap('Procurar cartas');
   await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
   await tap('Criar deck');
   await page.getByText('Adicionar cartas').waitFor();
@@ -1225,6 +1225,7 @@ await step('29-filters-play', async () => {
   await browsing();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   const chip = async (text) => { const byLabel = label(text); if (await byLabel.count()) await byLabel.click(); else await tapSeen(text); };
+  // Umbreon and Absol also come in their Prize Pack prints of the mocked lists.
   // One filter at a time: switch it on, count what is left, look for one card, take the filter away.
   const only = async (pick, n, card, shown = pick) => {
     await label('Filtros').click(); await seen('Filtrar as cartas').waitFor(); await chip(pick); await tapSeen('Fechar');
@@ -1232,14 +1233,14 @@ await step('29-filters-play', async () => {
     await shot(`29-${pick.replace(/\W+/g, '-').toLowerCase()}`);
     await label(`Tirar o filtro ${shown}`).click(); await browsing();
   };
-  await only('Com habilidade', 2, 'Umbreon');
+  await only('Com habilidade', 3, 'Umbreon');
   await only('Recuo 3', 2, 'Hydreigon');
-  await only('Recuo 0', 2, 'Umbreon');
+  await only('Recuo 0', 3, 'Umbreon');
   await only('PS 130 a 200', 2, 'Hydreigon', 'PS 130 a 200');
   await only('Fraco a Luta', 2, 'Hydreigon');
   await only('Apoiador', 2, 'Ordens do Chefe');
   await only('Energia Básica', 2, 'Energia de Escuridão', 'Energia básica');
-  await only('Dupla rara', 1, 'Absol');
+  await only('Dupla rara', 3, 'Absol');
   // Without an Ability: every Pokémon but the two Umbreon.
   await label('Filtros').click(); await chip('Sem habilidade'); await chip('Recuo 3'); await tapSeen('Fechar');
   await seen('2 cartas').waitFor({ timeout: 15000 }); await seen('Hydreigon').first().waitFor();
@@ -1267,7 +1268,8 @@ await step('31-finishes', async () => {
   if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
-  await seen('Reverse foil').waitFor({ timeout: 10000 }); await seen('15 cartas').waitFor();
+  await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints of the cards are beside them too: Umbreon, Sableye and the two of Absol.
+  await seen('19 cartas').waitFor(); await seen('Prize Pack 8 · Foil').waitFor();
   await shot('31-reverse-tile');
   // Marking fast: a tap on the reverse foil counts that print.
   await tapSeen('Marcar rápido'); await seen('Reverse foil').click(); await seen('Sableye: tenho 1').waitFor();
@@ -1387,7 +1389,7 @@ await step('34-prize-packs', async () => {
   await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: tenho 1').waitFor();
   await tapSeen('✓ Marcando rápido');
   await page.getByText('Sableye', { exact: true }).filter({ visible: true }).first().click();
-  await seen('Prize Pack 9 · Foil').waitFor(); await page.getByLabel('Tenho: 1').filter({ visible: true }).waitFor();
+  await seen('Selo Prize Pack Series Nine · Foil').waitFor(); await page.getByLabel('Tenho: 1').filter({ visible: true }).waitFor();
   await shot('34-prize-card');
 });
 
@@ -1627,7 +1629,7 @@ await step('45-stamps', async () => {
 await step('46-share-filters', async () => {
   // A long list of wanted cards: only one image is drawn at a time, and filters pick what goes.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Decks'); await tap('Importar lista');
+  await page.getByRole('tab', { name: 'Decks' }).click(); await seen('formato Standard', false).waitFor(); await tapSeen('Importar lista');
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Para pedir\n2 Inkay DLR 60\n1 Ultra Ball DLR 64');
   await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await tap('Criar deck'); await seen('Para pedir').waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();

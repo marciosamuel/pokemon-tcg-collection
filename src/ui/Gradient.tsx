@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { deep, usePalette } from './theme';
 
@@ -27,9 +27,19 @@ const MAX_HEIGHT = 900;
 export const Gradient = React.memo(function Gradient({ colors, glow = 0 }: { colors: string[]; glow?: number }) {
   const id = React.useMemo(() => `wash-${seq++}`, []);
   const [tall, setTall] = React.useState(false);
+  // On Android the drawing keeps the size it was first made with: a parent that grew is drawn again.
+  const size = React.useRef('');
+  const [drawn, setDrawn] = React.useState(0);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setTall(height > MAX_HEIGHT);
+    const now = `${Math.round(width)}x${Math.round(height)}`;
+    if (size.current && size.current !== now) setDrawn((n) => n + 1);
+    size.current = now;
+  };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setTall(e.nativeEvent.layout.height > MAX_HEIGHT)}>
-      {tall ? null : <Wash id={id} colors={colors} glow={glow} />}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onLayout}>
+      {tall ? null : <Wash key={drawn} id={id} colors={colors} glow={glow} />}
     </View>
   );
 });

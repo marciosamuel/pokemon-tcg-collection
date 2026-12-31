@@ -3,6 +3,7 @@ import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
 import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
@@ -80,6 +81,10 @@ export default function RootLayout() {
     return () => offs.forEach((off) => off());
   }, []);
   useEffect(() => keepHistory(), []);
+  useEffect(() => {
+    // The color behind the screens shows while one fades into the other: in the light theme it was still dark.
+    void SystemUI.setBackgroundColorAsync(p.bg).catch(() => undefined);
+  }, [p.bg]);
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
