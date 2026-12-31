@@ -1,4 +1,7 @@
-Pokédeck 2.4.1: dois consertos achados no teste em Android.
+Pokédeck 2.4.2: consertos achados no teste em Android.
 
-- Os títulos do Início saem inteiros ("Decks", "Fichários" e "Pokédeck" perdiam o fim quando o app abria)
-- Prize Pack 10: as versões da Energia Voltaica (PBL 084) aparecem nela, e não mais repetidas na Energia Sombria (PBL 083)
+- Restaurar aceita também o arquivo .json de dentro do backup, e diz em português quando o arquivo não é um backup
+- Montar deck: o aviso com "Desfazer" fica acima do deck, sem cobrir o botão Pronto, e devolve todas as cópias que você tirou em seguida
+- Montar deck: buscar uma expansão pelo nome não diz mais "Nada com esses filtros"
+- Tema claro: a tela não escurece mais quando a carta abre da miniatura
+- O fundo dos quadros da página da carta vai até o fim, e os símbolos de energia do texto aparecem por extenso

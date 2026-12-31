@@ -27,6 +27,7 @@ import { fillEmptyPrices } from '../collection/offers';
 import { anniversaryPrint } from './anniversary';
 import { ANNIVERSARY, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
+import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
@@ -750,7 +751,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               <Body style={{ fontWeight: '700' }}>
                 {ab.type ?? 'Ability'}: {ab.name}
               </Body>
-              {ab.effect ? <Muted>{ab.effect}</Muted> : null}
+              {ab.effect ? <Muted>{energyWords(ab.effect)}</Muted> : null}
             </View>
           ))}
           {text.attacks?.map((at, i) => (
@@ -764,10 +765,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 <Body style={{ fontWeight: '700', flex: 1 }}>{at.name}</Body>
                 {at.damage !== undefined && at.damage !== '' ? <Text style={{ fontFamily: HEADING, fontSize: 16, color: p.text }}>{at.damage}</Text> : null}
               </View>
-              {at.effect ? <Muted>{at.effect}</Muted> : null}
+              {at.effect ? <Muted>{energyWords(at.effect)}</Muted> : null}
             </View>
           ))}
-          {text.effect ? <Muted>{text.effect}</Muted> : null}
+          {text.effect ? <Muted>{energyWords(text.effect)}</Muted> : null}
           <Muted style={{ fontSize: 12 }}>
             {[
               text.weaknesses?.length ? `Fraqueza: ${text.weaknesses.map((w) => `${typeLabel(w.type)} ${w.value ?? ''}`.trim()).join(', ')}` : undefined,
