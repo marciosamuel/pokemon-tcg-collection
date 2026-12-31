@@ -18,6 +18,8 @@ import { lessMotion, SkeletonGrid } from '../../ui/motion';
 import { listLiga } from '../collection/exportList';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
 import { onCover } from '../../ui/scenes';
+import { blankId, movePocket, type MoveMode } from './pockets';
+import { usePocketDrag } from './usePocketDrag';
 import { SORT_LABELS } from '../cards/sort';
 
 /** `temp`: the card that sits in the pocket until the person has the one the pocket is for. */
@@ -25,7 +27,7 @@ type Slot = { id: string; item?: BinderItem; temp?: BinderItem };
 
 export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const p = usePalette();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { listId } = route.params;
   const list = useStore((s) => s.lists.find((l) => l.id === listId));
   const cards = useStore((s) => s.cards);
@@ -40,7 +42,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const [official, setOfficial] = useState(false);
   const idx = useOwnedIndex();
   // What a tap on a second pocket does while organizing.
-  const [mode, setMode] = useState<'move' | 'swap'>('move');
+  const [mode, setMode] = useState<MoveMode>('move');
   const insets = useSafeAreaInsets();
   // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
   const pos = useRef(new Animated.Value(0)).current;
@@ -48,6 +50,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const dragFrom = useRef(0);
   const pressX = useRef(0);
   const live = useRef({ count: 0, width });
+  const scroller = useRef<FlatList<number>>(null);
+  const scrollY = useRef(0);
 
   const pockets = list?.pockets ?? 9;
   const cols = list?.columns ?? 3;
@@ -105,30 +109,62 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const goToRef = useRef(goTo);
   goToRef.current = goTo;
 
+  const gap = cols >= 4 ? 6 : 8;
+  const pocketW = Math.floor((width - 40 - 26 - gap * (cols - 1)) / cols);
+  // Every page has the size of a full one, so the page underneath never shows around the edges.
+  const pageW = width - 40;
+  const pageRows = Math.max(1, Math.ceil(pockets / cols));
+  const pageH = Math.ceil(26 + pageRows * ((pocketW * 88) / 63) + (pageRows - 1) * gap);
+
+  // The page of a binder has a border of 1 and a padding of 12.
+  const { drag, ghost, ...pocketDrag } = usePocketDrag({
+    grid: { columns: cols, pockets, pocketW, pocketH: (pocketW * 88) / 63, gap, pad: 13 },
+    pageW,
+    width,
+    height,
+    page: () => pageRef.current,
+    pageCount: pages.length,
+    turnTo: goTo,
+    scroll: () => scrollY.current,
+    scrollTo: (y) => scroller.current?.scrollToOffset({ offset: y, animated: false }),
+    onDrop: (from, to) => take(from, to),
+    onHold: setPicked,
+  });
+  const dragRef = useRef(pocketDrag);
+  dragRef.current = pocketDrag;
+
   // A sideways drag turns the page with the finger; up and down still scrolls the screen.
   const pan = useMemo(
     () =>
       PanResponder.create({
+        // A pocket that was picked up goes with the finger, whatever the direction.
+        onMoveShouldSetPanResponderCapture: () => dragRef.current.claims(),
         onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
+          if (dragRef.current.active()) return;
           dragFrom.current = pageRef.current;
           pos.stopAnimation((v) => {
             dragFrom.current = v;
           });
         },
         onPanResponderMove: (_, g) => {
+          if (dragRef.current.active()) return dragRef.current.move(g);
           const { count, width: w } = live.current;
           pos.setValue(Math.max(0, Math.min(count - 1, dragFrom.current - g.dx / w)));
         },
         onPanResponderRelease: (_, g) => {
+          if (dragRef.current.active()) return dragRef.current.drop();
           const moved = -g.dx / live.current.width;
           const at = dragFrom.current + moved;
           // A short flick is enough; otherwise the page has to be about a quarter of the way.
           const target = moved > 0.22 || g.vx < -0.35 ? Math.ceil(at) : moved < -0.22 || g.vx > 0.35 ? Math.floor(at) : Math.round(dragFrom.current);
           goToRef.current(target);
         },
-        onPanResponderTerminate: () => goToRef.current(Math.round(dragFrom.current)),
+        onPanResponderTerminate: () => {
+          if (dragRef.current.active()) return dragRef.current.cancel();
+          goToRef.current(Math.round(dragFrom.current));
+        },
       }),
     [pos],
   );
@@ -161,12 +197,6 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const owned = items.filter((i) => i.owned > 0).length;
   const missing = items.filter((i) => !i.owned);
   const pct = items.length ? owned / items.length : 0;
-  const gap = cols >= 4 ? 6 : 8;
-  const pocketW = Math.floor((width - 40 - 26 - gap * (cols - 1)) / cols);
-  // Every page has the size of a full one, so the page underneath never shows around the edges.
-  const pageW = width - 40;
-  const pageRows = Math.max(1, Math.ceil(pockets / cols));
-  const pageH = Math.ceil(26 + pageRows * ((pocketW * 88) / 63) + (pageRows - 1) * gap);
   const sort = list.sort ?? (master ? 'number' : 'pokedex');
   const ok = chip('green', p);
   const miss = chip('blue', p);
@@ -192,7 +222,6 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // The cards in the order of the pockets, for the card page to go from one to the next.
   const around = () => Array.from(new Set(slots.filter((sl) => sl.item).map((sl) => sl.item!.card.id)));
   const saveOrder = (order: string[]) => useStore.getState().arrangeList(list.id, order);
-  const blankId = () => `blank:${Date.now().toString(36)}`;
   const nameOf = (slot: Slot) => (slot.item ? localName(slot.item.card) : 'Bolso vago');
 
   const tap = (slot: Slot, index: number) => {
@@ -207,20 +236,19 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     }
     if (picked === null) return setPicked(index);
     if (picked !== index) {
-      const order = ids();
-      if (mode === 'swap') {
-        [order[picked], order[index]] = [order[index], order[picked]];
-        toast('Bolsos trocados de lugar');
-      } else {
-        // The picked pocket goes to the tapped position and the ones in between shift.
-        const [moved] = order.splice(picked, 1);
-        order.splice(index, 0, moved);
-        toast('Bolso movido');
-      }
-      saveOrder(order);
+      take(picked, index);
     }
     setPicked(null);
   };
+
+  /** Takes a pocket to the place of another, by dragging it or by tapping the two. */
+  function take(from: number, to: number) {
+    if (!list) return;
+    const { sort: oldSort, order: oldOrder } = list;
+    saveOrder(movePocket(ids(), from, to, mode));
+    setPicked(null);
+    toastUndo(mode === 'swap' ? 'Bolsos trocados de lugar' : 'Bolso movido', () => useStore.getState().updateList(list.id, { sort: oldSort, order: oldOrder }));
+  }
 
   const addBlank = (at: number) => {
     const order = ids();
@@ -309,11 +337,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     );
 
   /** Long press on a pocket: the card shortcuts plus what can be done with that pocket. */
-  const hold = (slot: Slot, index: number) => {
+  const hold = (slot: Slot, index: number, e: GestureResponderEvent) => {
     if (organize) {
-      // While organizing, a long press only clears an empty pocket.
-      if (!slot.item) removeBlank(index);
-      return;
+      // While organizing, a long press picks the pocket up to be dragged.
+      haptic();
+      setPicked(null);
+      return pocketDrag.lift(index, e);
     }
     // The filtered view shows other positions, so pocket actions stay out of it.
     const pocket = !onlyMissing;
@@ -396,9 +425,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     </Pressable>
   );
 
+  const heldSlot = drag ? slots[drag.from] : undefined;
+  /** The pocket picked by a tap, or the one the dragged card would go to. */
+  const marked = (index: number) => (drag ? drag.over === index && drag.from !== index : picked === index);
+  const faded = (index: number) => (drag?.from === index ? 0.25 : 1);
+
   const pickedSlot = picked !== null ? slots[picked] : undefined;
   // The actions for the picked pocket, always within reach of the thumb.
-  const bar = organize ? (
+  const bar = organize && !drag ? (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12, backgroundColor: p.surface, borderRadius: 20, borderWidth: 1, borderColor: p.border, padding: 6, gap: 2, elevation: 8 }}>
       {pickedSlot && picked !== null ? (
         <>
@@ -470,7 +504,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         {organize ? (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Muted style={{ fontSize: 12 }}>Ao tocar no destino:</Muted>
+              <Muted style={{ fontSize: 12 }}>Ao soltar no destino:</Muted>
               <Chip label="Mover" active={mode === 'move'} onPress={() => setMode('move')} />
               <Chip label="Trocar de lugar" active={mode === 'swap'} onPress={() => setMode('swap')} />
             </View>
@@ -488,10 +522,10 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             />
             <Muted>
               {picked === null
-                ? 'Toque no bolso que quer mexer. As ações aparecem embaixo.'
-                : mode === 'move'
-                  ? 'Toque no destino: o bolso entra ali e os outros andam. Toque nele de novo para soltar.'
-                  : 'Toque em outro bolso para os dois trocarem de lugar. Toque nele de novo para soltar.'}
+                ? mode === 'move'
+                  ? 'Segure um bolso e arraste: ele entra onde você soltar e os outros andam. Na borda da tela, a página vira. Tocar no bolso mostra as ações.'
+                  : 'Segure um bolso e arraste até outro: os dois trocam de lugar. Na borda da tela, a página vira. Tocar no bolso mostra as ações.'
+                : 'Toque também no destino, ou toque nele de novo para soltar.'}
             </Muted>
           </View>
         ) : null}
@@ -559,7 +593,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   return (
     <Screen>
       <FlatList
+        ref={scroller}
         data={[0]}
+        // The list redraws its one row when the pocket in the hand changes place.
+        scrollEnabled={!drag}
+        onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
         keyExtractor={() => 'binder'}
         contentContainerStyle={{ paddingBottom: organize ? 150 : 40 }}
         ListHeaderComponent={header}
@@ -584,7 +623,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             <View {...pan.panHandlers} style={{ marginTop: 12, marginHorizontal: 20, height: pageH }}>
               {pages
                 .map((pg, pi) => ({ pg, pi }))
-                .filter(({ pi }) => Math.abs(pi - page) <= 2)
+                // The page the pocket was picked up from stays: the touch belongs to it and would end with it.
+                .filter(({ pi }) => Math.abs(pi - page) <= 2 || (drag && pi === Math.floor(drag.from / pockets)))
                 // Later pages first, so the page being turned is drawn over the one it uncovers.
                 .reverse()
                 .map(({ pg, pi }) => {
@@ -611,15 +651,16 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                             key={index}
                             accessibilityLabel="Bolso vago"
                             onPressIn={pressIn} onPress={(e) => press(e, slot, index)}
-                            onLongPress={() => hold(slot, index)}
+                            onLongPress={(e) => hold(slot, index, e)} onPressOut={pocketDrag.letGo}
                             delayLongPress={350}
                             style={{
                               width: pocketW,
+                              opacity: faded(index),
                               aspectRatio: 63 / 88,
                               borderRadius: 6,
-                              borderWidth: picked === index ? 3 : 1.5,
-                              borderStyle: picked === index ? 'solid' : 'dashed',
-                              borderColor: picked === index ? p.accent : p.border,
+                              borderWidth: marked(index) ? 3 : 1.5,
+                              borderStyle: marked(index) ? 'solid' : 'dashed',
+                              borderColor: marked(index) ? p.accent : p.border,
                               alignItems: 'center',
                               justifyContent: 'center',
                             }}
@@ -632,8 +673,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       const shown = shownIn(slot)!;
                       if (shown.temp) {
                         return (
-                          <Pressable accessibilityRole="button" key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
-                            <CardImage card={shown.item.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
+                          <Pressable accessibilityRole="button" key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={(e) => hold(slot, index, e)} onPressOut={pocketDrag.letGo} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed && !drag ? 0.8 : faded(index) })}>
+                            <CardImage card={shown.item.card} style={{ borderRadius: 6, borderWidth: marked(index) ? 3 : 0, borderColor: p.accent }} />
                             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
                               <View style={{ backgroundColor: hold_.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: hold_.fg }}>
                                 <Text numberOfLines={1} style={{ fontSize: 8.5, fontWeight: '700', color: hold_.fg }}>
@@ -645,9 +686,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         );
                       }
                       return (
-                      <Pressable accessibilityRole="button" key={index} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                      <Pressable accessibilityRole="button" key={index} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={(e) => hold(slot, index, e)} onPressOut={pocketDrag.letGo} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed && !drag ? 0.8 : faded(index) })}>
                         <View style={{ opacity: it.owned ? 1 : 0.32 }}>
-                          <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
+                          <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: marked(index) ? 3 : 0, borderColor: p.accent }} />
                         </View>
                         {!it.owned ? (
                           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
@@ -673,7 +714,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         disabled={master || onlyMissing}
                         // The pockets after the last card take the next card of the binder.
                         onPress={() => navigation.navigate('Search', { listId: list.id })}
-                        style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: p.border, alignItems: 'center', justifyContent: 'center' }}
+                        style={{ width: pocketW, aspectRatio: 63 / 88, borderRadius: 6, borderWidth: marked(pi * pockets + pg.length + i) ? 3 : 1.5, borderStyle: marked(pi * pockets + pg.length + i) ? 'solid' : 'dashed', borderColor: marked(pi * pockets + pg.length + i) ? p.accent : p.border, alignItems: 'center', justifyContent: 'center' }}
                       >
                         {!master && !onlyMissing ? <Icon name="plus" size={14} color={p.muted} /> : null}
                       </Pressable>
@@ -683,6 +724,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                 </Animated.View>
                 );
               })}
+              {heldSlot ? (
+                <Animated.View testID="held-pocket" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, zIndex: 10, width: pocketW, opacity: 0.92, transform: [...ghost.getTranslateTransform(), { scale: 1.08 }] }}>
+                  {heldSlot.item ? (
+                    <CardImage card={shownIn(heldSlot)!.item.card} style={{ borderRadius: 6, borderWidth: 2, borderColor: p.accent }} />
+                  ) : (
+                    <View style={{ aspectRatio: 63 / 88, borderRadius: 6, borderWidth: 2, borderColor: p.accent, backgroundColor: p.surface2 }} />
+                  )}
+                </Animated.View>
+              ) : null}
             </View>
           )
         }
