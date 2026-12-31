@@ -1,4 +1,4 @@
-Pokédeck 2.6.0: selo e brilho na própria carta.
+Pokédeck 2.7.0: selo e brilho na própria carta.
 
 - O selo do Prize Pack e o de 30 anos aparecem como o símbolo de verdade, no lugar em que vêm na carta, em vez da etiqueta
 - Foil brilha na ilustração, reverse foil brilha em volta dela, e o foil do Prize Pack tem pontinhos na carta toda
