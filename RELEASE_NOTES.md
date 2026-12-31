@@ -1,6 +1,5 @@
-Pokédeck 3.0.1: energias com o nome da Liga.
+Pokédeck 3.0.2: importação de lista avisa quando o nome não bate com o código.
 
-- "Cotar na Liga" abre a página certa das energias especiais: a loja escreve "Magnetic M Energy", e o app procurava "Magnetic Metal Energy"
-- A cotação automática e a Compra por Lista da Liga usam os mesmos nomes
-- As energias básicas e especiais aparecem em português como na Liga: "Energia M Magnética", "Energia G Crescente", "Energia de Raio"
-- A busca e a importação de listas reconhecem esses nomes
+- "Totodile SVI 049" é o Clauncher: antes ele entrava sem aviso, agora a tela mostra as duas cartas e você escolhe qual entra, ou deixa de fora
+- Nome em português, energia com a letra do tipo e versão da carta (ex, Mega, V) não contam como erro
+- O botão de importar diz para onde a lista vai: coleção, lista de desejos ou troca
