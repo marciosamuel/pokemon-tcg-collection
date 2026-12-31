@@ -1,8 +1,11 @@
-Pokédeck 3.0.0: visual novo.
+Pokédeck 3.1.0: gráficos, gastos e torneios.
 
-- Cada tipo é um lugar: mar, floresta, vulcão, cidade à noite. Eles são a capa dos decks e fichários e o topo das telas
-- Buscar virou uma Poké Bola no meio da barra, e os tipos são cenários para tocar
-- Escolha como ver as cartas: lista, ou de 2 a 5 por linha, na Coleção, na Buscar, no deck, nos Faltantes e no Abrir booster
-- Filtros iguais nessas telas (no deck continuam as abas), com o que está ligado à vista e um botão para limpar
-- Tocar abre e segurar mostra os atalhos em todo lugar. Os três pontos fazem o mesmo que segurar
-- Tirar uma cópia na página da carta e no Abrir booster agora é um botão −, no lugar de segurar
+- Toque em "Gráficos, gastos e torneios", no cartão de valor do Início
+- Valor: quanto a coleção vale ao longo dos dias, por que subiu ou caiu, e as cópias que sobram para pôr em troca de uma vez
+- Gastos: registre compras e vendas e veja o gasto por mês, para onde foi o dinheiro e se deu lucro ou prejuízo
+- Torneios: anote cada rodada e veja com qual deck você vai melhor e quem mais te vence
+- Cartas: o que sai na próxima rotação em cada deck, seus tipos e quanto falta nos fichários
+- Botão Planilha: exporta tudo em um arquivo .xlsx
+- Gastos e torneios entram no backup
+
+O gráfico de valor começa no dia em que você instalou a 2.6.0 ou esta versão, porque antes disso o app não guardava preços.

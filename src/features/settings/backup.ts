@@ -3,6 +3,8 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { initialData, keptCards, useStore, type PersistedData } from '../../store';
 import { useOpenings } from '../openings/store';
+import { useRecords } from '../insights/records';
+import { useHistory } from '../insights/store';
 import { packBackup, readBackup } from './backupFile';
 
 export async function exportBackupZip(): Promise<void> {
@@ -18,7 +20,9 @@ export async function exportBackupZip(): Promise<void> {
   // Prices typed from Liga Pokémon are the person's own data; the ones read from MYP Cards are fetched again.
   const { liga: ligaQuotes, prints: ligaPrints, pages: ligaPages } = useQuotes.getState();
   const { openings } = useOpenings.getState();
-  const bytes = await packBackup(data, { ligaQuotes, ligaPrints, ligaPages, openings });
+  const history = useHistory.getState();
+  const { money, tournaments } = useRecords.getState();
+  const bytes = await packBackup(data, { ligaQuotes, ligaPrints, ligaPages, openings, history, money, tournaments });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
   const file = new File(Paths.cache, `pokedeck-backup-${stamp}.zip`);
   if (file.exists) file.delete();
@@ -40,6 +44,10 @@ export async function importBackupZip(): Promise<string | null> {
   if (parsed.ligaPages) useQuotes.setState({ pages: parsed.ligaPages });
   // A backup made before the openings existed leaves the ones on the phone as they are.
   if (parsed.openings) useOpenings.setState({ openings: parsed.openings });
+  if (parsed.money) useRecords.setState({ money: parsed.money });
+  if (parsed.tournaments) useRecords.setState({ tournaments: parsed.tournaments });
+  // Set after the quotes, whose restored prices would count as news. Without one the history on the phone stays.
+  if (parsed.history) useHistory.setState(parsed.history);
   const owned = Object.values(parsed.data.owned).reduce((a, o) => a + o.qty, 0);
   return `${owned} cartas, ${parsed.data.decks.length} decks e ${parsed.data.lists.length} listas restauradas.`;
 }
