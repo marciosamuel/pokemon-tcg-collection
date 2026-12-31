@@ -268,7 +268,7 @@ export function CollectionScreen() {
   ];
 
   const header = (
-    <View style={{ gap: 14, paddingBottom: 12 }}>
+    <View style={{ gap: 10, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Title>Coleção</Title>

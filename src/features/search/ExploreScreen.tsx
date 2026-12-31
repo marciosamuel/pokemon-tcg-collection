@@ -44,7 +44,7 @@ import { SkeletonGrid } from '../../ui/motion';
 import { SerieTile } from './SerieTile';
 import { SetTile } from './SetTile';
 import { TypeScenes } from './TypeScenes';
-import { ActiveFilters, FilterButton } from '../cards/FilterControls';
+import { ActiveFilterChips, FilterButton } from '../cards/FilterControls';
 import { CardRow } from '../../ui/CardRow';
 import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { SetHits } from './SetHits';
@@ -708,10 +708,19 @@ export function ExploreScreen() {
       ))}
     </View>
   );
+  // With cards on the screen the databases take one chip, and the choice opens from it.
+  const baseChip = (
+    <Chip
+      compact
+      label={chipLabel(CARD_DBS.find((d) => d.id === db) ?? CARD_DBS[0])}
+      accessibilityLabel="Escolher a base de cartas"
+      onPress={() => menu('Base de cartas', CARD_DBS.map((d) => ({ text: d.id === db ? `✓ ${chipLabel(d)}` : chipLabel(d), onPress: () => changeDb(d.id) })))}
+    />
+  );
   const orderChip = (
     <Chip
       compact
-      label={`Ordem: ${ORDERS.find(([k]) => k === order)?.[1]}`}
+      label={`Ordem: ${order === 'owned' ? TERMS.have : ORDERS.find(([k]) => k === order)?.[1]}`}
       accessibilityLabel="Ordenar as cartas"
       onPress={() =>
         menu(
@@ -807,8 +816,8 @@ export function ExploreScreen() {
       {everywhere && !loading && total > results.length ? (
         <Muted style={{ fontSize: 12 }}>
           {readsCards(f)
-            ? `Olhei as ${results.length} cartas mais novas de ${total}. Escolha também tipo, estágio ou Standard, ou digite um nome, para chegar nas outras.`
-            : `Esses filtros acham ${total} cartas. Aqui estão as ${results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.`}
+            ? `Filtro aplicado nas ${results.length} mais novas de ${total}. Escolha também tipo, estágio ou Standard, ou digite um nome.`
+            : `As ${results.length} mais novas de ${total}. Para ver outras, filtre mais ou digite um nome.`}
         </Muted>
       ) : null}
     </>
@@ -817,27 +826,31 @@ export function ExploreScreen() {
   // Building a deck, the top is only what narrows the search: the rest of the screen is for the cards
   // that can go in and for the deck itself.
   const kind = kindOf(filters);
+  const countText = loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`;
   const setTitle = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : '';
   const extras = chosen.filter((c) => (trayOpen ? c.key !== 'std' : !(c.key === 'std' || c.key.startsWith('t:') || (kind && /^(c|tr|e):/.test(c.key)))));
-  const builderHeader = (
+  const kindRow = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
+      <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+      <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
+      {KINDS.map((k) => (
+        <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => setFilters(toggleKind(filters, k.key))} />
+      ))}
+    </ScrollView>
+  );
+  const builderPinned = (
     <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: insets.top + 10, paddingBottom: 10 }}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginLeft: -10 }}>
         <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         <View style={{ flex: 1 }}>{searchField}</View>
         {db === 'en' ? filterButton : null}
       </View>
-      {db === 'en' && !trayOpen ? (
-        <>
-          <TypeBar active={filters.types} onToggle={(t) => setFilters(toggleType(filters, t))} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-            <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
-            <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
-            {KINDS.map((k) => (
-              <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => setFilters(toggleKind(filters, k.key))} />
-            ))}
-          </ScrollView>
-        </>
-      ) : null}
+      {db === 'en' && !trayOpen ? kindRow : null}
+    </View>
+  );
+  const builderScrolled = (
+    <View style={{ gap: 10, paddingBottom: 10 }}>
+      {db === 'en' && !trayOpen ? <TypeBar active={filters.types} onToggle={(t) => setFilters(toggleType(filters, t))} /> : null}
       {(extras.length || own === 'missing') && !browsing ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {own === 'missing' ? <Chip compact label="Faltando  ✕" accessibilityLabel="Remover o filtro Faltando" onPress={() => setOwn('all')} /> : null}
@@ -861,7 +874,8 @@ export function ExploreScreen() {
         </>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Muted style={{ flex: 1 }}>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+          <Muted>{countText}</Muted>
           {everywhere ? (
             <Chip
               compact
@@ -874,6 +888,7 @@ export function ExploreScreen() {
             />
           ) : null}
           {shown.length > 1 ? orderChip : null}
+          </ScrollView>
           <ViewOptions layout={cardLayout} onLayout={setCardLayout} />
         </View>
       )}
@@ -881,70 +896,72 @@ export function ExploreScreen() {
     </View>
   );
 
-  const classicHeader = (
-    <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {picker || canReset ? (
-          <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
-        ) : null}
-        <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque adiciona 1 ao deck. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 na coleção. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
-        </View>
+  const titleText = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar';
+  const hintText = picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque adiciona 1 ao deck. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 na coleção. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.';
+  // Only the search and one row of tools stay on the screen. All the rest goes up with the list,
+  // so that scrolling leaves the space to the cards.
+  const classicPinned = (
+    <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginLeft: picker || canReset ? -10 : 0 }}>
+        {picker || canReset ? <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} /> : null}
+        <View style={{ flex: 1 }}>{searchField}</View>
+        {db === 'en' ? filterButton : null}
       </View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          {searchField}
+      {!browsing ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1, marginLeft: -20 }} contentContainerStyle={{ gap: 8, paddingLeft: 20, alignItems: 'center' }}>
+            {/* What is switched on comes first: a tap takes one filter away, or all of them. */}
+            <ActiveFilterChips items={chosen.map((c) => ({ key: c.key, label: c.label, dot: c.dot, onRemove: () => setFilters(c.without) }))} onClear={() => setFilters(noCardFilters)} />
+            {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
+            <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+            <Chip compact label={TERMS.missing} color="pink" active={own === 'missing'} onPress={() => setOwn(own === 'missing' ? 'all' : 'missing')} />
+            {shown.length > 1 ? orderChip : null}
+            {inSet ? null : baseChip}
+          </ScrollView>
+          <ViewOptions layout={cardLayout} onLayout={setCardLayout} />
         </View>
-        {db === 'en' ? (
-          filterButton
-        ) : null}
-      </View>
+      ) : null}
+    </View>
+  );
+  const classicScrolled = (
+    <View style={{ gap: 12, paddingBottom: 12 }}>
+      {(browsing ? !!openSerie : inSet) || picker ? (
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Title>{titleText}</Title>
+            </View>
+            {browsing ? null : <Muted>{countText}</Muted>}
+          </View>
+          <Muted>{hintText}</Muted>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Muted style={{ flex: 1 }}>{hintText}</Muted>
+          {browsing ? null : <Muted>{countText}</Muted>}
+        </View>
+      )}
+      {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
       {db === 'en' ? (
         // Before anything is asked for, the types are places to walk into; after that, one row of buttons.
         browsing && !picker && !openSerie ? <TypeScenes onPick={(t) => setFilters({ ...filters, types: [t] })} /> : <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       ) : null}
-      {/* What is switched on stays in sight: a tap takes one filter away, or all of them. */}
-      <ActiveFilters items={chosen.map((c) => ({ key: c.key, label: c.label, dot: c.dot, onRemove: () => setFilters(c.without) }))} onClear={() => setFilters(noCardFilters)} />
-      {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
-      {!inSet ? (
-        bases
-      ) : null}
-      {!inSet && !hits.length ? (
-        <Muted style={{ fontSize: 12 }}>
-          {db !== 'en' ? 'Busque pelo nome em inglês, no idioma da carta ou pelo código (SV9 001). ' : ''}A numeração do canto da carta (121/103) acha a carta em qualquer idioma, em todas as bases.
-        </Muted>
+      {browsing ? (
+        <>
+          {bases}
+          <Muted style={{ fontSize: 12 }}>
+            {db !== 'en' ? 'Busque pelo nome em inglês, no idioma da carta ou pelo código (SV9 001). ' : ''}A numeração do canto da carta (121/103) acha a carta em qualquer idioma, em todas as bases.
+          </Muted>
+        </>
       ) : null}
       {notes}
-      {!browsing ? (
-        <View style={{ gap: 10 }}>
-          {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
-            <Chip label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn('have')} />
-            <Chip label={TERMS.missing} color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
-            <View style={{ flex: 1 }} />
-            <Muted>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
-          </View>
-          {shown.length > 1 || !picker ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              {shown.length > 1 ? (
-                orderChip
-              ) : null}
-              <View style={{ flex: 1 }} />
-              <ViewOptions layout={cardLayout} onLayout={setCardLayout} />
-              {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
-            </View>
-          ) : null}
-          {status}
-        </View>
-      ) : (
-        heading
-      )}
+      {browsing ? heading : status}
     </View>
   );
 
-  const header = deckId && deck ? builderHeader : classicHeader;
+  const building = !!(deckId && deck);
+  const pinned = building ? builderPinned : classicPinned;
+  const scrolled = building ? builderScrolled : classicScrolled;
 
   // One list is on the screen at a time (series, expansions or cards): the button serves whichever it is.
   const listRef = useRef<FlatList<any>>(null);
@@ -996,12 +1013,13 @@ export function ExploreScreen() {
   if (browsing && allSeries && !openSerie) {
     return (
       <Screen>
-        {header}
+        {pinned}
         {filterSheet}
         <FlatList
           key={`series-${seriesLayout}`}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
+          ListHeaderComponent={scrolled}
           data={allSeries}
           numColumns={seriesLayout === 'grid' ? 2 : 1}
           columnWrapperStyle={seriesLayout === 'grid' ? { gap: 12 } : undefined}
@@ -1021,7 +1039,7 @@ export function ExploreScreen() {
   if (browsing) {
     return (
       <Screen>
-        {header}
+        {pinned}
         {filterSheet}
         <FlatList
           key={`sets-${setsLayout}`}
@@ -1030,6 +1048,7 @@ export function ExploreScreen() {
           scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
+          ListHeaderComponent={scrolled}
           data={openSerie ? openSerie.sets : [...sets, ...prize]}
           numColumns={setsLayout === 'grid' ? 2 : 1}
           columnWrapperStyle={setsLayout === 'grid' ? { gap: 12 } : undefined}
@@ -1069,7 +1088,7 @@ export function ExploreScreen() {
 
   return (
     <Screen>
-      {header}
+      {pinned}
       {filterSheet}
       {ask?.state === 'reading' ? <LigaNames print={ask.print} onDone={onLiga} /> : null}
       <CardGrid
@@ -1079,6 +1098,7 @@ export function ExploreScreen() {
         scrollEventThrottle={top.scrollEventThrottle}
         style={{ flex: 1 }}
         contentContainerStyle={pad}
+        ListHeaderComponent={scrolled}
         data={shown}
         columns={asList ? 1 : columns}
         gap={asList ? 8 : gap}
@@ -1185,6 +1205,7 @@ export function ExploreScreen() {
                 dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
+                cornerTaken={!!(inDeck && deckId)}
                 // Building a deck, what matters is what a ready deck already holds.
                 inUse={deckId ? held.get(item.id) : inUse.get(item.id)}
                 onPressCard={pressCard}

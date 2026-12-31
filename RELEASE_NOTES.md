@@ -8,3 +8,4 @@ Pokédeck 3.0.0: visual novo.
 - Tirar uma cópia na página da carta e no Abrir booster agora é um botão −, no lugar de segurar
 - Palavras mais claras: Tenho agora é Na coleção, Quero é Lista de desejos, e os textos do app foram revistos
 - Logo e ícone novos
+- Mais espaço para as cartas: na Buscar, só a busca e uma linha de filtros ficam fixas, e o resto sobe ao rolar

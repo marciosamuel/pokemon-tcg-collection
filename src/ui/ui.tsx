@@ -523,7 +523,10 @@ export function CardTile({
   note,
   ownedLabel,
   inUse,
+  cornerTaken,
 }: {
+  /** The screen draws a button on the top left corner of the picture: the marks go under it. */
+  cornerTaken?: boolean;
   /** Copies of the card in the decks: held by ready ones, and the most a deck being tested asks for. */
   inUse?: { ready: number; test: number };
   card: Card;
@@ -566,7 +569,7 @@ export function CardTile({
       style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
-        <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
+        <View style={{ position: 'absolute', top: cornerTaken ? 38 : 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {endless || owned ? <Marker short={short} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker short={short} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}

@@ -425,7 +425,7 @@ await step('09e-chinese-card', async () => {
   await seen('Chinesa · Terastal Gathering').waitFor(); await seen('1 carta').waitFor();
   await seen('Numeração 018/208  ✕').waitFor(); await shot('09e-chinese-numbering');
   // The same from the international tab: the card still goes in as Chinese, with its numbering.
-  await tapSeen('Português · internacional'); await seen('Delta Reign').waitFor();
+  await page.getByLabel('Escolher a base de cartas').filter({ visible: true }).last().click(); await page.waitForTimeout(400); await tapSeen('Português · internacional'); await page.waitForTimeout(400); await seen('Delta Reign').waitFor();
   await input.fill('018/208');
   await seen('Chinesa · Terastal Gathering').waitFor(); await seen('Numeração 018/208  ✕').waitFor();
   await shot('09e-chinese-from-international'); await page.waitForTimeout(400);

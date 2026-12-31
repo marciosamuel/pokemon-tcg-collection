@@ -26,12 +26,12 @@ export function FilterButton({ count, label = 'Filtrar', onPress }: { count: num
 
 export type ActiveFilter = { key: string; label: string; dot?: string; onRemove: () => void };
 
-/** What is on, in one row under the search: a tap takes one off, and the first pill takes all. Nothing is drawn while nothing is on. */
-export function ActiveFilters({ items, onClear }: { items: ActiveFilter[]; onClear: () => void }) {
+/** What is on: a tap takes one off, and the first pill takes all. Nothing is drawn while nothing is on. */
+export function ActiveFilterChips({ items, onClear }: { items: ActiveFilter[]; onClear: () => void }) {
   const p = usePalette();
   if (!items.length) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+    <>
       <Pressable accessibilityRole="button" accessibilityLabel="Limpar os filtros" onPress={onClear} hitSlop={6} style={({ pressed }) => ({ minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: p.accent, opacity: pressed ? 0.7 : 1 })}>
         <Text style={{ fontSize: 13, fontWeight: '700', color: p.onAccent }}>Limpar</Text>
       </Pressable>
@@ -51,6 +51,16 @@ export function ActiveFilters({ items, onClear }: { items: ActiveFilter[]; onCle
           </Pressable>
         );
       })}
+    </>
+  );
+}
+
+/** The same pills in a row of their own under the search. */
+export function ActiveFilters(props: { items: ActiveFilter[]; onClear: () => void }) {
+  if (!props.items.length) return null;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+      <ActiveFilterChips {...props} />
     </ScrollView>
   );
 }
