@@ -9,6 +9,8 @@ import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { CoverBack, Scene } from '../../ui/Scene';
+import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
+import { useScrollTop } from '../../ui/ScrollTop';
 import { Logo, Wordmark } from '../../ui/Logo';
 import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -378,6 +380,7 @@ export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
+  const clock = useScrollTop(COVER_GONE);
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
@@ -478,7 +481,8 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <CoverStatusBar ink={headerInk} gone={clock.far} />
+      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
           {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -14,6 +14,8 @@ import { inStandard } from './cardFilters';
 import { Icon } from '../../ui/Icon';
 import { ColorGradient } from '../../ui/Gradient';
 import { Scene } from '../../ui/Scene';
+import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
+import { useScrollTop } from '../../ui/ScrollTop';
 import { sceneOf } from '../../ui/scenes';
 import { alert, menu, toast } from '../../ui/Dialog';
 import { haptic } from './quickMenu';
@@ -183,6 +185,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const [zoom, setZoom] = useState(false);
   const landing = useLanding(cardId, card);
   const insets = useSafeAreaInsets();
+  const clock = useScrollTop(COVER_GONE);
   const { width } = useWindowDimensions();
 
   useEffect(() => {
@@ -493,7 +496,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   return (
     <View ref={landing.root} collapsable={false} style={{ flex: 1, backgroundColor: p.bg }}>
-    <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+    <CoverStatusBar ink={onTint} gone={clock.far} />
+    <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 60 }}>
       <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
         {scene ? <Scene scene={scene} scrim /> : <ColorGradient color={tint} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
