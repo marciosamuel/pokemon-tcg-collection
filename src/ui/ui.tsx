@@ -24,7 +24,7 @@ import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
-import { stampShort } from '../features/cards/stamps';
+import { stampInPicture, stampShort } from '../features/cards/stamps';
 import { FoilSheen, SymbolMark, printSymbol } from './PrintMarks';
 import { EnergyPattern } from './EnergyPattern';
 import { SurfaceGradient } from './Gradient';
@@ -387,7 +387,7 @@ export function CardImage({
         />
       ) : null}
       {src && card.foil ? <FoilSheen foil={card.foil} symbol={symbol} energy={card.category === 'Energy'} /> : null}
-      {src && src !== own && symbol ? <SymbolMark symbol={symbol} energy={card.category === 'Energy'} /> : null}
+      {src && src !== own && symbol && !stampInPicture(card) ? <SymbolMark symbol={symbol} energy={card.category === 'Energy'} /> : null}
       {src && words && width ? <StampMark mark={words} width={width} /> : null}
       {src ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd && (() => onLoadEnd(false))}>

@@ -1,6 +1,4 @@
-Pokédeck 2.11.0: cotação automática.
+Pokédeck 2.11.2: dois ajustes nas cartas com selo.
 
-- O app atualiza sozinho os preços da Liga, até 60 cartas por vez e no máximo duas vezes por dia: primeiro as sem preço, depois as antigas de maior valor
-- A cotação continua enquanto você usa outras telas, minimiza o app ou bloqueia o celular, com uma notificação que mostra o andamento
-- Quando a Liga pede a verificação, chega uma notificação; toque nela, passe pela verificação e a cotação continua
-- Para desligar: Ajustes, Cotação automática
+- As cartas da Celebração de 30 Anos não ganham mais um segundo selo por cima do que a figura já traz
+- Com uma expansão aberta, as cartas de Prize Pack não aparecem mais; elas continuam nas expansões Prize Pack e na busca por nome ou número

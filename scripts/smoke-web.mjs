@@ -1283,8 +1283,8 @@ await step('31-finishes', async () => {
   if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
-  await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints of the cards are beside them too: Umbreon, Sableye and the two of Absol.
-  await seen('19 versões').waitFor(); await seen('Prize Pack 8 · Foil').waitFor();
+  await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints have expansions of their own, so this one leaves them out.
+  await seen('15 versões').waitFor(); if (await seen('Prize Pack', false).count()) throw new Error('Prize Pack inside the expansion');
   await shot('31-reverse-tile');
   // Marking fast: a tap on the reverse foil counts that print.
   await tapSeen('Marcar rápido'); await seen('Reverse foil').click(); await seen('Sableye: tenho 1').waitFor();
