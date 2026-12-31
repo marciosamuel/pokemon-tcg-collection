@@ -1979,6 +1979,48 @@ await step('56-insights', async () => {
 });
 
 
+await step('57-drive', async () => {
+  // A Drive made up here: the app connects, sends a copy by a tap, and restores it over a later change.
+  const files = [];
+  let expired = false;
+  await page.addInitScript(() => { globalThis.__DRIVE_TOKEN__ = () => 'k'; });
+  await page.route('https://www.googleapis.com/**', (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'location' };
+    const say = (body, more) => route.fulfill({ status: 200, contentType: 'application/json', headers: { ...headers, ...more }, body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (expired) return route.fulfill({ status: 401, headers, body: '{}' });
+    const add = (f) => { files.push({ id: `f${files.length}`, createdTime: new Date().toISOString(), ...f }); return say({ id: files.at(-1).id }); };
+    if (u.pathname.startsWith('/upload')) return say({}, { location: `https://www.googleapis.com/session?m=${encodeURIComponent(req.postData())}` });
+    if (u.pathname === '/session') return add({ ...JSON.parse(u.searchParams.get('m')), bytes: req.postDataBuffer() });
+    if (u.pathname.endsWith('/about')) return say({ user: { emailAddress: 'ash@example.com' } });
+    if (req.method() === 'POST') return add(JSON.parse(req.postData()));
+    const kind = u.searchParams.get('q')?.match(/value='(\w+)'/)[1];
+    if (kind) return say({ files: files.filter((f) => f.appProperties.pokedeck === kind).reverse().map(({ bytes, ...f }) => f) });
+    return route.fulfill({ status: 200, headers, body: files.find((f) => u.pathname.endsWith(`/${f.id}`)).bytes });
+  });
+  const decks = () => page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.map((d) => d.name));
+  await page.goto('http://localhost:8099/settings'); await seen('Conectar ao Google Drive').click();
+  await seen('Copiar agora').waitFor(); await shot('57-connected');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); s.state.decks = [{ id: 'dd', name: 'Do Drive', cards: [], createdAt: 1, updatedAt: 1 }]; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
+  await page.reload(); await seen('Copiar agora').click(); await seen('Cópia guardada no Drive.').waitFor();
+  if (files.filter((f) => f.appProperties.pokedeck === 'backup').length !== 1) throw new Error('one copy was expected');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); s.state.decks = [{ id: 'dx', name: 'Depois', cards: [], createdAt: 1, updatedAt: 1 }]; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
+  await page.reload(); await seen('Ver cópias').click();
+  await seen('Cópias no Google Drive').waitFor(); await shot('57-copies');
+  await page.getByText(/1 deck · Navegador/).first().click(); await seen('Restaurar esta cópia?').waitFor(); await shot('57-confirm');
+  await tapSeen('Restaurar'); await seen('Cópia restaurada').waitFor(); await tapSeen('OK');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.some((d) => d.name === 'Do Drive'));
+  if ((await decks()).includes('Depois')) throw new Error('the copy did not take the place of what was there');
+  // What was on the phone went to the Drive before the exchange.
+  if (files.filter((f) => f.appProperties.pokedeck === 'backup').length !== 2) throw new Error('the phone was not copied before the restore');
+  expired = true;
+  await seen('Copiar agora').click(); await seen('Não foi possível copiar').waitFor(); await tapSeen('OK');
+  await seen('Conectar de novo').waitFor(); await shot('57-expired');
+  expired = false;
+});
+
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();
 server.close();

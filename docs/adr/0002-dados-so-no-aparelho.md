@@ -1,6 +1,6 @@
 # 0002. Dados só no aparelho, com backup em ZIP
 
-- Estado: Aceito (10/12/2026)
+- Estado: Aceito (10/12/2026). O [0022](0022-backup-no-google-drive.md) acrescenta uma cópia automática no Google Drive de quem quiser
 
 ## Contexto
 

@@ -36,6 +36,7 @@ src/features/
   decks/                decks, faltantes, regras, lista de torneio
   binders/              fichários e capas
   quotes/               cotação da Liga
+  cloud/                backup automático no Google Drive
   share/  proxy/  import/  openings/  settings/
 scripts/                testes de lógica (tsx) e teste de tela no navegador (Playwright)
 ```
@@ -65,6 +66,7 @@ Tamanho: cerca de 490 KB de código em `src/`. As maiores telas são `ExploreScr
 | `useOpenings` | `pokedeck-openings-v1` | aberturas |
 | `useHistory` | `pokedeck-history-v1` | preços que cada carta já teve e o valor da coleção por dia (`features/insights`) |
 | `useRecords` | `pokedeck-records-v1` | gastos, vendas e torneios que a pessoa registrou (`features/insights`) |
+| `useCloud` | `pokedeck-cloud-v1` | se o backup no Drive está ligado, a conta, a última cópia e o último erro (`features/cloud`); não entra no backup |
 | `useLocal` | não grava | nomes no idioma da tela, lidos da TCGdex |
 
 No Android cada store vai para dois arquivos alternados em `Paths.document` (`<nome>.a.json` e `<nome>.b.json`), com um contador na primeira linha. A gravação espera 300 ms depois da última mudança e é forçada quando o app sai da frente. Falha de gravação abre um aviso com "Guardar backup agora". Na web o teste usa AsyncStorage.

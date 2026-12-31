@@ -174,6 +174,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Idioma em que as cartas aparecem e idioma padrão das cópias.
 - Mensagens do WhatsApp para procurar, trocar e vender.
 - Backup em ZIP (exportar e restaurar), com a hora da última gravação.
+- Backup automático no Google Drive (3.2.0, `features/cloud`): conectar a conta, cópia sozinha depois de mudanças (no máximo a cada 30 minutos) e ao sair do app, copiar agora, escolher uma cópia para restaurar e desligar. Um aviso aparece se ele ficar três dias parado.
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
 ## 16. Regras que valem em todo o app

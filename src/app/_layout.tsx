@@ -15,6 +15,8 @@ import { useStore } from '../store';
 import { movedFromOldStorage, onSaveError } from '../store/storage';
 import { splitFoilCopies } from '../features/cards/finishes';
 import { strayPrints } from '../features/cards/prints';
+import { keepInDrive } from '../features/cloud/cloudBackup';
+import { navigation } from '../navigation';
 import { exportBackupZip } from '../features/settings/backup';
 import { strayIds } from '../features/collection/recover';
 import { withTradeBinder } from '../features/binders/tradeBinder';
@@ -85,6 +87,16 @@ export default function RootLayout() {
     return () => offs.forEach((off) => off());
   }, []);
   useEffect(() => keepHistory(), []);
+  useEffect(
+    () =>
+      keepInDrive((why) =>
+        alert('O backup no Drive está parado', `${why} As mudanças dos últimos dias estão só neste aparelho.`, [
+          { text: 'Abrir os ajustes', onPress: () => navigation.navigate('Settings') },
+          { text: 'Depois', style: 'cancel' },
+        ]),
+      ),
+    [],
+  );
   useEffect(() => {
     // The color behind the screens shows while one fades into the other: in the light theme it was still dark.
     void SystemUI.setBackgroundColorAsync(p.bg).catch(() => undefined);
