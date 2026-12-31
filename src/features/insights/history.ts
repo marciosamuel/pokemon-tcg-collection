@@ -15,18 +15,26 @@ export type ValuePoint = {
   /** Copies owned, and how many of them have a price. */
   copies: number;
   priced: number;
-  /** Running totals of `History.moved` and `History.fixed` on that day. */
+  /** Running totals of `History.moved`, `History.fixed` and `History.found` on that day. */
   moved: number;
   fixed: number;
+  found: number;
 };
 
 export type History = {
+  /** When the history began; 0 while it did not. */
+  since: number;
   prices: Record<string, PricePoint[]>;
   days: ValuePoint[];
   /** How much the market moved the value of the copies owned, since the history began. */
   moved: number;
   /** The same, for changes with an estimate on either side: they may be a better reading and not the market. */
   fixed: number;
+  /**
+   * Value of the cards that were in the collection before the history and got their first price
+   * after it: the total grows by it, but the collection did not.
+   */
+  found: number;
 };
 
 export type Quote = { brl: number; at: number; about: boolean };
@@ -36,7 +44,7 @@ export const MAX_POINTS = 60;
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
-export const emptyHistory = (): History => ({ prices: {}, days: [], moved: 0, fixed: 0 });
+export const emptyHistory = (): History => ({ since: 0, prices: {}, days: [], moved: 0, fixed: 0, found: 0 });
 
 /** The date on the phone's own calendar. */
 export function dayOf(at: number): string {
@@ -61,10 +69,13 @@ export function withPrice(points: PricePoint[] | undefined, q: Quote): PricePoin
   return [...(sameDay ? had.slice(0, -1) : had), point].slice(-MAX_POINTS);
 }
 
-/** The history after new readings; `qty` says how many copies of a card are owned. The same object comes back when nothing changed. */
-export function withQuotes(h: History, quotes: [cardId: string, q: Quote][], qty: (cardId: string) => number): History {
+/**
+ * The history after new readings. `qty` says how many copies of a card are owned and `addedAt` when
+ * the card came into the collection. The same object comes back when nothing changed.
+ */
+export function withQuotes(h: History, quotes: [cardId: string, q: Quote][], qty: (cardId: string) => number, addedAt: (cardId: string) => number): History {
   let prices = h.prices;
-  let { moved, fixed } = h;
+  let { moved, fixed, found } = h;
   for (const [id, q] of quotes) {
     const had = h.prices[id];
     const next = withPrice(had, q);
@@ -72,12 +83,15 @@ export function withQuotes(h: History, quotes: [cardId: string, q: Quote][], qty
     if (prices === h.prices) prices = { ...prices };
     prices[id] = next;
     const last = had?.[had.length - 1];
-    if (!last) continue;
+    if (!last) {
+      if (h.since && addedAt(id) < h.since) found += q.brl * qty(id);
+      continue;
+    }
     const change = (q.brl - last[1]) * qty(id);
     if (last[2] || q.about) fixed += change;
     else moved += change;
   }
-  return prices === h.prices ? h : { ...h, prices, moved: round(moved), fixed: round(fixed) };
+  return prices === h.prices ? h : { ...h, prices, moved: round(moved), fixed: round(fixed), found: round(found) };
 }
 
 /** The history with the collection as it is now under today's date. */
@@ -96,12 +110,12 @@ export function withDay(h: History, at: number, owned: { cardId: string; qty: nu
   const last = h.days[h.days.length - 1];
   // An empty collection on the first day says nothing yet.
   if (!copies && !last) return h;
-  const point: ValuePoint = { day: dayOf(at), value: round(value), copies, priced, moved: h.moved, fixed: h.fixed };
+  const point: ValuePoint = { day: dayOf(at), value: round(value), copies, priced, moved: h.moved, fixed: h.fixed, found: h.found };
   if (last && last.day === point.day) {
     const same = (Object.keys(point) as (keyof ValuePoint)[]).every((k) => point[k] === last[k]);
     return same ? h : { ...h, days: [...h.days.slice(0, -1), point] };
   }
   // The clock of the phone went back: the days stay in order.
   if (last && last.day > point.day) return h;
-  return { ...h, days: [...h.days, point] };
+  return { ...h, since: h.since || at, days: [...h.days, point] };
 }

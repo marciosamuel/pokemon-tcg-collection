@@ -27,22 +27,26 @@ for (let i = 1; i <= MAX_POINTS + 5; i++) many = withPrice(many, q(i, at(i)));
 eq('the oldest prices leave', [many.length, many[0][1]], [MAX_POINTS, 6]);
 
 const qty = (id: string) => ({ a: 2, b: 1 })[id] ?? 0;
-const h1 = withQuotes(emptyHistory(), [['a', q(10, at(1))], ['b', q(5, at(1), true)]], qty);
+const old = (id: string) => (id === 'n' ? at(9) : 0);
+const h1 = withQuotes(emptyHistory(), [['a', q(10, at(1))], ['b', q(5, at(1), true)]], qty, old);
 eq('a first price moves nothing', [h1.moved, h1.fixed], [0, 0]);
-const h2 = withQuotes(h1, [['a', q(12.5, at(2))], ['b', q(9, at(2))], ['c', q(3, at(2))]], qty);
+const h2 = withQuotes(h1, [['a', q(12.5, at(2))], ['b', q(9, at(2))], ['c', q(3, at(2))]], qty, old);
 eq('the market counts every copy, an estimate apart', [h2.moved, h2.fixed], [5, 4]);
 eq('the earlier history is left as it was', h1.prices.a.length, 1);
-eq('nothing new, same history', withQuotes(h2, [['a', q(12.5, at(3))]], qty) === h2, true);
-eq('a card not owned moves nothing', withQuotes(h2, [['c', q(30, at(3))]], qty).moved, 5);
+eq('nothing new, same history', withQuotes(h2, [['a', q(12.5, at(3))]], qty, old) === h2, true);
+eq('a card not owned moves nothing', withQuotes(h2, [['c', q(30, at(3))]], qty, old).moved, 5);
 
 const owned = [{ cardId: 'a', qty: 2 }, { cardId: 'x', qty: 3 }, { cardId: 'b', qty: 0 }];
 const price = (id: string) => ({ a: 12.5, b: 9 })[id];
 const d1 = withDay(h2, at(2), owned, price);
-eq('the day', d1.days, [{ day: '2026-12-02', value: 25, copies: 5, priced: 2, moved: 5, fixed: 4 }]);
+eq('the day', d1.days, [{ day: '2026-12-02', value: 25, copies: 5, priced: 2, moved: 5, fixed: 4, found: 0 }]);
 eq('nothing changed, same history', withDay(d1, at(2, 20), owned, price) === d1, true);
 eq('the day is brought up to date', withDay(d1, at(2, 20), [{ cardId: 'a', qty: 1 }], price).days.map((d) => d.value), [12.5]);
 eq('the next day joins', withDay(d1, at(3), owned, price).days.length, 2);
 eq('the clock went back', withDay(d1, at(1), owned, price) === d1, true);
+const f = withQuotes(d1, [['x', q(4, at(3))], ['n', q(7, at(9))]], () => 3, old);
+eq('the first price of a card that was there is not growth; of a new card it is', f.found, 12);
+eq('when it began', d1.since, at(2));
 eq('nothing to say of an empty start', withDay(emptyHistory(), at(1), [], price).days, []);
 
 if (failed) process.exit(1);
