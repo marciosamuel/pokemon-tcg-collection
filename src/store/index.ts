@@ -5,6 +5,7 @@ import { once } from '../lib/once';
 import { useOnScreen } from './onScreen';
 import { lazyStorage } from './storage';
 import { addsNothing } from './cardMerge';
+import { isAutomatic, withTradeBinder } from '../features/binders/tradeBinder';
 import { baseId, foldPrints, ownedPrints, swapPrints, withPrintQty } from '../features/decks/deckPrints';
 import { plainPrint } from '../features/cards/stamps';
 import { isReady } from '../features/decks/deckState';
@@ -183,10 +184,10 @@ const store = createStore<Store>()(
           if (!list) return s;
           const keep = new Set(order.filter((id) => !id.startsWith('blank:')));
           // The stand-ins of the pockets that are gone go with them.
-          const temps = list.temps && list.kind !== 'master' ? Object.fromEntries(Object.entries(list.temps).filter(([id]) => keep.has(id))) : list.temps;
+          const temps = list.temps && !isAutomatic(list) ? Object.fromEntries(Object.entries(list.temps).filter(([id]) => keep.has(id))) : list.temps;
           const lists = s.lists.map((l) => (l.id === listId ? { ...l, sort: 'custom' as const, order, temps } : l));
-          // A master set always shows the whole expansion: only the order changes.
-          if (list.kind === 'master') return { lists };
+          // A master set always shows the whole expansion, and the trade binder what is offered: only the order changes.
+          if (isAutomatic(list)) return { lists };
           const states = { ...s.states };
           for (const [id, st] of Object.entries(states)) {
             if (st.lists.includes(listId) && !keep.has(id)) states[id] = { ...st, lists: st.lists.filter((l) => l !== listId) };
@@ -270,7 +271,7 @@ const store = createStore<Store>()(
 
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
-      replaceAll: (data) => set(() => ({ ...initialData(), ...data })),
+      replaceAll: (data) => set(() => withTradeBinder({ ...initialData(), ...data })),
     }),
     {
       name: 'pokedeck-store-v1',

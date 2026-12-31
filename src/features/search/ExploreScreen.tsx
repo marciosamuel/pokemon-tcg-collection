@@ -98,6 +98,8 @@ export function ExploreScreen() {
   const slot = route.params?.slot;
   const tempFor = route.params?.tempFor;
   const picker = !!deckId || !!listId;
+  // The trade binder has no list of its own: a card goes into it by having a copy offered.
+  const toTrade = useStore((s) => !!listId && s.lists.find((l) => l.id === listId)?.kind === 'trade');
   const [query, setQuery] = useState(route.params?.initial ?? '');
   const [results, setResults] = useState<Card[]>([]);
   const [loading, setLoading] = useState(false);
@@ -659,6 +661,14 @@ export function ExploreScreen() {
       useStore.getState().arrangeList(listId, order);
       toast(`${localName(c)} no bolso`);
       nav.goBack();
+    } else if (listId && toTrade) {
+      keepPrint(c);
+      useStore.getState().upsertCards([c]);
+      // A copy at hand is the one offered; with none left, the card in the binder is one more in the collection.
+      const free = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > o.trade);
+      const offered = (idx.get(c.id)?.trade ?? 0) + 1;
+      useStore.getState().addTrade(c.id, free?.lang ?? langOf(c) ?? defaultLang, 1);
+      toast(`${localName(c)}: ${offered} para troca${free ? '' : ', também na coleção'}`);
     } else if (listId) {
       const on = !states[c.id]?.lists.includes(listId);
       useStore.getState().toggleList(c.id, listId, on);
@@ -1000,8 +1010,8 @@ export function ExploreScreen() {
     </View>
   );
 
-  const titleText = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar';
-  const hintText = picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque adiciona 1 ao deck. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 na coleção. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.';
+  const titleText = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : toTrade ? 'Adicionar para troca' : 'Adicionar ao fichário') : 'Buscar';
+  const hintText = picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque adiciona 1 ao deck. Segure para os atalhos.' : toTrade ? 'Toque adiciona 1 cópia para troca. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 na coleção. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.';
   // Only the search and one row of tools stay on the screen. All the rest goes up with the list,
   // so that scrolling leaves the space to the cards.
   const classicPinned = (

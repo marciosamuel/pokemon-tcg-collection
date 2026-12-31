@@ -295,7 +295,8 @@ export function CollectionScreen() {
         <Chip label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
         <Chip label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
         <Chip label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
-        {lists.map((l) => (
+        {/* The trade binder is the "Troca e venda" view itself. */}
+        {lists.filter((l) => l.kind !== 'trade').map((l) => (
           <Chip
             key={l.id}
             label={l.name}

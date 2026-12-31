@@ -111,6 +111,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Tocar em bolso vago abre a busca para aquele bolso.
 - Só as que faltam, faltantes para a lista de desejos, pedir as que faltam, proxy das que faltam.
 - Copiar a lista do fichário e importar lista para ele.
+- Fichário automático de troca e venda (2.10.0, `kind: 'trade'`, `tradeBinder.ts`): tem as cartas com cópias para troca ou venda, sem lista própria. É criado uma vez, 4x3 e verde; excluído, não volta sozinho. Mostra preço e cópias em cada bolso e o total pedido, envia a lista de troca ou de venda na ordem dos bolsos e preenche preços vazios com a cotação. Segurar um bolso: "Troquei ou vendi 1" e "Remover da troca", com desfazer. A ordem dos bolsos pode ser organizada; as cartas novas entram no fim.
 
 ## 9. Importar (`ImportScreen`, `parseList.ts`, `resolve.ts`, `listFile.ts`)
 
