@@ -16,6 +16,9 @@ const sets = [
   { id: 'me05', name: 'Delta Reign', code: 'DLR', cards: [['60', 'Inkay'], ['62', 'Sableye'], ['70', 'Alolan Meowth'], ['71', 'Magnetic Metal Energy']] },
   { id: 'xy1', name: 'XY', code: 'XY', cards: [['2', 'M Venusaur-EX']] },
   { id: 'xy10', name: 'Fates Collide', code: 'FCO', cards: [['55', 'Umbreon-EX']] },
+  // As in the database: the side set has the code of the main one and numbers of its own from 1.
+  { id: '30th', name: '30th Celebration', code: '30C', cards: [['020', 'Palkia'], ['023', 'Pikachu'], ['024', 'Pikachu'], ['31', 'Pikachu']] },
+  { id: '30th-c', name: '30th Celebration: Classic Collection', code: '30C', cards: [['001', 'Pikachu'], ['022', 'Palkia'], ['023', 'M Gardevoir EX'], ['024', 'Shining Celebi']] },
   { id: 'g1', name: 'Another set', code: 'AAA', cards: [['55', 'Umbreon-EX']] },
 ];
 const briefs = (s: (typeof sets)[number]) => s.cards.map(([n, name]) => ({ id: `${s.id}-${n}`, localId: n, name }));
@@ -94,6 +97,14 @@ async function main() {
   eq('left out', choose(swap, null).card, null);
   const fine = await lines('1 Meowth de Alola DLR 70\n1 Meowth DLR 70\n1 Magnetic M Energy DLR 71\n1 Energia M Magnética DLR 71\n1 Venusaur EX XY 2');
   eq('names that are only written another way', fine.map((r) => [r.card?.id, !!r.mismatch]), [['me05-70', false], ['me05-70', false], ['me05-71', false], ['me05-71', false], ['xy1-2', false]]);
+
+  // 30th Celebration: "CC" is the Classic Collection, and a plain number is the main set, which here is seen last.
+  const cards = await lines('1 Pikachu 30C 23\n1 Pikachu 30C 024\n1 Pikachu 30C 31\n1 Pikachu 30C CC1\n1 Shining Celebi 30C CC6\n1 Palkia 30C 20\n1 Palkia LV.X 30C CC12');
+  eq('30C with and without CC', cards.map((r) => `${r.card?.id} ${r.card?.setCode} ${r.card?.number}${r.mismatch ? ' !' : ''}`), [
+    '30th-023 30C 023', '30th-024 30C 024', '30th-31 30C 31', '30th-c-001 30C CC1', '30th-c-024 30C CC6', '30th-020 30C 020', '30th-c-022 30C CC12',
+  ]);
+  const [off] = await lines('1 Pikachu 30C 20');
+  eq('the card of the name goes by its own number', [off.card?.id, off.mismatch?.byName?.card.id, off.mismatch?.byName?.card.number], ['30th-020', '30th-023', '023']);
 
   const pairs = (list: [string, string][]) => list.filter(([a, b]) => namesAgree(a, b)).map(([a]) => a);
   const same: [string, string][] = [

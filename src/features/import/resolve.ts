@@ -69,7 +69,9 @@ export const choose = (r: Resolved, choice: Candidate | null): Resolved => ({ ..
 /** Checks the card found by the code against the name of the line, and looks for the card of that name when they differ. */
 async function checkName(line: ParsedLine, name: string, card: Card): Promise<Resolved['mismatch']> {
   if (namesAgree(name, card.name)) return undefined;
-  const same = (await searchByName(name).catch(() => [])).find((b) => normName(b.name) === normName(name));
+  const named = (await searchByName(name).catch(() => [])).filter((b) => normName(b.name) === normName(name));
+  // A wrong digit is the likely slip, so a card of the same set goes before the newest one.
+  const same = named.find((b) => setIdFromCardId(b.id) === card.setId) ?? named[0];
   if (!same && (await isTranslatedName(line.name, card))) return undefined;
   return { byCode: { card }, ...(same ? { byName: { card: await cardFromBrief(same) } } : null) };
 }
