@@ -525,7 +525,8 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
   return (
     <Screen>
       <CoverStatusBar ink="#FFFFFF" gone={clock.far} />
-      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      {/* The panels with fields are opened from inside this list. Without "handled" here the first tap on one of their buttons would only close the keyboard. */}
+      <ScrollView keyboardShouldPersistTaps="handled" onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ backgroundColor: '#0B1024', minHeight: 272 + insets.top, paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, justifyContent: 'space-between', gap: space.xl }}>
           <Scene scene={TABS.find((t) => t.key === tab)!.scene} scrim />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

@@ -1,4 +1,4 @@
-Pokédeck 3.1.0: gráficos, gastos e torneios.
+Pokédeck 3.2.0: gráficos, gastos e torneios.
 
 - Toque em "Gráficos, gastos e torneios", no cartão de valor do Início
 - Valor: quanto a coleção vale ao longo dos dias, por que subiu ou caiu, e as cópias que sobram para colocar para troca de uma vez
@@ -8,4 +8,4 @@ Pokédeck 3.1.0: gráficos, gastos e torneios.
 - Botão Planilha: exporta tudo em um arquivo .xlsx
 - Gastos e torneios entram no backup
 
-O gráfico de valor começa no dia em que você instalou a 2.6.0 ou esta versão, porque antes disso o app não guardava preços.
+O gráfico de valor começa no dia em que você instalou a 2.6.0 ou uma mais nova, porque antes disso o app não guardava preços.

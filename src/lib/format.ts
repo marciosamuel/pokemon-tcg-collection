@@ -1,3 +1,4 @@
+import { ligaEnergyName } from './energyNames';
 import { CONDITION_LABELS, FINISH_LABELS, type Card, type Category, type Condition, type Finish, type Lang } from '../types';
 import { printName } from '../features/cards/finishes';
 
@@ -94,9 +95,8 @@ export function conditionLegend(entries: OfferInfo[]): string {
  * "Arceus-VSTAR", "Charizard-GX", "Mewtwo-EX". Today's lowercase "ex" stays as it is ("Pikachu ex").
  */
 export const ligaCardName = (name: string) =>
-  name
-    // A basic energy has no "Basic" there: "Water Energy".
-    .replace(/^Basic (?=.+ Energy$)/, '')
+  // A basic energy has no "Basic" there, and the type of a special one is a letter.
+  ligaEnergyName(name)
     .replace(/[ -](VMAX|VSTAR|V-UNION|V|GX)$/i, (_, s: string) => `-${s.toUpperCase()}`)
     .replace(/[ -]EX$/, '-EX');
 

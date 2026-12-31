@@ -106,7 +106,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Ordem: Pokédex, tipo, expansão, raridade, número, nome ou manual.
 - Capa por tipo, cor ou carta favorita; modelo do fichário e shield com cor.
 - Páginas que viram com o dedo, setas, pulo para uma página, título por página.
-- Organizar: mover, trocar de lugar, tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, trocar a carta do bolso.
+- Organizar: segurar um bolso e arrastar até outro, na mesma página ou em outra (na borda da tela a página vira; `usePocketDrag.ts` e `pockets.ts`), ou tocar nos dois. Mover empurra os outros, trocar de lugar não, e os dois têm Desfazer.
+- Também em Organizar: tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, trocar a carta do bolso.
 - Carta temporária: outra carta ocupa o bolso até a oficial chegar; a temporária pode virar a oficial.
 - Tocar em bolso vago abre a busca para aquele bolso.
 - Só as que faltam, faltantes para a lista de desejos, pedir as que faltam, proxy das que faltam.
@@ -161,7 +162,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 
 ## 14. Gráficos (`features/insights`)
 
-- Aberta pelo cartão de valor do Início, com quatro abas (3.1.0).
+- Aberta pelo cartão de valor do Início, com quatro abas (3.2.0).
 - Valor: quanto a coleção vale por dia, por que mudou (preço, cartas que entraram ou saíram, preços acertados), cartas que mais mexeram e cópias que sobram, que vão para troca de uma vez, com Desfazer.
 - Gastos: registrar gasto ou venda, com o frete junto; gasto por mês e por tipo. Aberturas de booster e inscrições de torneio entram sozinhas.
 - Resultado = vendido + quanto a coleção cresceu desde que o histórico começou − gasto. Achar o preço de uma carta que já era sua não conta como lucro.
