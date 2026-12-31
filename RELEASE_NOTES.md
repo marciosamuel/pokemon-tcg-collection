@@ -1,4 +1,4 @@
-Pokédeck 2.6.0: montar deck só com o que vale, e versões agrupadas.
+Pokédeck 2.7.0: montar deck só com o que vale, e versões agrupadas.
 
 Montar deck no Standard
 
