@@ -1,4 +1,4 @@
-Pokédeck 3.2.0: arraste as cartas do fichário.
+Pokédeck 3.1.0: arraste as cartas do fichário.
 
 - Toque em Organizar, segure um bolso e arraste até onde quiser
 - Para levar a outra página, segure a carta na borda da tela: a página vira sozinha
