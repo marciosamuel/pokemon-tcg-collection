@@ -207,7 +207,12 @@ export function CollectionScreen() {
         icon: 'share',
         onPress: () => {
           setPicked(null);
-          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
+          if (view === 'trade' || view === 'want') return nav.navigate('Share', { kind: view, title, items: shareItems(its) });
+          // A mixed list says what each card is: the image offers the ones there are, and asks for the ones on the wish list.
+          const have = its.filter((it) => it.owned > 0).map((it) => ({ cardId: it.card.id, qty: it.owned }));
+          const want = its.filter((it) => it.want > 0).map((it) => ({ cardId: it.card.id, qty: it.want }));
+          const kind = have.length || !want.length ? 'have' : 'want';
+          nav.navigate('Share', { kind, title, items: kind === 'have' && have.length ? have : kind === 'want' ? want : shareItems(its), byKind: { ...(have.length ? { have } : {}), ...(want.length ? { want } : {}) } });
         },
       },
       { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },
@@ -268,7 +273,7 @@ export function CollectionScreen() {
   ];
 
   const header = (
-    <View style={{ gap: 14, paddingBottom: 12 }}>
+    <View style={{ gap: 10, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Title>Coleção</Title>
@@ -295,7 +300,8 @@ export function CollectionScreen() {
         <Chip label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
         <Chip label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
         <Chip label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
-        {lists.map((l) => (
+        {/* The trade binder is the "Troca e venda" view itself. */}
+        {lists.filter((l) => l.kind !== 'trade').map((l) => (
           <Chip
             key={l.id}
             label={l.name}

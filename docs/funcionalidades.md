@@ -65,7 +65,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Quando a base não tem a numeração, o app pergunta à Liga Pokémon e à Bulbapedia.
 - Filtros (`CardFilterSheet`, `cardFilters.ts`): tipo de carta, tipo do Pokémon, energia que os ataques pedem, estágio, Mega, ex, habilidade, custo de recuo, PS, fraqueza, tipo de Treinador e de Energia, raridade, legais no Standard, na coleção ou não.
 - Ordem dos resultados à escolha.
-- Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
+- Agrupadas ou Soltas: uma carta só para todas as versões dela, com o número de versões e a troca entre elas (`versions.ts`, `VersionsSheet.tsx`). Montar deck começa agrupado, na versão que está no deck ou de que há mais cópias, e a troca leva as cópias do deck; a Buscar começa com cada versão solta. Cada lugar lembra a escolha.
+- Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias; com Standard ligado, que é o padrão, só entra carta válida, também pelo código e nas expansões, e impressão antiga vale enquanto a carta tem reimpressão na rotação, `legality.ts`), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
 
 - Tipos como cenários na entrada da busca, um toque para ver os Pokémon do tipo (3.0.0, `TypeScenes.tsx`).
@@ -111,6 +112,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Tocar em bolso vago abre a busca para aquele bolso.
 - Só as que faltam, faltantes para a lista de desejos, pedir as que faltam, proxy das que faltam.
 - Copiar a lista do fichário e importar lista para ele.
+- Fichário automático de troca e venda (2.10.0, `kind: 'trade'`, `tradeBinder.ts`): tem as cartas com cópias para troca ou venda, sem lista própria. É criado uma vez, 4x3 e verde; excluído, não volta sozinho. Mostra preço e cópias em cada bolso e o total pedido, envia a lista de troca ou de venda na ordem dos bolsos e preenche preços vazios com a cotação. Segurar um bolso: "Troquei ou vendi 1" e "Remover da troca", com desfazer. A ordem dos bolsos pode ser organizada; as cartas novas entram no fim.
 
 ## 9. Importar (`ImportScreen`, `parseList.ts`, `resolve.ts`, `listFile.ts`)
 

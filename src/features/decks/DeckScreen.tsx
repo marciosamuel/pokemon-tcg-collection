@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
-import { LEGAL_MARKS, ROTATING_NEXT } from '../../data/setCodes';
+import { useOutOfStandard } from './legality';
+import { ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
 import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
@@ -9,14 +10,16 @@ import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
-import { useDeckUsage, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
+import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
 import type { StackProps } from '../../navigation';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
 import { chip, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
+import { printLabel } from '../cards/finishes';
 import { deckCoverCards } from './deckCover';
+import { printRows } from './deckPrints';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
 import { cardQuickMenu } from '../cards/quickMenu';
@@ -27,8 +30,11 @@ import { listLiga } from '../collection/exportList';
 import { cardLine, deckHeader } from '../import/listFile';
 import { TERMS } from '../../ui/terms';
 
-/** `owned` is what this deck can count on; `total` is every copy in the collection. */
-type Row = { card: Card; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
+/** "POR 086 · Prize Pack 9 · Foil": the print of a card in the deck. */
+const printName = (card: Card) => [cardCode(card), printLabel(card)].filter(Boolean).join(' · ');
+
+/** One print of a card of the deck. `owned` is what this deck can count on; `total` is every copy in the collection. */
+type Row = { card: Card; /** The line of the deck, by the card this is a print of. */ line: string; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
 
 export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const p = usePalette();
@@ -48,6 +54,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const idx = useOwnedIndex();
   // Foil, reverse foil and stamped copies count for the card they are a print of.
   const pool = usePlayPool();
+  const printCounts = useOwnedPrintCounts();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
   const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -65,19 +72,24 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const rows = useMemo<Row[]>(
     () =>
       (deck?.cards ?? [])
-        .map((dc) => {
+        .flatMap((dc) => {
           const use = usage?.get(dc.cardId);
-          return { card: cards[dc.cardId], qty: dc.qty, owned: use?.avail ?? 0, total: use?.owned ?? 0, trade: use?.trade ?? 0, taken: use?.taken ?? 0, others: use?.others ?? [] };
+          return printRows(dc, printCounts, use).map((x) => ({ card: cards[x.cardId], line: dc.cardId, qty: x.qty, owned: x.avail, total: use?.owned ?? 0, trade: x.trade, taken: x.taken, others: use?.others ?? [] }));
         })
         .filter((r): r is Row => !!r.card),
-    [deck, cards, usage],
+    [deck, cards, usage, printCounts],
   );
+  // The cards of the deck whatever their print, for what goes by the card: the other editions and the list for the game.
+  const lines = useMemo(() => (deck?.cards ?? []).map((dc) => ({ card: cards[dc.cardId], qty: dc.qty })).filter((x) => !!x.card), [deck, cards]);
 
   useEffect(() => {
     ensureDetails(rows.map((r) => r.card));
   }, [rows]);
 
-  const alts = useOwnedPrints(useMemo(() => rows.map((r) => r.card), [rows]));
+  const alts = useOwnedPrints(useMemo(() => lines.map((x) => x.card), [lines]));
+
+  // An old print is legal while the same card has a print of the format.
+  const { ids: outOfStandard } = useOutOfStandard(useMemo(() => rows.map((r) => r.card), [rows]));
 
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
@@ -97,7 +109,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Copies this deck would use but that are offered for trade or sale.
   const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
-  const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
+  const illegal = rows.filter((r) => outOfStandard.has(r.card.id));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
   for (const r of rows) groups[r.card.category ?? 'Pokemon'].push(r);
   const CATS: Category[] = ['Pokemon', 'Trainer', 'Energy'];
@@ -115,7 +127,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Other prints the person has of what the deck misses, and the copies of them no deck counts on.
   const free = (id: string) => freeCopies(id, deck.id, decks, pool);
   const plan = ready ? [] : planSwaps(
-    missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
+    lines.map((x) => ({ id: x.card.id, need: missing.reduce((a, r) => a + (r.line === x.card.id ? r.qty - r.owned : 0), 0) })).filter((x) => x.need > 0),
     Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])),
     free,
   );
@@ -131,18 +143,20 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     const row = artRow;
     setArtOf(null);
     if (!row || to.id === row.card.id) return;
+    useStore.getState().upsertCards([to]);
     const swap = (qty: number) => {
       swapInDeck(deck.id, row.card.id, to.id, qty);
-      toast(`${localName(to)}: ${qty === row.qty ? 'o deck agora usa' : `${count(qty, 'cópia', 'cópias')} agora em`} ${cardCode(to)}`, true);
+      toast(`${localName(to)}: ${qty === row.qty ? 'o deck agora usa' : `${count(qty, 'cópia', 'cópias')} agora em`} ${printName(to)}`, true);
     };
     if (row.qty === 1) return swap(1);
-    menu(`Trocar por ${cardCode(to)}`, [
+    menu(`Trocar por ${printName(to)}`, [
       { text: `As ${row.qty} cópias`, icon: 'repeat', onPress: () => swap(row.qty) },
       { text: 'Só 1 cópia', icon: 'repeat', onPress: () => swap(1) },
-    ], `${localName(row.card)} · ${cardCode(row.card)} · ${row.qty} cópias no deck`);
+    ], `${localName(row.card)} · ${printName(row.card)} · ${row.qty} cópias no deck`);
   };
 
-  const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
+  // The game knows the card, not the print.
+  const exportText = exportTcgLive(lines);
 
   const copyWhole = async () => {
     // With the "# Deck:" line the import knows which deck to update.
@@ -463,6 +477,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                           <PriceTag cardId={r.card.id} over />
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                          {printLabel(r.card) ? <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: p.link }}>{printLabel(r.card)}</Text> : null}
                           {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={`falta ${r.qty - r.owned}`} /> : null}
                           {r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${r.card.regulationMark}`} /> : null}
                         </View>
@@ -489,7 +504,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                             {local.name(r.card)}
                           </Text>
                           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>
+                            <Muted style={{ fontSize: 12 }}>{printName(r.card)}</Muted>
                             <PriceTag cardId={r.card.id} />
                             {r.owned >= r.qty ? (
                               <Tag bg={st.bg} fg={st.fg} text={st.t} />
@@ -533,7 +548,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 18, color: p.text }}>
                   {local.name(openRow.card)}
                 </Text>
-                <Muted style={{ fontSize: 13 }}>{[cardCode(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
+                <Muted style={{ fontSize: 13 }}>{[printName(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text={TERMS.have.toLowerCase()} /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
                   {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
@@ -550,7 +565,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               )}
             </View>
             {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou remover esta carta, volte o deck para Em teste.</Muted> : null}
-            {(ready ? [] : alts[openRow.card.id] ?? [])
+            {(ready ? [] : alts[openRow.line] ?? [])
               .map((card) => ({ card, free: free(card.id) }))
               .filter((x) => x.free > 0)
               .map(({ card, free: copies }) => {
@@ -599,7 +614,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <SheetAction
                 icon="image"
                 text="Trocar por outra versão"
-                hint="Outra arte ou edição da mesma carta, mesmo que você não tenha"
+                hint="Prize Pack, foil, selo, outra arte ou edição, mesmo que você não tenha"
                 onPress={() => {
                   setOpen(null);
                   setArtOf(openRow.card.id);
@@ -633,8 +648,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         artOf={artRow?.card}
         sameCard
         owned={(c) => {
-          const all = pool.get(c.origin ?? c.id)?.qty ?? 0;
-          return { qty: all, special: all - (idx.get(c.origin ?? c.id)?.qty ?? 0) };
+          return idx.get(c.id)?.qty ?? 0;
         }}
         hint={artRow ? `Outras versões de ${localName(artRow.card)}. Toque na que o deck vai usar.` : undefined}
         onPick={pickArt}

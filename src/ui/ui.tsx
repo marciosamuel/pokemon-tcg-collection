@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { isExact, useQuotes } from '../features/quotes/quotes';
 import { imageCandidates } from '../data/tcgdex';
+import { prizeArt } from '../data/prizeArt';
 import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
 import { useCardLang, useLocalName } from '../data/local';
@@ -23,7 +24,8 @@ import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
-import { ANNIVERSARY, stampName, stampShort } from '../features/cards/stamps';
+import { stampShort } from '../features/cards/stamps';
+import { FoilSheen, SymbolMark, printSymbol } from './PrintMarks';
 import { Icon, type IconName } from './Icon';
 import { TERMS } from './terms';
 
@@ -324,22 +326,23 @@ export function CardImage({
     () => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp', local),
     [image, db, setId, setCode, number, serieId, setName, quality, local],
   );
-  const english = useMemo(
-    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp')),
-    [image, db, setId, setCode, number, serieId, setName, quality],
-  );
+  // Only asked for when a picture in the language was tried, to tell which of the two came.
+  const isEnglish = (url: string) => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp').includes(url);
   const loaded = (url: string) => {
-    if (local) {
+    if (local && url !== own) {
       const seen = localArt.get(artKey) ?? 0;
       // One picture in the language is enough to keep asking; three misses in a row give up on the set.
-      if (!english.has(url)) localArt.set(artKey, 1);
+      if (!isEnglish(url)) localArt.set(artKey, 1);
       else if (seen <= 0) localArt.set(artKey, seen - 1);
     }
     onLoadEnd?.(true);
   };
   // URLs that failed to load; the next candidate takes over.
   const [failed, setFailed] = useState<Record<string, true>>({});
-  const direct = candidates.find((u) => !failed[u]);
+  // The picture of the stamped card itself, where there is one; it already shows the symbol.
+  const { stamp } = card;
+  const own = useMemo(() => prizeArt({ stamp, setCode, number }, want), [stamp, setCode, number, want]).find((u) => !failed[u]);
+  const direct = own ?? candidates.find((u) => !failed[u]);
   // When every source failed, the wiki is asked for the picture of the card (McDonald's, Trainer Kits),
   // and then the card database for another print of the same card (a Trainer Kit card in its main set).
   const [wiki, setWiki] = useState<string | undefined>();
@@ -359,11 +362,12 @@ export function CardImage({
     };
   }, [direct, name, setName, setCode, number, db, quality, twinOf, category]);
   const src = direct ?? (wiki && !failed[wiki] ? wiki : undefined);
-  // The stamp is drawn to the size of the picture, which only a stamped print needs to know.
+  const symbol = stamp ? printSymbol(stamp) : undefined;
+  // A stamp in words is drawn to the size of the picture, which only such a print needs to know.
   const [width, setWidth] = useState(0);
-  const stamp = card.stamp ? stampMark(card.stamp) : undefined;
+  const words = stamp && !symbol ? stampMark(stamp) : undefined;
   return (
-    <View onLayout={stamp ? (e) => setWidth(e.nativeEvent.layout.width) : undefined} style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
+    <View onLayout={words ? (e) => setWidth(e.nativeEvent.layout.width) : undefined} style={[{ aspectRatio: 63 / 88, borderRadius: 8, overflow: 'hidden', backgroundColor: p.surface2 }, style]}>
       {src ? (
         <Image
           source={src}
@@ -376,8 +380,9 @@ export function CardImage({
           recyclingKey={src}
         />
       ) : null}
-      {src && card.foil ? <FoilSheen kind={card.foil} /> : null}
-      {src && stamp && width ? <StampMark mark={stamp} width={width} /> : null}
+      {src && card.foil ? <FoilSheen foil={card.foil} symbol={symbol} energy={card.category === 'Energy'} /> : null}
+      {src && src !== own && symbol ? <SymbolMark symbol={symbol} energy={card.category === 'Energy'} /> : null}
+      {src && words && width ? <StampMark mark={words} width={width} /> : null}
       {src ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd && (() => onLoadEnd(false))}>
           <Text style={{ color: p.muted, textAlign: 'center', fontSize: 12 }}>{label ?? card.name}</Text>
@@ -387,39 +392,12 @@ export function CardImage({
   );
 }
 
-/**
- * A shine over the picture of a foil print, since the card databases have one picture for all the
- * finishes: on the art for a foil, over the whole card, softer, for a reverse foil. Plain views, no
- * SVG: a grid of cards would paint one bitmap each on Android.
- */
-function FoilSheen({ kind }: { kind: NonNullable<Card['foil']> }) {
-  const holo = kind === 'holo';
-  const bands = ['rgba(255,120,220,A)', 'rgba(120,220,255,A)', 'rgba(255,240,120,A)', 'rgba(150,255,170,A)'];
-  const alpha = holo ? 0.34 : 0.26;
-  return (
-    <View
-      pointerEvents="none"
-      style={holo ? { position: 'absolute', top: '10%', left: '7%', right: '7%', height: '40%', overflow: 'hidden' } : [StyleSheet.absoluteFill, { overflow: 'hidden' }]}
-    >
-      {bands.map((c, i) => (
-        <View
-          key={c}
-          style={{ position: 'absolute', top: '-40%', height: '180%', left: `${i * 28 - 18}%`, width: '22%', backgroundColor: c.replace('A', String(alpha)), transform: [{ rotate: '24deg' }] }}
-        />
-      ))}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${holo ? 0.08 : 0.05})` }]} />
-    </View>
-  );
-}
-
 /** What a stamp looks like on the picture: a short text and the colors of the real mark. */
 type Stamp = { text: string; bg: string; fg: string };
 
-/** "Prize Pack Series Nine" -> "PRIZE PACK 9" in gold; "1st Edition" -> "1ª EDIÇÃO" in black; a reverse pattern by its name. */
+/** "1st Edition" -> "1ª EDIÇÃO" in black; a reverse pattern by its name. */
 export function stampMark(stamp: string): Stamp {
   const short = stampShort(stamp);
-  if (/^prize pack/i.test(short)) return { text: short.toUpperCase(), bg: '#F2B705', fg: '#0A0F1F' };
-  if (stampName(stamp) === ANNIVERSARY) return { text: '30', bg: '#FFD93B', fg: '#D4283C' };
   if (/1st edition|1ª edi|primeira edi/i.test(stamp)) return { text: '1ª EDIÇÃO', bg: '#0A0F1F', fg: '#FFFFFF' };
   if (/pr[eé][- ]?(release|lan[cç]amento)/i.test(stamp)) return { text: 'PRÉ-LANÇAMENTO', bg: '#D4283C', fg: '#FFFFFF' };
   if (/^staff/i.test(stamp)) return { text: 'STAFF', bg: '#D4283C', fg: '#FFFFFF' };
@@ -431,7 +409,7 @@ export function stampMark(stamp: string): Stamp {
 }
 
 /**
- * The stamp of a stamped print, drawn where the real one is printed: at the lower right corner of
+ * A stamp that is words, drawn where the real one is printed: at the lower right corner of
  * the art. The card databases have one picture for every print of a card, so the mark is what
  * tells them apart at a glance. On a very small picture it is only a dot of the color of the stamp.
  */
@@ -523,7 +501,10 @@ export function CardTile({
   note,
   ownedLabel,
   inUse,
+  cornerTaken,
 }: {
+  /** The screen draws a button on the top left corner of the picture: the marks go under it. */
+  cornerTaken?: boolean;
   /** Copies of the card in the decks: held by ready ones, and the most a deck being tested asks for. */
   inUse?: { ready: number; test: number };
   card: Card;
@@ -553,6 +534,7 @@ export function CardTile({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`].filter(Boolean).join(', ') : undefined}
       onPress={
         onPress
           ? (e) => {
@@ -566,7 +548,7 @@ export function CardTile({
       style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
-        <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
+        <View style={{ position: 'absolute', top: cornerTaken ? 38 : 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {endless || owned ? <Marker short={short} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker short={short} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
@@ -575,6 +557,14 @@ export function CardTile({
         </View>
         <PriceTag cardId={card.id} over />
       </View>
+      {short ? (
+        // A name cut to five letters says nothing: the picture tells the card, and one line under it which
+        // print it is. It is also what lets a screen of forty cards keep up with a fast scroll.
+        <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: label && !note ? '700' : '400', color: label && !note ? (card.foil || onlyFoil(card) ? (p.dark ? '#FFD23F' : '#805800') : p.link) : p.muted }}>
+          {note ?? label ?? cardCode(card)}
+        </Text>
+      ) : (
+      <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {/* The type of the Pokémon, in its color, once the card was read. */}
         {tint ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} /> : null}
@@ -592,6 +582,8 @@ export function CardTile({
           {note ?? label}
         </Text>
       ) : null}
+      </>
+      )}
     </Pressable>
   );
 }

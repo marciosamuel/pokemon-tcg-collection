@@ -40,6 +40,12 @@ export function binderMenu(list: UserList, nav: Nav) {
           { text: 'Importar lista para ele', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: `list:${list.id}` }) },
         ]
       : []),
+    ...(list.kind === 'trade'
+      ? [
+          { text: 'Adicionar cartas para troca ou venda', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
+          { text: 'Importar lista para troca', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: 'trade' }) },
+        ]
+      : []),
     { text: 'Editar nome, bolsos e ordem', icon: 'edit', onPress: () => nav.navigate('ListEdit', { listId: list.id }) },
     {
       text: 'Excluir fichário',

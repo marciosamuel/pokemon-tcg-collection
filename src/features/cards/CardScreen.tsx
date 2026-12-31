@@ -8,7 +8,9 @@ import { LigaAuto, lastLigaText, type LigaSummary } from '../quotes/LigaAuto';
 import { keepSiblings, keepSummary, type LigaReading } from '../quotes/keepReading';
 import { otherCard } from '../quotes/ligaPage';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../../data/tcgdex';
-import { ROTATING_NEXT, LEGAL_MARKS } from '../../data/setCodes';
+import { ROTATING_NEXT } from '../../data/setCodes';
+import { useOutOfStandard } from '../decks/legality';
+import { inStandard } from './cardFilters';
 import { Icon } from '../../ui/Icon';
 import { ColorGradient } from '../../ui/Gradient';
 import { Scene } from '../../ui/Scene';
@@ -25,11 +27,13 @@ import { Bump } from '../../ui/motion';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../../ui/theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../../types';
 import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from './finishes';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
-import { anniversaryPrint } from './anniversary';
-import { ANNIVERSARY, restamp, stampedCard } from './stamps';
+import { knownStamps } from './knownStamps';
+import { ANNIVERSARY, LEAGUE, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
@@ -134,7 +138,7 @@ function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevro
 }
 
 // Stamps a card can come with, for the prints the app does not know by itself.
-const STAMPS = [ANNIVERSARY, 'Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', 'Play! Pokémon', 'Promo'];
+const STAMPS = [ANNIVERSARY, 'Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', LEAGUE, 'Promo'];
 
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
@@ -170,6 +174,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const st = useStore((s) => s.states[cardId]);
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
+  const printCounts = useOwnedPrintCounts();
   const defaultLang = useStore((s) => s.settings.defaultLang);
   const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
@@ -299,9 +304,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // A card printed in two reverse foils shows both; the second keeps the name of its pattern once a list gave it one.
     const second = secondReverse(card);
     const out = [...kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k)), ...(second ? [allCards[second.id] ?? second] : [])];
-    const anniversary = anniversaryPrint(card);
-    if (anniversary) out.push(anniversary);
-    out.push(...packs);
+    out.push(...knownStamps(card), ...packs);
     return [...out, ...stamped.filter((c) => !out.some((o) => o.id === c.id))];
   }, [card, allCards, stamped, packs]);
   const known = !!card && !card.origin && !card.db;
@@ -349,6 +352,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ligaQuote?.at, offered]);
 
+  const standard = useOutOfStandard(useMemo(() => (card ? [card] : []), [card]));
+
   if (!card) {
     return (
       <View style={{ flex: 1, backgroundColor: p.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -359,7 +364,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   const mark = card.regulationMark;
   const rotating = mark && ROTATING_NEXT.includes(mark);
-  const illegal = mark && !LEGAL_MARKS.includes(mark);
+  const illegal = standard.ids.has(card.id);
+  // An old print of a card that is still in the format.
+  const reprinted = !illegal && !inStandard(card);
   const shape = variantsOf(card);
   const prices = priceRows(pricing, rates, card.foil ?? (shape ? (shape.normal ? 'normal' : 'holo') : undefined));
   const qtyOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.qty ?? 0;
@@ -382,7 +389,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         text: d.name,
         icon: 'decks' as const,
         onPress: () => {
-          const cur = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
+          const cur = printQty(d, cardId, printCounts);
           setDeckQty(d.id, cardId, cur + 1);
           toast(`${card.name}: ${cur + 1} em ${d.name}`);
         },
@@ -399,7 +406,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const endless = isBasicEnergy(card);
   // Decks that use this card; ready ones add up, since each holds its own copies.
   const inDecks = decks
-    .map((d) => ({ id: d.id, name: d.name, built: isReady(d), qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
+    .map((d) => ({ id: d.id, name: d.name, built: isReady(d), qty: printQty(d, cardId, printCounts) }))
     .filter((d) => d.qty > 0);
   const deckNeed = inDecks.filter((d) => d.built).reduce((a, d) => a + d.qty, 0);
   // Every copy has one place: a ready deck, the trade pile or the free ones.
@@ -544,7 +551,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             >
               <Body style={{ fontSize: 12, fontWeight: '600', color: rotating || illegal ? p.warnText : p.text }}>
                 Marca {mark}
-                {illegal ? ' · fora do Standard' : rotating ? ' · sai na próxima rotação' : ' · Standard'}
+                {illegal ? ' · fora do Standard' : reprinted ? (standard.checked ? ' · vale no Standard, tem reimpressão' : '') : rotating ? ' · sai na próxima rotação' : ' · Standard'}
               </Body>
             </View>
           ) : null}

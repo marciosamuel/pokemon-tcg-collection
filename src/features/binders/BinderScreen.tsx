@@ -2,17 +2,20 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { menu, toastUndo } from '../../ui/Dialog';
+import { menu, toastUndo, type DialogAction } from '../../ui/Dialog';
+import type { Card, Owned } from '../../types';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
 import { AccessoryLine, CoverButton, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
 import type { StackProps } from '../../navigation';
-import { count } from '../../lib/format';
+import { count, fmtBRL } from '../../lib/format';
 import { binderHeader, cardLine } from '../import/listFile';
 import { localName } from '../../data/local';
-import { useStore } from '../../store';
+import { offerItems, ownedKey, useStore } from '../../store';
+import { fillEmptyPrices } from '../collection/offers';
+import { isAutomatic, isTradeBinder, offersByCard, withoutOfferedCopy } from './tradeBinder';
 import { takeOff } from '../../ui/flight';
 import { lessMotion, SkeletonGrid } from '../../ui/motion';
 import { listLiga } from '../collection/exportList';
@@ -41,6 +44,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // The binder as it is meant to be: every pocket shows its own card, whatever sits in it today.
   const [official, setOfficial] = useState(false);
   const idx = useOwnedIndex();
+  const ownedCards = useStore((s) => s.owned);
+  const trade = isTradeBinder(list);
+  const offers = useMemo(() => (trade ? offersByCard(ownedCards) : null), [trade, ownedCards]);
   // What a tap on a second pocket does while organizing.
   const [mode, setMode] = useState<MoveMode>('move');
   const insets = useSafeAreaInsets();
@@ -194,6 +200,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const coverType = list?.coverCardId ? cards[list.coverCardId]?.types?.[0] : undefined;
   const fg = onCover(color, coverType, onColor);
   const master = list.kind === 'master';
+  // The cards come by themselves: nothing is put in or taken out of a pocket by hand.
+  const auto = isAutomatic(list);
+  const asked = Array.from(offers?.values() ?? []).reduce((a, o) => ({ copies: a.copies + o.qty, total: a.total + o.total, unpriced: a.unpriced + (o.unpriced ? 1 : 0) }), { copies: 0, total: 0, unpriced: 0 });
   const owned = items.filter((i) => i.owned > 0).length;
   const missing = items.filter((i) => !i.owned);
   const pct = items.length ? owned / items.length : 0;
@@ -231,7 +240,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       if (shown?.temp) navigation.navigate('Card', { cardId: shown.item.card.id });
       else if (slot.item) navigation.navigate('Card', { cardId: slot.item.card.id, around: around() });
       // An empty pocket asks for a card.
-      else if (!master) placeCard(index);
+      else if (!auto) placeCard(index);
       return;
     }
     if (picked === null) return setPicked(index);
@@ -307,6 +316,50 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     toast('Lista do fichário copiada', true);
   };
 
+  const importTo = trade ? 'trade' : `list:${list.id}`;
+  /** The offered copies in the order of the pockets. */
+  const shareOffers = (kind: 'trade' | 'sell') => {
+    const at = new Map(slots.map((sl, i) => [sl.id, i]));
+    const listed = offerItems(ownedCards).sort((a, b) => (at.get(a.cardId) ?? 0) - (at.get(b.cardId) ?? 0));
+    navigation.navigate('Share', { kind, title: kind === 'trade' ? 'Cartas para troca' : 'Cartas à venda', items: listed, inOrder: true });
+  };
+  const fillPrices = () => {
+    let filled = 0;
+    for (const [id, o] of offers ?? []) if (o.unpriced && fillEmptyPrices(id) !== undefined) filled++;
+    toast(filled ? `${count(filled, 'carta', 'cartas')} com o preço da cotação` : 'Nenhuma delas tem cotação da Liga guardada. Use "Cotar" no Início.', true);
+  };
+  /** Copies changed from the binder, with a few seconds to take it back. */
+  const changeOwned = (keys: string[], next: Record<string, Owned>, said: string) => {
+    const before = useStore.getState().owned;
+    useStore.setState({ owned: next });
+    toastUndo(said, () =>
+      useStore.setState((s) => ({ owned: { ...s.owned, ...Object.fromEntries(keys.flatMap((k) => (before[k] ? [[k, before[k]]] : []))) } })),
+    );
+  };
+  /** What a pocket of the trade binder offers: the copy that was traded or sold, and calling the offer off. */
+  const tradeActions = (card: Card): DialogAction[] => {
+    const mine = Object.values(ownedCards).filter((o) => o.cardId === card.id && o.trade > 0);
+    return [
+      ...mine.map((o) => ({
+        text: `Troquei ou vendi 1${mine.length > 1 ? ` (${o.lang})` : ''}`,
+        icon: 'check' as const,
+        onPress: () => {
+          const key = ownedKey(o.cardId, o.lang);
+          changeOwned([key], withoutOfferedCopy(useStore.getState().owned, key), `${localName(card)}: 1 cópia saiu da coleção`);
+        },
+      })),
+      {
+        text: 'Remover da troca',
+        icon: 'trash' as const,
+        onPress: () => {
+          const now = useStore.getState().owned;
+          const keys = mine.map((o) => ownedKey(o.cardId, o.lang)).filter((k) => now[k]);
+          changeOwned(keys, { ...now, ...Object.fromEntries(keys.map((k) => [k, { ...now[k], trade: 0 }])) }, `${localName(card)} saiu da troca e continua na coleção`);
+        },
+      },
+    ];
+  };
+
   /** Every way the binder leaves the app, in one place. */
   const send = () =>
     menu(
@@ -350,7 +403,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     if (!slot.item) {
       haptic();
       return menu(`Bolso vago · bolso ${index + 1}`, [
-        ...(!master ? [{ text: 'Adicionar uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
+        ...(!auto ? [{ text: 'Adicionar uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
         { text: 'Remover o bolso vago', icon: 'trash', onPress: () => removeBlank(index) },
         arrange,
       ]);
@@ -361,7 +414,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     // The shortcuts are of the card the pocket is for; the stand-in has its own lines.
     cardQuickMenu(card, () => navigation.navigate('Card', { cardId: card.id, around: around() }), pocket
       ? [
-          ...(!master
+          ...(trade ? tradeActions(card) : []),
+          ...(!auto
             ? [
                 ...(temp
                   ? [
@@ -440,11 +494,11 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             {nameOf(pickedSlot)} · bolso {picked + 1}
           </Text>
           <View style={{ flexDirection: 'row' }}>
-            {!master ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
+            {!auto ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
             <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
             <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
             {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
-            {!pickedSlot.item ? <BarBtn icon="trash" label="Remover bolso" danger onPress={() => removeBlank(picked)} /> : !master ? <BarBtn icon="trash" label="Remover" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
+            {!pickedSlot.item ? <BarBtn icon="trash" label="Remover bolso" danger onPress={() => removeBlank(picked)} /> : !auto ? <BarBtn icon="trash" label="Remover" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
           </View>
         </>
       ) : (
@@ -463,9 +517,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         color={color}
         card={list.coverCardId ? cards[list.coverCardId] : undefined}
         sleeve={list.sleeve?.color}
-        eyebrow={master ? 'Fichário · Master set' : 'Fichário'}
+        eyebrow={master ? 'Fichário · Master set' : trade ? 'Fichário · Automático' : 'Fichário'}
         title={list.name}
-        subtitle={`${master ? list.setName ?? 'Master set' : 'Personalizado'} · ${pockets} bolsos (${binderLabel(list)}) · ${SORT_LABELS[sort]}`}
+        subtitle={`${master ? list.setName ?? 'Master set' : trade ? 'Cartas para troca e venda' : 'Personalizado'} · ${pockets} bolsos (${binderLabel(list)}) · ${SORT_LABELS[sort]}`}
         onBack={() => navigation.goBack()}
         right={
           <>
@@ -476,6 +530,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         }
       >
         <AccessoryLine items={[['book', list.binder], ['shield', list.sleeve]]} color={fg} />
+        {trade ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>
+              {count(items.length, 'carta', 'cartas')} · {count(asked.copies, 'cópia', 'cópias')}
+            </Text>
+            {asked.total ? <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>Pedindo {fmtBRL(asked.total)}</Text> : null}
+          </View>
+        ) : (
         <View style={{ gap: 6 }}>
           <View style={{ height: 8, borderRadius: 4, backgroundColor: fg === '#FFFFFF' ? 'rgba(255,255,255,0.25)' : 'rgba(10,15,31,0.2)' }}>
             <View style={{ height: 8, borderRadius: 4, width: `${Math.round(pct * 100)}%`, backgroundColor: fg === '#FFFFFF' ? '#FFD23F' : '#0A0F1F' }} />
@@ -487,17 +549,19 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{Math.round(pct * 100)}%</Text>
           </View>
         </View>
+        )}
       </CoverHeader>
       <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} />
+          {!trade ? <Chip label="Só as que faltam" active={onlyMissing} onPress={() => { setOnlyMissing(!onlyMissing); setOrganize(false); setPicked(null); goTo(0, false); }} /> : null}
           {standing ? <Chip label="Ver as oficiais" active={official} onPress={() => setOfficial(!official)} /> : null}
           <Chip label={organize ? 'Concluir organização' : 'Organizar'} active={organize} onPress={() => { setOrganize(!organize); setOnlyMissing(false); setPicked(null); }} />
-          {!master && !organize ? <Chip label="Importar lista" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} /> : null}
+          {!master && !organize ? <Chip label="Importar lista" onPress={() => navigation.navigate('Import', { target: importTo })} /> : null}
         </View>
         {!organize && pages.length ? (
           <Muted style={{ fontSize: 12 }}>
             Toque abre a carta. Segure um bolso para os atalhos.
+            {trade ? ' As cartas entram e saem sozinhas, conforme as cópias que você marca para troca ou venda.' : ''}
             {standing ? (official ? ' Você está vendo a carta oficial de cada bolso.' : ' A etiqueta Temporária marca o bolso que guarda outra carta até a oficial chegar.') : ''}
           </Muted>
         ) : null}
@@ -554,7 +618,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const footer = (
     <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 10 }}>
       {/* The header already counts the cards: here only what is left, or that it is done. */}
-      {missing.length || owned ? (
+      {!trade && (missing.length || owned) ? (
         <View style={{ flexDirection: 'row' }}>
           <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: missing.length ? miss.bg : ok.bg }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: missing.length ? miss.fg : ok.fg }}>
@@ -568,7 +632,19 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           ) : null}
         </View>
       ) : null}
-      {slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
+      {trade && slots.length ? (
+        <>
+          <Button label="Enviar cartas para troca" icon="share" onPress={() => shareOffers('trade')} />
+          <Button label="Enviar cartas à venda" icon="tag" variant="secondary" onPress={() => shareOffers('sell')} />
+          {asked.unpriced ? (
+            <>
+              <Button label="Preencher preços com a cotação" icon="refresh" variant="secondary" onPress={fillPrices} />
+              <Muted style={{ fontSize: 12 }}>{count(asked.unpriced, 'carta está', 'cartas estão')} sem preço. O preço que você já digitou não muda.</Muted>
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {!trade && slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
       {missing.length ? (
         <Button
           label="Faltantes para a lista de desejos"
@@ -581,7 +657,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           }}
         />
       ) : null}
-      {slots.length && !onlyMissing && !master ? (
+      {slots.length && !onlyMissing && !auto ? (
         <View style={{ gap: 4 }}>
           <Button label="Importar lista para este fichário" icon="download" variant="secondary" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
           <Muted style={{ fontSize: 12 }}>Um arquivo com "# Fichário:" troca as cartas, as páginas, a capa e o nome pelos do arquivo. Uma lista simples entra depois das cartas que já estão aqui.</Muted>
@@ -611,11 +687,11 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           ) : error ? (
             <Empty icon="alert" title="Não foi possível carregar a expansão" text={error} />
           ) : !pages.length ? (
-            <Empty icon="book" title={onlyMissing ? 'Nada faltando aqui' : 'Fichário vazio'} text={onlyMissing ? undefined : 'Adicione cartas pela busca, pelo scanner ou importando uma lista.'}>
+            <Empty icon="book" title={onlyMissing ? 'Nada faltando aqui' : trade ? 'Nenhuma carta para troca' : 'Fichário vazio'} text={onlyMissing ? undefined : trade ? 'Marque cópias em "Para troca ou venda", na carta ou ao segurar uma carta, e elas aparecem aqui sozinhas.' : 'Adicione cartas pela busca, pelo scanner ou importando uma lista.'}>
               {!master && !onlyMissing ? (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Button small label="Buscar cartas" icon="search" onPress={() => navigation.navigate('Search', { listId: list.id })} />
-                  <Button small variant="secondary" label="Importar" icon="download" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
+                  <Button small variant="secondary" label="Importar" icon="download" onPress={() => navigation.navigate('Import', { target: importTo })} />
                 </View>
               ) : null}
             </Empty>
@@ -665,7 +741,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                               justifyContent: 'center',
                             }}
                           >
-                            {!master && !organize ? <Icon name="plus" size={14} color={p.muted} /> : null}
+                            {!auto && !organize ? <Icon name="plus" size={14} color={p.muted} /> : null}
                             <Text style={{ fontSize: 9, color: p.muted }}>vago</Text>
                           </Pressable>
                         );
@@ -701,6 +777,13 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         ) : it.owned > 1 ? (
                           <View style={{ position: 'absolute', right: 3, top: 3, backgroundColor: '#0A0F1F', borderRadius: 999, paddingHorizontal: 5 }}>
                             <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>{it.owned}</Text>
+                          </View>
+                        ) : null}
+                        {offers?.get(it.card.id)?.price ? (
+                          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
+                            <View style={{ backgroundColor: '#0A0F1F', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 }}>
+                              <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>{fmtBRL(offers.get(it.card.id)!.price!)}</Text>
+                            </View>
                           </View>
                         ) : null}
                       </Pressable>

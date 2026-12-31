@@ -49,3 +49,9 @@ Nenhum gesto é o único caminho: há três pontos nas linhas e nas capas, setas
 - Botões usam "Adicionar" e "Remover", e as falhas começam com "Não foi possível".
 - Mensagem e imagem enviadas a outra pessoa continuam na voz de quem envia ("Procuro esta carta", "Tenho estas cartas").
 - Chaves de armazenamento, backup, planilha e a leitura de arquivos antigos não mudaram.
+
+## Espaço para as cartas
+
+- Na Buscar, só o campo de busca e uma linha de botões ficam fixos. Título, tipos, idiomas e avisos vão no cabeçalho da lista e sobem com ela.
+- Na linha fixa, os filtros ligados vêm primeiro. A base de cartas (idioma) vira um botão só quando há cartas na tela.
+- Tela nova com filtros segue o mesmo: o que não é usado a cada toque rola junto com as cartas.

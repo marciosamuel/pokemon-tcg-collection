@@ -7,6 +7,9 @@ import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, ty
 import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
+import { isTradeBinder } from './features/binders/tradeBinder';
+import { count } from './lib/format';
+import { ownedPrints } from './features/decks/deckPrints';
 import { deckCounts, deckUsage } from './features/decks/deckState';
 import { ensureDetails } from './features/cards/details';
 import { needsDetail, sortCards } from './features/cards/sort';
@@ -61,6 +64,13 @@ export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   return playPool(idx, cards);
+}
+
+const printsOf = once(ownedPrints);
+/** Copies the person has of each card by print, to show the copies of a deck as they are. */
+export function useOwnedPrintCounts() {
+  const idx = useOwnedIndex();
+  return printsOf(idx, useStore((s) => s.cards));
 }
 
 export { deckUsage, type DeckUse } from './features/decks/deckState';
@@ -254,6 +264,7 @@ export function useSetProgress(): Map<string, number> {
   }, [cards, idx]);
 }
 
+/** `owned`: in the trade binder, the copies offered. */
 export type BinderItem = { card: Card; owned: number; want: number };
 
 /** Cards of a collection (custom list or master set), sorted as configured. */
@@ -292,13 +303,15 @@ export function useBinderItems(list: UserList | undefined): { items: BinderItem[
   const items = useMemo(() => {
     if (!list) return [];
     let ids: string[];
+    const trade = isTradeBinder(list);
     if (master) ids = setCardIds ?? [];
+    else if (trade) ids = Array.from(idx).flatMap(([id, o]) => (o.trade > 0 ? [id] : []));
     else ids = Object.keys(states).filter((id) => states[id].lists.includes(list.id));
     const out: BinderItem[] = [];
     for (const id of ids) {
       const card = cards[id];
       if (!card) continue;
-      out.push({ card, owned: idx.get(id)?.qty ?? 0, want: states[id]?.want ?? 0 });
+      out.push({ card, owned: (trade ? idx.get(id)?.trade : idx.get(id)?.qty) ?? 0, want: states[id]?.want ?? 0 });
     }
     return sortCards(out, sort, order, list.order);
   }, [list, master, setCardIds, states, cards, idx, sort, order]);
@@ -334,13 +347,24 @@ const customProgress = once((states: Record<string, CardState>, idx: ReturnType<
   return out;
 });
 
+/** Different cards with copies for trade or sale. */
+const offeredCards = once((idx: ReturnType<typeof ownedIndex>) => {
+  let n = 0;
+  for (const o of idx.values()) if (o.trade > 0) n++;
+  return n;
+});
+
 /** Quick progress for a collection without loading its set: [owned, total]. */
 export function useListProgress(list: UserList): [number, number] {
   const cards = useStore((s) => s.cards);
   const states = useStore((s) => s.states);
   const idx = useOwnedIndex();
+  if (isTradeBinder(list)) return [offeredCards(idx), offeredCards(idx)];
   return list.kind === 'master' && list.setId ? [ownedBySet(idx, cards).get(list.setId) ?? 0, list.setTotal ?? 0] : customProgress(states, idx).get(list.id) ?? [0, 0];
 }
+
+/** "12 de 40"; the trade binder has nothing missing, so it only says how many cards it has. */
+export const binderProgress = (l: UserList, owned: number, total: number) => (isTradeBinder(l) ? count(total, 'carta', 'cartas') : `${owned} de ${total}`);
 
 export const binderLabel = (l: UserList) => {
   const pockets = l.pockets ?? 9;
