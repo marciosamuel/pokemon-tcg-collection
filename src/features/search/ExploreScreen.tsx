@@ -695,11 +695,14 @@ export function ExploreScreen() {
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
   // As in TCG Live, the foil and reverse foil of a card are cards of their own, beside it.
   // The stamped prints were never made in Chinese, Japanese or Korean, so marking in those shows only the finishes.
-  const printsOf = (c: Card) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], prizes));
+  // An open expansion leaves the Prize Pack prints out: they have expansions of their own, and the search by name or number finds them.
+  const inSet = !!openSet && !query.trim();
+  const finder = inSet ? undefined : prizes;
+  const printsOf = (c: Card) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], finder));
   const every = useMemo(
     () => listed.flatMap(printsOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, prizes, asLang, db, found],
+    [listed, finder, asLang, db, found],
   );
   // The stamped prints sit beside their card, but an expansion is complete without them.
   const ofSet = every.filter((c) => !c.origin || !c.stamp || isPatternStamp(c.stamp) || !!prizeNumber(openSet?.id ?? ''));
@@ -752,7 +755,6 @@ export function ExploreScreen() {
   // The card page can go on to the next card of what is listed here.
   const around = cells.map((c) => c.id);
   const haveCount = ofSet.filter(has).length;
-  const inSet = !!openSet && !query.trim();
   // The cards of the list whatever their print, which is what an expansion says it has.
   const setCards = new Set(ofSet.map((c) => baseId(c.id))).size;
   const cellCount = cells.length === 1 ? '1 carta' : `${cells.length} ${inSet && !grouped && every.length > setCards ? 'versões' : 'cartas'}`;
