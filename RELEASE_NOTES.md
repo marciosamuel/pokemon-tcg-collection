@@ -1,7 +1,3 @@
-Pokédeck 3.1.0: arraste as cartas do fichário.
+Pokédeck 3.1.1: relógio legível sobre as capas.
 
-- Toque em Organizar, segure um bolso e arraste até onde quiser
-- Para levar a outra página, segure a carta na borda da tela: a página vira sozinha
-- "Mover" encaixa a carta e empurra as outras. "Trocar de lugar" só troca as duas
-- Soltar num bolso livre deixa a carta naquele bolso, com os do meio vagos
-- Desfazer aparece depois de cada mudança
+- No tema claro, o relógio e os ícones do celular só voltam a ficar escuros quando a capa do deck, do fichário, da carta ou do Início sai de trás deles

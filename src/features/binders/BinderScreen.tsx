@@ -6,8 +6,7 @@ import { menu, toastUndo, type DialogAction } from '../../ui/Dialog';
 import type { Card, Owned } from '../../types';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
 import { AccessoryLine, CoverButton, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
-import { COVER_GONE } from '../../ui/CoverStatusBar';
-import { useScrollTop } from '../../ui/ScrollTop';
+import { useCoverScroll } from '../../ui/CoverStatusBar';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
@@ -52,7 +51,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // What a tap on a second pocket does while organizing.
   const [mode, setMode] = useState<MoveMode>('move');
   const insets = useSafeAreaInsets();
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
   const pos = useRef(new Animated.Value(0)).current;
   const pageRef = useRef(0);
@@ -518,7 +517,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const header = (
     <View>
       <CoverHeader
-        gone={clock.far}
+        gone={clock.gone}
+        onLayout={clock.onLayout}
         color={color}
         card={list.coverCardId ? cards[list.coverCardId] : undefined}
         sleeve={list.sleeve?.color}
@@ -674,13 +674,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   return (
     <Screen>
       <FlatList
+        {...clock.scroll}
         ref={scroller}
         data={[0]}
         // The list redraws its one row when the pocket in the hand changes place.
         scrollEnabled={!drag}
         onScroll={(e) => {
           scrollY.current = e.nativeEvent.contentOffset.y;
-          clock.onScroll(e);
+          clock.scroll.onScroll(e);
         }}
         // Often enough for the card being dragged to stay under the finger while the screen scrolls.
         scrollEventThrottle={16}
