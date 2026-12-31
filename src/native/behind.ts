@@ -52,12 +52,24 @@ export function tell(text: string, value: number, max: number): void {
   if (BackgroundService.isRunning()) BackgroundService.updateNotification({ taskDesc: text, progressBar: { value, max } }).catch(() => undefined);
 }
 
-export function letGo(): void {
-  wanted++;
-  BackgroundService.removeAllListeners();
-  release?.();
+/** The longest the service waits for the last work, so that it never stays on for nothing. */
+const LAST_WORK = 5000;
+
+/**
+ * Lets the app stop. `last` is done first, with the service still on: without it Android may freeze
+ * an app out of sight at once, and what waited on a timer, as the saves do, would never happen.
+ */
+export async function letGo(last: () => Promise<void>): Promise<void> {
+  const turn = ++wanted;
+  const end = release;
   release = undefined;
-  BackgroundService.stop().catch(() => undefined);
+  BackgroundService.removeAllListeners();
+  // A turn of the loop later, so what the end of the work changes on its way out is there too.
+  await new Promise((go) => setTimeout(go, 0));
+  await Promise.race([last().catch(() => undefined), new Promise((go) => setTimeout(go, LAST_WORK))]);
+  end?.();
+  // Held again meanwhile: that service took the place of this one.
+  if (turn === wanted) await BackgroundService.stop().catch(() => undefined);
 }
 
 Notifications.setNotificationHandler({
