@@ -24,7 +24,10 @@ export function WhatsNewScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   // Seen is seen, however the person leaves: the button, the system back or closing the app.
-  useEffect(() => useStore.getState().setSettings({ seenV3: true }), []);
+  // In braces: the store gives back the promise of the write, and React would call it as the cleanup of the effect.
+  useEffect(() => {
+    useStore.getState().setSettings({ seenV3: true });
+  }, []);
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 24, paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 24, gap: space.lg }}>

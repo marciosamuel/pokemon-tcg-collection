@@ -1682,7 +1682,7 @@ await step('46-share-filters', async () => {
   const all = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].flatMap((n) => ['DLR', 'MEG'].map((c) => `1 Card ${c} ${n}`));
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(all.join('\n'));
   await tapSeen('Lista de desejos'); await tap('Procurar cartas'); await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
-  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await tap('Adicionar à lista de desejos'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Pedir cartas'); await seen('PROCURO').waitFor(); await seen('Filtrar').waitFor();
   const total = Number((await seen(/^Imagem 1 de/).innerText()).match(/· (\d+)/)[1]);
@@ -1956,6 +1956,7 @@ await step('54-whats-new-once', async () => {
   await page.goto('http://localhost:8099/'); await seen('O que mudou').waitFor({ timeout: 8000 }); await page.waitForTimeout(1200);
   await page.goBack(); await page.waitForTimeout(1200);
   if (!(await seenV3())) throw new Error('going back did not count as seen');
+  if (errors.some((e) => e.startsWith('PAGEERROR'))) throw new Error('leaving the screen broke: ' + errors.find((e) => e.startsWith('PAGEERROR')));
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.waitForTimeout(1200);
   if (await seen('O que mudou').count()) throw new Error('shown again');
 });
