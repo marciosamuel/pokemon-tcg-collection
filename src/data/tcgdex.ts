@@ -369,16 +369,24 @@ function remember(code: string, ids: string[]) {
 export async function resolveSetIds(rawCode: string): Promise<string[]> {
   await loadCodeMap();
   const code = normalizeCode(rawCode);
-  if (codeMap![code]?.length) return codeMap![code];
-  const sets = await listSets();
+  const known = codeMap![code] ?? [];
   const names = CODE_NAMES[code];
+  if (known.length && !names) return known;
+  // With no list of sets, what is known from before still answers.
+  const sets = await listSets().catch((e: unknown) => {
+    if (known.length) return null;
+    throw e;
+  });
+  if (!sets) return known;
   if (names) {
+    // The set named in the table always comes first: the codes remembered are in the order the sets were
+    // seen, and a side set ("30th Celebration: Classic Collection") may carry the code of the main one.
     const wanted = names.map(normName);
     const exact = sets.filter((s) => wanted.includes(normName(s.name)));
     const prefix = sets.filter((s) => !exact.includes(s) && wanted.some((w) => normName(s.name).startsWith(w)));
-    const ids = [...exact, ...prefix].map((s) => s.id);
+    const ids = Array.from(new Set([...exact.map((s) => s.id), ...known, ...prefix.map((s) => s.id)]));
     if (ids.length) {
-      remember(code, ids);
+      if (ids.some((id) => !known.includes(id))) remember(code, ids);
       return ids;
     }
   }
@@ -575,19 +583,23 @@ export async function findInSet(setId: string, number: string, db: CardDb): Prom
 export async function findByCode(code: string, number: string): Promise<Card | null> {
   const ids = await resolveSetIds(code);
   const n = normNumber(number);
+  const anniversary = normalizeCode(code) === '30C';
   // "30C CC9": the Classic Collection is looked up by the name behind that number.
-  if (normalizeCode(code) === '30C' && /^CC\d+$/.test(n)) {
-    const name = Object.keys(CLASSIC_30C).find((k) => CLASSIC_30C[k].includes(n));
-    for (const id of name ? await classic30Sets() : []) {
+  if (anniversary && /^CC\d+$/.test(n)) {
+    const names = Object.keys(CLASSIC_30C).filter((k) => CLASSIC_30C[k].includes(n));
+    for (const id of names.length ? await classic30Sets() : []) {
       const set = await getSet(id).catch(missing);
-      for (const b of set?.cards.filter((c) => normName(c.name) === name) ?? []) {
+      for (const b of set?.cards.filter((c) => names.includes(normName(c.name))) ?? []) {
         const card = await cardFromBrief(b, set!.name);
         if (card.number === n) return card;
       }
     }
     return null;
   }
+  // Without "CC" it is a card of the main set: the database numbers the Classic Collection from 1 to 30 too.
+  const classic = anniversary ? await classic30Sets() : undefined;
   for (const id of ids) {
+    if (classic?.has(id)) continue;
     // The next set is only tried when this one has no such card: with no answer, it could give another print.
     const set = await getSet(id).catch(missing);
     const hit = set?.cards.find((c) => normNumber(c.localId) === n);

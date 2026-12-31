@@ -1682,7 +1682,7 @@ await step('46-share-filters', async () => {
   const all = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].flatMap((n) => ['DLR', 'MEG'].map((c) => `1 Card ${c} ${n}`));
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(all.join('\n'));
   await tapSeen('Lista de desejos'); await tap('Procurar cartas'); await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
-  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await tap('Adicionar à lista de desejos'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Pedir cartas'); await seen('PROCURO').waitFor(); await seen('Filtrar').waitFor();
   const total = Number((await seen(/^Imagem 1 de/).innerText()).match(/· (\d+)/)[1]);
@@ -1927,6 +1927,28 @@ await step('90-import-no-answer', async () => {
   if (await page.getByText('A internet falhou', { exact: false }).filter({ visible: true }).count()) throw new Error('the notice should be gone');
 });
 
+await step('91-import-name-and-code', async () => {
+  // The name says one card and the code another: the person chooses which one goes in.
+  const owned = (id) => page.evaluate((x) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state; const o = Object.values(s.owned).filter((c) => c.cardId === x); return `${o.reduce((a, c) => a + c.qty, 0)}/${o.reduce((a, c) => a + c.trade, 0)}/${s.states[x]?.want ?? 0}`; }, id);
+  const open = async (text) => {
+    await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(text); await tap('Procurar cartas');
+  };
+  const before = [await owned('me05-67'), await owned('me05-62')];
+  await open('2 Sableye DLR 67\n1 Corvo Noturno DLR 67');
+  await seen('O nome não bate com o código. Qual carta entra?').waitFor({ timeout: 15000 });
+  await seen('Troca').click(); await seen('Adicionar para troca').waitFor();
+  await seen('Lista de desejos').click(); await seen('Adicionar à lista de desejos').waitFor(); await shot('91-name-and-code');
+  await page.getByText(/^Sableye /).filter({ visible: true }).first().click(); await seen('Deixar de fora').click(); await seen('1 de 2 encontradas').waitFor();
+  await seen('Adicionar à lista de desejos').click(); await seen('1 carta adicionada à lista de desejos.').waitFor(); await tap('OK'); await page.waitForTimeout(1200);
+  const after = [await owned('me05-67'), await owned('me05-62')];
+  if (after[0] !== before[0]) throw new Error(`the card of the code went in: ${before} -> ${after}`);
+  // The Portuguese name of a card is not a wrong name.
+  await open('1 Ordens do Chefe DLR 65'); await seen('1 de 1 encontradas').waitFor({ timeout: 15000 });
+  if (await seen('O nome não bate', false).count()) throw new Error('a Portuguese name was taken for another card');
+});
+
 await step('54-whats-new-once', async () => {
   // Leaving with the back button counts as having read it.
   const seenV3 = (value) => page.evaluate((v) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); if (v !== undefined) s.state.settings.seenV3 = v; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); return s.state.settings.seenV3; }, value);
@@ -1934,6 +1956,7 @@ await step('54-whats-new-once', async () => {
   await page.goto('http://localhost:8099/'); await seen('O que mudou').waitFor({ timeout: 8000 }); await page.waitForTimeout(1200);
   await page.goBack(); await page.waitForTimeout(1200);
   if (!(await seenV3())) throw new Error('going back did not count as seen');
+  if (errors.some((e) => e.startsWith('PAGEERROR'))) throw new Error('leaving the screen broke: ' + errors.find((e) => e.startsWith('PAGEERROR')));
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.waitForTimeout(1200);
   if (await seen('O que mudou').count()) throw new Error('shown again');
 });
