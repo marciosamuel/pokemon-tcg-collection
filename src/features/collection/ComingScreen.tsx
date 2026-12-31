@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localName, useLocalNames } from '../../data/local';
@@ -40,18 +40,22 @@ export function ComingScreen({ navigation }: StackProps<'Coming'>) {
   const total = rows.reduce((a, r) => a + r.qty, 0);
   const around = rows.map((r) => r.card.id);
 
+  // The row of a card that arrived leaves, and the next one takes its place under the finger.
+  const last = useRef(0);
   const got = (card: Card, qty: number) => {
     const undo = gain(card.id, langForDb(card.db) ?? defaultLang, qty);
+    last.current = Date.now();
     tick();
     toastUndo(`${localName(card)}: ${qty === 1 ? '1 cópia foi' : `${qty} cópias foram`} para a coleção`, undo);
   };
-  const arrived = ({ card, qty }: { card: Card; qty: number }) =>
-    qty === 1
-      ? got(card, 1)
-      : menu(`Quantas de ${localName(card)} chegaram?`, [
-          { text: `As ${qty}`, icon: 'check', onPress: () => got(card, qty) },
-          { text: 'Só 1', icon: 'plus', onPress: () => got(card, 1) },
-        ]);
+  const arrived = ({ card, qty }: { card: Card; qty: number }) => {
+    if (Date.now() - last.current < 700) return;
+    if (qty === 1) return got(card, 1);
+    menu(`Quantas de ${localName(card)} chegaram?`, [
+      { text: `As ${qty}`, icon: 'check', onPress: () => got(card, qty) },
+      { text: 'Só 1', icon: 'plus', onPress: () => got(card, 1) },
+    ]);
+  };
   const allArrived = () =>
     alert('Chegaram todas?', `${total === 1 ? '1 cópia vai' : `${total} cópias vão`} para a coleção como ${defaultLang}.`, [
       { text: 'Cancelar', style: 'cancel' },

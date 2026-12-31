@@ -1985,6 +1985,16 @@ await step('53-coming', async () => {
   // Marked on the page of the card, it shows on the cards and on the counter of the collection.
   await home(); await bring('2 Hydreigon DLR 73'); await tapSeen('A caminho'); await tap('Marcar como a caminho'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await home(); await shot('53-home'); await tap('Coleção'); await seen('Hydreigon').scrollIntoViewIfNeeded(); await shot('53-collection');
+  // In the sheet of a held card the buttons stay where they are, so a second tap on + is one more copy.
+  const hold = async (name) => { const b = await seen(name).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y - 60); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up(); await seen('Abrir a carta').waitFor(); };
+  await hold('Deino'); await seen('Comprei, não chegou').waitFor();
+  const plus = page.getByLabel('Aumentar a caminho').filter({ visible: true }).last();
+  await page.waitForTimeout(500); const at = await plus.boundingBox();
+  for (const _ of [1, 2]) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(250); }
+  await is('me05-072', '0 2 3', 'two taps on +');
+  if ((await plus.boundingBox()).y !== at.y) throw new Error('the counters moved');
+  await shot('53-sheet'); await tapSeen('Marcar que as 2 chegaram'); await is('me05-072', '0 0 5', 'arrived from the sheet');
+  await tapSeen('Desfazer'); await is('me05-072', '0 2 3', 'arrival undone');
   await seen('Hydreigon').click(); await seen('Chegaram as 2').waitFor(); await shot('53-card');
 });
 await step('54-whats-new-once', async () => {
