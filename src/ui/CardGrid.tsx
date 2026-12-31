@@ -28,6 +28,8 @@ export function CardGrid<T>({ columns, gap = 12, renderCell, listRef, ...rest }:
         const col = index % columns;
         return <View style={{ alignItems: col === 0 ? 'flex-start' : col === columns - 1 ? 'flex-end' : 'center', paddingBottom: gap }}>{renderCell(item, index)}</View>;
       }}
+      // Rows measured above the ones in sight would move the list under a fast scroll, over and over.
+      maintainVisibleContentPosition={{ disabled: true }}
       {...rest}
     />
   );
