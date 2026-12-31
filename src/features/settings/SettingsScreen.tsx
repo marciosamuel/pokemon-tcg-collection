@@ -10,6 +10,9 @@ import { DEFAULT_SELL_TEMPLATE, DEFAULT_TRADE_TEMPLATE, DEFAULT_WANT_TEMPLATE, u
 import { usePalette } from '../../ui/theme';
 import { LANG_NAMES, LANGS, type Lang, type ThemePref } from '../../types';
 import { lastSaved } from '../../store/storage';
+import { allowNotices } from '../../native/behind';
+import { AUTO_MANY } from '../quotes/queue';
+import { useRunner } from '../quotes/runner';
 import { exportBackupZip, importBackupZip } from './backup';
 import { stamp } from '../../lib/format';
 import { strayIds } from '../collection/recover';
@@ -137,6 +140,32 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
             {LANGS.map((l) => (
               <Chip key={l} label={l} active={settings.defaultLang === l} onPress={() => setSettings({ defaultLang: l })} />
             ))}
+          </View>
+        </Card_>
+
+        <Card_>
+          <H2>Cotação automática</H2>
+          <Muted>O app atualiza sozinho os preços da Liga, até {AUTO_MANY} cartas por vez e no máximo duas vezes por dia, também com ele minimizado ou a tela bloqueada. Fechado na lista de apps recentes, ele para. Se a Liga pedir a verificação, você recebe uma notificação para passar por ela.</Muted>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Chip
+              label="Ligada"
+              accessibilityLabel="Cotação automática ligada"
+              active={settings.autoQuote !== false}
+              onPress={() => {
+                setSettings({ autoQuote: true, autoQuoteTold: true });
+                void allowNotices(true).then((ok) => !ok && toast('Sem a permissão de notificações, o app não consegue avisar quando a Liga pedir a verificação.', true));
+              }}
+            />
+            <Chip
+              label="Desligada"
+              accessibilityLabel="Cotação automática desligada"
+              active={settings.autoQuote === false}
+              onPress={() => {
+                setSettings({ autoQuote: false });
+                const s = useRunner.getState();
+                if (s.scope === 'auto') s.pause();
+              }}
+            />
           </View>
         </Card_>
 

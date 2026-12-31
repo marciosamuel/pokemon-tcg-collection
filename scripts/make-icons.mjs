@@ -36,4 +36,6 @@ await out('android-icon-background.png', svg(tile, LAYER));
 await out('android-icon-monochrome.png', svg(mono, LAYER));
 await out('splash-icon.png', svg(cards(COLORS), '10 10 88 88'));
 await out('favicon.png', svg(tile + cards(COLORS), ICON), 64);
+// The status bar shows only the alpha of this one, very small: the mark fills it.
+await out('notification-icon.png', svg(mono, '21 25 58 58'), 96);
 console.log('icons written');

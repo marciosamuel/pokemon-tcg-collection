@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { HiddenPage } from '../../native/hiddenPage';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
 import type { Lang } from '../../types';
 import type { LigaFinish } from '../../lib/format';
@@ -106,7 +107,7 @@ export let lastLigaText = '';
  * tells the language of each), or null after `timeout` ms without them. With `label` ("Bronzong (064/084)"),
  * a page of another card is refused. The page as it was read comes last, for the other finishes on it.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal', lang, label, prizePack = false }: { uri: string; label?: string; /** The print asked for is the one of a Prize Pack. */ prizePack?: boolean; onDone: (found: LigaSummary | null, pageText: string, reading?: LigaReading) => void; timeout?: number; finish?: LigaFinish; /** Language of the copy to price. */ lang?: Lang }) {
+export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal', lang, label, prizePack = false, away = false }: { uri: string; /** The page has to load with the app out of sight too. */ away?: boolean; label?: string; /** The print asked for is the one of a Prize Pack. */ prizePack?: boolean; onDone: (found: LigaSummary | null, pageText: string, reading?: LigaReading) => void; timeout?: number; finish?: LigaFinish; /** Language of the copy to price. */ lang?: Lang }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
   // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
@@ -135,9 +136,9 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uri, timeout]);
 
-  const onMessage = (e: WebViewMessageEvent) => {
+  const onData = (data: string) => {
     try {
-      const { text, offers } = JSON.parse(e.nativeEvent.data) as { text?: string; offers?: string[] };
+      const { text, offers } = JSON.parse(data) as { text?: string; offers?: string[] };
       if (!text) return;
       lastLigaText = seen.current = pageReport(text, offers);
       reading.current = { text, offers };
@@ -153,6 +154,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
     }
   };
 
+  if (away) return <HiddenPage uri={uri} script={READ_PAGE} onMessage={onData} />;
   return (
     // Zero height hides the page; the browser inside keeps a real size so the page lays out as usual.
     <View style={{ height: 0, overflow: 'hidden' }} pointerEvents="none">
@@ -162,7 +164,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
         style={{ width: 360, height: 640 }}
         injectedJavaScript={READ_PAGE}
         onLoadEnd={() => web.current?.injectJavaScript(READ_PAGE)}
-        onMessage={onMessage}
+        onMessage={(e: WebViewMessageEvent) => onData(e.nativeEvent.data)}
         javaScriptEnabled
         domStorageEnabled
         setSupportMultipleWindows={false}

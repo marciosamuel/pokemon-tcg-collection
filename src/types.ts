@@ -212,6 +212,10 @@ export type Settings = {
   seenV2?: boolean;
   /** The same for version 3: the new look and what the gestures do. */
   seenV3?: boolean;
+  /** The app updates the quotes by itself, a few cards at a time; on when unset. */
+  autoQuote?: boolean;
+  /** Set once the app said it quotes by itself. */
+  autoQuoteTold?: boolean;
 };
 
 export type Layout = 'grid' | 'list';

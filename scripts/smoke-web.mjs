@@ -915,7 +915,7 @@ await step('21-quote-all', async () => {
   await seen('Cotar as que faltam').waitFor(); await seen(`Carta 1 de ${all - had}`).waitFor(); await shot('21-quoting');
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
-  await seen('A tela do celular fica ligada enquanto a cotação roda', false).waitFor();
+  await seen('Pode usar o resto do app, minimizar ou bloquear a tela', false).waitFor();
   await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
@@ -948,6 +948,38 @@ await step('21b-quote-old', async () => {
   await tapSeen('Preço com mais de 7 dias'); await seen('Tudo cotado').waitFor();
   await tapSeen('Lista de desejos'); await seen('Cotar a lista de desejos').waitFor();
   await tapSeen('Faltantes dos decks'); await seen('Cotar faltantes dos decks').waitFor(); await shot('21b-decks');
+});
+await step('21c-quote-alone', async () => {
+  // The app quotes by itself a while after it opens, on any screen, with the service that keeps it going.
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1'));
+    for (const q of Object.values(raw.state.liga)) if (q.auto) q.at = Date.now() - 9 * 86400000;
+    raw.state.autoAt = 0; raw.state.tried = {};
+    localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw));
+    localStorage.setItem('smoke-auto', '1'); localStorage.setItem('smoke-block', '1');
+  });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Cotação automática').waitFor({ timeout: 15000 }); await shot('21c-told');
+  // Closed without an answer: nothing is quoted, and it asks again when the next run is due.
+  await page.keyboard.press('Escape'); await seen('Cotação automática').waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  if (await page.evaluate(() => globalThis.__BEHIND__?.held)) throw new Error('quoted without an answer');
+  await page.evaluate(() => { const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1')); raw.state.autoAt = 0; localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw)); });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Cotação automática').waitFor({ timeout: 15000 }); await tapSeen('Pode cotar');
+  await page.waitForFunction(() => globalThis.__BEHIND__?.held === true);
+  // The store asks for its check: the run stops, lets the service go, and the home screen leads to it.
+  await seen('Verificar na Liga').waitFor({ timeout: 25000 }); await shot('21c-check');
+  await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
+  // Tapping the notice opens the page of the card; past the check, the run goes on by itself.
+  await page.evaluate(() => { localStorage.removeItem('smoke-block'); globalThis.__BEHIND__.tap(Object.keys(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga)[0]); });
+  await seen('Cotar na Liga').waitFor(); await page.waitForFunction(() => globalThis.__BEHIND__.held === true, undefined, { timeout: 15000 });
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await seen(/^Cotando \d+ de \d+$/).waitFor(); await shot('21c-home');
+  await seen(/^Cotando \d+ de \d+$/).click(); await seen('Pausar').waitFor(); await shot('21c-run');
+  await tapSeen('Pausar'); await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
+  await page.evaluate(() => localStorage.removeItem('smoke-auto'));
 });
 await step('22-series', async () => {
   // The expansions come grouped: a list of series, and each series opens its expansions.

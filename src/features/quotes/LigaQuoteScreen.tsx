@@ -7,6 +7,7 @@ import { ligaPageToKeep, sameLigaPage, useQuotes } from './quotes';
 import { READ_PAGE, READ_STRUCTURE, ligaPrintSearch, pageReport } from './LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
 import { ligaEdition, useLigaPrint } from './liga';
+import { checkPassed } from './runner';
 import { useLocalNames } from '../../data/local';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
 import type { StackProps } from '../../navigation';
@@ -15,7 +16,7 @@ import { usePalette } from '../../ui/theme';
 import type { Condition } from '../../types';
 import { ligaFinish } from '../cards/finishes';
 import { cardCode, fmtBRL, ligaUrl, type PagePrice } from '../../lib/format';
-import { pricesFor } from './ligaPage';
+import { isHumanCheck, pricesFor } from './ligaPage';
 
 /**
  * Liga Pokémon does not let an app read its prices, so the person reads them: the page of the card
@@ -59,6 +60,8 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
         return;
       }
       if (url) here.current = url;
+      // A page of the store instead of its check: a run of quotes that waited for the person goes on.
+      if (page && page.length > 80 && !isHumanCheck(page)) checkPassed();
       if (page) pageText.current = pageReport(page, offers);
       // Only the prices of this finish: a foil and a normal copy are priced apart.
       const prices = pricesFor(page ?? '', card.stamp && !ligaEdition(card) ? undefined : ligaFinish(card), offers);

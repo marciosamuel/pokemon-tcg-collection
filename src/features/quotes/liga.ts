@@ -93,12 +93,3 @@ export async function ligaPrintOf(card: Card): Promise<LigaPrint> {
     : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }), energies);
   return { label, page: label ? pageOf(card, label, typed ? typed[1] : ligaNumber(card.number, energies)) : undefined, search: ligaUrl(storeName), print };
 }
-
-/**
- * True when what the store answered is its check that a person is browsing, not the page asked
- * for. The app never answers that check: it shows the page so the person can.
- */
-export const isHumanCheck = (text: string): boolean =>
-  /just a moment|verif(y|ying) you are human|verifique se voc[êe] [ée] humano|confirme que voc[êe] [ée] humano|verificando se voc[êe] [ée] humano|checking your browser|needs to review the security of your connection|precisa (analisar|verificar) a seguran[çc]a da sua conex[ãa]o|cf-turnstile|attention required/i.test(
-    text,
-  );
