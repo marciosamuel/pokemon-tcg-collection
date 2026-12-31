@@ -12,9 +12,13 @@ import { databaseEnergyName } from '../../lib/energyNames';
 import type { Card } from '../../types';
 import { foilCard, isPatternStamp, onlyFoil, patternReverse, secondReverse } from '../cards/finishes';
 import type { ParsedLine } from './parseList';
+import { isTranslatedName, namesAgree } from './nameCheck';
 import { stampName, stampedCard } from '../cards/stamps';
 
-export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The database did not answer for this line (or for its stand-in): it may exist, and is worth asking again. */ noAnswer?: boolean; tempNoAnswer?: boolean; /** The card the print of the line is a finish or a stamp of. */ origin?: Card; /** The stand-in named on the line, when it was found. */ temp?: Card | null };
+/** A card a line may mean, with the card it is a finish or a stamp of. */
+export type Candidate = { card: Card; origin?: Card };
+
+export type Resolved = { line: ParsedLine; card: Card | null; approximate: boolean; /** The database did not answer for this line (or for its stand-in): it may exist, and is worth asking again. */ noAnswer?: boolean; tempNoAnswer?: boolean; /** The card the print of the line is a finish or a stamp of. */ origin?: Card; /** The stand-in named on the line, when it was found. */ temp?: Card | null; /** The name of the line and its code are of different cards. The one of the code is in `card` until the person chooses. */ mismatch?: { byCode: Candidate; byName?: Candidate } };
 
 const BASIC_ENERGY: Record<string, string> = {
   G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy',
@@ -47,8 +51,29 @@ const orElse = <T,>(value: T) => (e: unknown): T => {
 export async function resolveLine(line: ParsedLine): Promise<Resolved> {
   const found = await findLine(line);
   if (!found.card) return found;
-  const card = printOf(found.card, line);
-  return card === found.card ? found : { ...found, card, origin: found.card };
+  const print = (card: Card): Candidate => {
+    const printed = printOf(card, line);
+    return printed === card ? { card } : { card: printed, origin: card };
+  };
+  const { mismatch } = found;
+  return {
+    ...found,
+    ...print(found.card),
+    ...(mismatch ? { mismatch: { byCode: print(mismatch.byCode.card), ...(mismatch.byName ? { byName: print(mismatch.byName.card) } : null) } } : null),
+  };
+}
+
+/** The line with the card the person chose for it; null leaves the line out. */
+export const choose = (r: Resolved, choice: Candidate | null): Resolved => ({ ...r, card: choice?.card ?? null, origin: choice?.origin });
+
+/** Checks the card found by the code against the name of the line, and looks for the card of that name when they differ. */
+async function checkName(line: ParsedLine, name: string, card: Card): Promise<Resolved['mismatch']> {
+  if (namesAgree(name, card.name)) return undefined;
+  const named = (await searchByName(name).catch(() => [])).filter((b) => normName(b.name) === normName(name));
+  // A wrong digit is the likely slip, so a card of the same set goes before the newest one.
+  const same = named.find((b) => setIdFromCardId(b.id) === card.setId) ?? named[0];
+  if (!same && (await isTranslatedName(line.name, card))) return undefined;
+  return { byCode: { card }, ...(same ? { byName: { card: await cardFromBrief(same) } } : null) };
 }
 
 async function findLine(line: ParsedLine): Promise<Resolved> {
@@ -56,7 +81,10 @@ async function findLine(line: ParsedLine): Promise<Resolved> {
   const name = cleanName(line.name);
   if (line.code && line.number && line.code !== 'ENERGY') {
     const card = await findByCode(line.code, line.number).catch(orElse(null));
-    if (card) return { line, card, approximate: false };
+    if (card) {
+      const mismatch = await checkName(line, name, card);
+      return { line, card, approximate: false, ...(mismatch ? { mismatch } : null) };
+    }
   }
   // Fall back to a name search.
   let briefs = await searchByName(name).catch(orElse([]));

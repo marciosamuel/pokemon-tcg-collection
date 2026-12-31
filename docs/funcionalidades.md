@@ -122,6 +122,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Na coleção, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
 - Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.
 - Falha de internet não conta como carta que não existe: a linha é procurada de novo duas vezes e, se continuar sem resposta, aparece à parte com "Tentar de novo" (`NoAnswerError` em `tcgdex.ts`).
+- Nome e código de cartas diferentes ("Totodile SVI 049" é Clauncher): a linha aparece num aviso com a carta do código, a do nome e "Deixar de fora". Vale a do código até a pessoa escolher. Nome em outro idioma, energia com a letra do tipo e versão (ex, Mega, V) não contam como diferença (`nameCheck.ts`).
 - Em fichário existente: substituir pelo arquivo ou acrescentar no fim.
 
 ## 10. Compartilhar (`ShareScreen`)

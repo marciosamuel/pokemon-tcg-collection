@@ -16,7 +16,7 @@ import { isReady } from '../decks/deckState';
 import { cardCode, count } from '../../lib/format';
 import { binderConfig, configSummary, deckConfig } from './listFile';
 import { parseList } from './parseList';
-import { resolveAll, unanswered, type Resolved } from './resolve';
+import { choose, resolveAll, unanswered, type Candidate, type Resolved } from './resolve';
 import { MARKS, TERMS } from '../../ui/terms';
 
 const EXAMPLE = `Pokémon: 7
@@ -31,6 +31,13 @@ const NEW_BINDER = 'list:new';
 
 /** Cards listed before "Ver todas". */
 const PREVIEW = 12;
+
+/** What the last button does, and what the notice says after it, for the lists that are not a deck or a binder. */
+const ADD: Record<string, { label: string; done: string }> = {
+  have: { label: 'Adicionar à coleção', done: 'à coleção' },
+  want: { label: 'Adicionar à lista de desejos', done: 'à lista de desejos' },
+  trade: { label: 'Adicionar para troca', done: 'para troca' },
+};
 
 export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   const p = usePalette();
@@ -132,6 +139,12 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     // The list may have been edited meanwhile, which drops the result the new answers belong to.
     setResolved((cur) => (again && cur !== again ? cur : out));
     setProgress(null);
+  };
+
+  /** Settles a line whose name and code are of different cards; null leaves it out. */
+  const pick = (index: number, choice: Candidate | null) => {
+    if (choice) useStore.getState().upsertCards([choice.origin, choice.card].filter((c): c is Card => !!c));
+    setResolved((cur) => cur && cur.map((r, i) => (i === index ? choose(r, choice) : r)));
   };
 
   const apply = () => {
@@ -248,10 +261,12 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       else if (target === 'trade') s.addTrade(id, l, r.line.qty);
       else if (target === 'want') s.addWant(id, r.line.qty);
     }
-    alert('Importação concluída', `${found.length === 1 ? '1 carta adicionada' : `${found.length} cartas diferentes adicionadas`}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
+    alert('Importação concluída', `${found.length === 1 ? '1 carta adicionada' : `${found.length} cartas diferentes adicionadas`} ${ADD[target]?.done ?? ''}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
 
-  const notFound = resolved?.filter((r) => !r.card && !r.line.blank && !r.noAnswer) ?? [];
+  const notFound = resolved?.filter((r) => !r.card && !r.line.blank && !r.noAnswer && !r.mismatch) ?? [];
+  // Lines whose name is not the one of the card with their code, by their place in the list.
+  const mismatched = resolved?.flatMap((r, index) => (r.mismatch ? [{ r, index, ...r.mismatch }] : [])) ?? [];
   // Lines the card database did not answer for: they may exist, so they are not "not found".
   const noAnswer = resolved?.filter(unanswered) ?? [];
   const noCard = noAnswer.filter((r) => !r.card).length;
@@ -423,6 +438,22 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 <Button small variant="secondary" icon="search" label="Tentar de novo" loading={!!progress} onPress={() => run(resolved)} />
               </View>
             ) : null}
+            {mismatched.length ? (
+              <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10, gap: 10 }}>
+                <Text style={{ color: p.warnText, fontWeight: '700', fontSize: 13 }}>O nome não bate com o código. Qual carta entra?</Text>
+                {mismatched.map(({ r, index, byCode, byName }) => (
+                  <View key={index} style={{ gap: 6 }}>
+                    <Text style={{ color: p.warnText, fontSize: 13 }}>{r.line.raw.trim()}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {[byCode, ...(byName ? [byName] : [])].map((c) => (
+                        <Chip key={c.card.id} label={`${c.card.name} ${cardCode(c.card)}`} active={r.card?.id === c.card.id} onPress={() => pick(index, c)} />
+                      ))}
+                      <Chip label="Deixar de fora" active={!r.card} onPress={() => pick(index, null)} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             {!covers.noAnswer && (covers.cover === null || covers.cover2 === null) ? <Muted>Não encontrei a carta da capa; a capa fica como está.</Muted> : null}
             {approx.length ? (
               <Muted>
@@ -455,7 +486,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             {foundRows.length > shownRows.length ? (
               <Button small variant="ghost" label={`Ver todas as ${foundRows.length} cartas`} onPress={() => setShowAll(true)} />
             ) : null}
-            <Button label={toDeck ? (editDeck ? (deckMode === 'replace' ? 'Atualizar o deck' : 'Adicionar ao deck') : 'Criar deck') : target === NEW_BINDER ? 'Criar o fichário' : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : 'Adicionar à coleção'} icon="check" disabled={!foundCount} onPress={apply} />
+            <Button label={toDeck ? (editDeck ? (deckMode === 'replace' ? 'Atualizar o deck' : 'Adicionar ao deck') : 'Criar deck') : target === NEW_BINDER ? 'Criar o fichário' : target.startsWith('list:') ? (binderMode === 'replace' ? 'Atualizar o fichário' : 'Adicionar ao fichário') : (ADD[target] ?? ADD.have).label} icon="check" disabled={!foundCount} onPress={apply} />
           </Card_>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
