@@ -1,4 +1,4 @@
-Pokédeck 2.4.3: Prize Pack na busca.
+Pokédeck 2.5.2: Prize Pack na busca.
 
 - As versões de Prize Pack, com e sem foil, aparecem ao lado da carta na Buscar: pelo nome, pelos filtros e dentro da expansão
 - Vale também ao escolher cartas para um fichário

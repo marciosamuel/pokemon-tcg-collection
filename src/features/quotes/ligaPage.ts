@@ -7,7 +7,12 @@ import { pagePrices, type LigaFinish, type PageFinish, type PagePrice } from '..
  */
 export type LigaSummary = { min: number; avg?: number; max?: number; byCond: Partial<Record<Condition, number>>; lang?: Lang; about?: Condition[] };
 /** What the copy to price is like beyond its finish, and what the page told of each offer besides its text. */
-export type LigaAsk = { lang?: Lang; offers?: string[] };
+export type LigaAsk = { lang?: Lang; offers?: string[]; /** The card is the Prize Pack print: the page has to be of that edition. */ prizePack?: boolean };
+
+const PRIZE_PACK = /prize\s*pack/i;
+
+/** True when a card page is of a Prize Pack edition: its title, above the prices, says so. */
+export const isPrizePackPage = (text: string): boolean => PRIZE_PACK.test(text.slice(0, Math.max(0, text.search(/Pre[çc]o M[ée]dio/i))));
 
 /**
  * What a card page of Liga Pokémon says about prices: the range it states (the price named "menor"
@@ -15,9 +20,12 @@ export type LigaAsk = { lang?: Lang; offers?: string[] };
  * Null when the page has neither, which is when the person has to pick the price by eye.
  */
 export function ligaSummary(text: string, finish: LigaFinish = 'normal', ask: LigaAsk = {}): LigaSummary | null {
+  // The regular edition must never stand for the stamped print.
+  if (ask.prizePack && !isPrizePackPage(text)) return null;
   const card = cardPage(text, finish, ask);
   if (card !== undefined) return card;
   if (finish === 'foil') finish = 'holo';
+  if (finish === 'only') finish = 'normal';
   const prices = pagePrices(text, 200);
   const named = (re: RegExp) => prices.find((x) => x.label && re.test(x.label))?.value;
   const offers = prices.filter((x) => !x.label);
@@ -51,7 +59,7 @@ const RANGE_LABELS: Record<string, PageFinish> = { N: 'normal', F: 'holo', R: 'r
  * sale: the new one counts). Many offers show their price as a picture, so their text has none and
  * they are left out. Undefined when the text is not of this page.
  */
-export function cardPagePrices(text: string, hints?: string[]): PagePrice[] | undefined {
+export function cardPagePrices(text: string, hints?: string[], prizePack?: boolean): PagePrice[] | undefined {
   const start = text.search(/Pre[çc]o M[ée]dio/i);
   // The offers come after "Lojas Vendendo"; each one from its "#006" line up to its "Comprar".
   const list = text.search(/Lojas Vendendo/i);
@@ -83,6 +91,8 @@ export function cardPagePrices(text: string, hints?: string[]): PagePrice[] | un
     const finish: PageFinish = /reverse/i.test(block) ? 'reverse' : /\b(foil|holo)\b/i.test(block) ? 'holo' : 'normal';
     return { cond, finish, lang: langs[i], value: price ? money(price) : 0 } as PagePrice;
   });
+  // Should the list mix editions, each offer names its own: the stamped ones and the regular ones stay apart.
+  const stamped = blocks.map((b) => PRIZE_PACK.test(b));
   // The list comes from the lowest price up. While the written prices agree with that, an offer with
   // its price in a picture costs at most the next written one, which stands for it.
   const written = offers.filter((x) => x.value > 0).map((x) => x.value);
@@ -93,7 +103,7 @@ export function cardPagePrices(text: string, hints?: string[]): PagePrice[] | un
       else if (next) offers[i] = { ...offers[i], value: next, about: true };
     }
   }
-  out.push(...offers.filter((x) => x.value > 0));
+  out.push(...offers.filter((x, i) => x.value > 0 && (prizePack === undefined || !stamped.includes(!stamped[0]) || stamped[i] === prizePack)));
   return out;
 }
 
@@ -102,10 +112,35 @@ export function cardPagePrices(text: string, hints?: string[]): PagePrice[] | un
  * reverse or not, and the range of the reverse foil ("RF") when the page has one, else the foil one ("F").
  */
 const ofFinish = (all: PagePrice[], finish: LigaFinish): PagePrice[] => {
+  if (finish === 'only') {
+    // A card of one finish: the store may file it as normal or as foil.
+    const normal = all.filter((x) => x.finish === 'normal');
+    return normal.length ? normal : all;
+  }
   if (finish !== 'foil') return all.filter((x) => x.finish === finish);
   const range: PageFinish = all.some((x) => x.label && x.finish === 'reverse') ? 'reverse' : 'holo';
   return all.filter((x) => (x.label ? x.finish === range : x.finish !== 'normal'));
 };
+
+const plainName = (s: string) => s.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+
+/**
+ * The card a page is of, when it is not the one asked for ("Bronzong (064/084)"): the title of a card
+ * page carries the numbering. Undefined when the page is of the card, or does not tell. The number
+ * has to match, and with it the size of the set or the name, as the sizes of the card database are
+ * not always the ones of the store.
+ */
+export function otherCard(text: string, label?: string): string | undefined {
+  const TITLE = /([^\n\r()]*?)\s*\(\s*([A-Z]*)0*(\d+)\s*\/\s*0*(\d+|∞)\s*\)/g;
+  const end = text.search(/Pre[çc]o M[ée]dio/i);
+  const read = (s: string) => [...s.matchAll(TITLE)].map((m) => ({ title: m[0].trim(), name: plainName(m[1]), number: `${m[2]}${m[3]}`, size: m[4] }));
+  const want = label ? read(label)[0] : undefined;
+  if (!want || end < 0) return undefined;
+  const titles = read(text.slice(0, end));
+  if (!titles.length || titles.some((t) => t.number === want.number && (t.size === want.size || t.name === want.name))) return undefined;
+  // The title is the last numbering before the prices.
+  return titles[titles.length - 1].title;
+}
 
 const LANG_WORDS: [RegExp, Lang][] = [
   [/portugu/i, 'PT'], [/ingl[eê]s|english/i, 'EN'], [/japon|japanese/i, 'JP'], [/chin[eê]s|chinese/i, 'ZH'], [/corean|korean/i, 'KO'],
@@ -141,11 +176,11 @@ export function pricesFor(text: string, finish: LigaFinish | undefined, hints?: 
 
 /** ligaSummary of a card page; null when it has no price of this finish, undefined when it is no card page. */
 function cardPage(text: string, finish: LigaFinish, ask: LigaAsk): LigaSummary | null | undefined {
-  const all = cardPagePrices(text, ask.offers);
+  const all = cardPagePrices(text, ask.offers, ask.prizePack);
   if (!all) return undefined;
   // Offers of a foil with a pattern (Poké Ball, Master Ball): the card has more than one foil, which
   // only a filter of the page tells apart, so its foils are priced by hand.
-  if (finish !== 'normal' && /(pok[eé]|master)\s*ball/i.test(text.slice(Math.max(0, text.search(/Lojas Vendendo/i))))) return null;
+  if (finish !== 'normal' && finish !== 'only' && /(pok[eé]|master)\s*ball/i.test(text.slice(Math.max(0, text.search(/Lojas Vendendo/i))))) return null;
   const mine = ofFinish(all, finish);
   const named = (label: string) => mine.find((x) => x.label === label)?.value;
   // When the page tells the language of its offers, only the ones in the language of the copy count.
@@ -182,6 +217,9 @@ export function priceFor(q: { byCond?: Partial<Record<Condition, number>>; min?:
   if (better) return { brl: better[1], cond: better[0] };
   return { brl: q.min ?? q.brl, cond: undefined };
 }
+
+/** True when the price is of an offer in the condition asked for, and written: anything else is an approximation. */
+export const isExact = (q: { auto?: boolean; cond?: Condition; about?: Condition[] }): boolean => !q.auto || (!!q.cond && !q.about?.includes(q.cond));
 
 /**
  * The address to keep for a card priced by hand on `url`: a page of one card at Liga Pokémon. A
