@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ligaPageToKeep, sameLigaPage, useQuotes } from './quotes';
-import { READ_PAGE, ligaPrintSearch, pageReport } from './LigaAuto';
+import { READ_PAGE, READ_STRUCTURE, ligaPrintSearch, pageReport } from './LigaAuto';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
-import { useLigaPrint } from './liga';
+import { ligaEdition, useLigaPrint } from './liga';
 import { useLocalNames } from '../../data/local';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
 import type { StackProps } from '../../navigation';
@@ -33,6 +33,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
   const [byNumber, setByNumber] = useState(false);
   const [found, setFound] = useState<PagePrice[]>([]);
   const pageText = useRef('');
+  const structure = useRef('');
   const wanted = useQuotes((s) => s.conds[cardId]);
   const [text, setText] = useState(saved ? String(saved.brl).replace('.', ',') : '');
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
@@ -52,11 +53,15 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const { text: page, url, offers } = JSON.parse(e.nativeEvent.data) as { text?: string; url?: string; offers?: string[] };
+      const { text: page, url, offers, structure: shape } = JSON.parse(e.nativeEvent.data) as { structure?: string; text?: string; url?: string; offers?: string[] };
+      if (shape !== undefined) {
+        structure.current = shape;
+        return;
+      }
       if (url) here.current = url;
       if (page) pageText.current = pageReport(page, offers);
       // Only the prices of this finish: a foil and a normal copy are priced apart.
-      const prices = pricesFor(page ?? '', ligaFinish(card), offers);
+      const prices = pricesFor(page ?? '', card.stamp && !ligaEdition(card) ? undefined : ligaFinish(card), offers);
       // From the cheapest up. An offer that tells its condition stands for the same value without one.
       const list = prices.filter((x) => x.cond || x.label || !prices.some((o) => o !== x && o.value === x.value));
       if (prices.length) setFound(list.sort((a, b) => a.value - b.value).slice(0, 30));
@@ -152,7 +157,11 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
           <Chip
             label="Copiar o texto da página"
             onPress={async () => {
-              await Clipboard.setStringAsync(`${card.name} ${cardCode(card)}\n${uri}\n${pageText.current.slice(0, 12000)}`);
+              // The page answers in a moment with how it is built, which its text does not show.
+              structure.current = '';
+              web.current?.injectJavaScript(READ_STRUCTURE);
+              await new Promise((done) => setTimeout(done, 700));
+              await Clipboard.setStringAsync(`${card.name} ${cardCode(card)}\n${uri}\n${pageText.current.slice(0, 12000)}${structure.current ? `\n\nComo a página é feita:\n${structure.current}` : ''}`);
               toast('Texto da página copiado. Cole na conversa para ajustar a leitura.', true);
             }}
           />

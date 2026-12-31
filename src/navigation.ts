@@ -1,3 +1,4 @@
+import type { QuoteScope } from './features/quotes/queue';
 import { router, useLocalSearchParams, useNavigation as useRouterNavigation, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { hasOrigin } from './ui/flight';
@@ -40,7 +41,7 @@ export type RootStackParamList = {
   LigaQuote: { cardId: string };
   /** Quotes at Liga Pokémon, one after the other, the owned cards that have no quote. */
   /** `ids`: only these cards are quoted (the ones that came out of an opening); every owned card without a quote when unset. */
-  QuoteAll: { ids?: string[] } | undefined;
+  QuoteAll: { ids?: string[]; scope?: QuoteScope } | undefined;
   /** The openings the person kept: boosters and products opened, what they cost and what they gave. */
   Openings: undefined;
   /** One opening, where the cards that came out are marked. */

@@ -122,6 +122,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                         ? 'Você tem uma lista editada guardada: ela abre como você deixou. Para voltar à conta de agora, toque em "Voltar à original" lá.'
                         : 'Na próxima tela dá para tirar, pôr e mudar a quantidade de cada carta antes de enviar ou copiar para a Liga.'}
                     </Muted>
+                    <Button label="Cotar faltantes na Liga" icon="search" variant="secondary" onPress={() => navigation.navigate('QuoteAll', { scope: 'decks' })} />
                     <Button label="Proxy das faltantes" icon="printer" variant="secondary" onPress={proxy} />
                   </>
                 ) : null}

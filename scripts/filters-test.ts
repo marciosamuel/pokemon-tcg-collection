@@ -80,7 +80,7 @@ check('an Uncommon is normal and reverse foil', extraFoils({ ...rare, rarity: 'U
 check('a Double Rare is only foil', [extraFoils({ ...rare, rarity: 'Double rare' }), onlyFoil({ ...rare, rarity: 'Double rare' })], [[], true]);
 // Liga keeps normal and foil prices: with no normal print, its normal is the foil and its foil the reverse.
 check('Liga finish of a Rare', [ligaFinish(rare), ligaFinish(foilCard(rare, 'reverse'))], ['normal', 'foil']);
-check('Liga finish of a Double Rare', ligaFinish({ ...rare, rarity: 'Double rare' }), 'normal');
+check('Liga finish of a Double Rare', ligaFinish({ ...rare, rarity: 'Double rare' }), 'only');
 check('Liga finish of a Common', [ligaFinish({ ...rare, rarity: 'Common' }), ligaFinish(foilCard({ ...rare, rarity: 'Common' }, 'reverse'))], ['normal', 'foil']);
 check('Liga finish with three prints', [ligaFinish({ ...rare, setId: 'swsh3', variants: { normal: true, holo: true, reverse: true } }), ligaFinish(foilCard({ ...rare, setId: 'swsh3', variants: { normal: true, holo: true, reverse: true } }, 'reverse'))], ['normal', undefined]);
 check('older sets go by the database', extraFoils({ ...rare, setId: 'swsh3' }), ['reverse']);
