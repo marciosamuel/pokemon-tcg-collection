@@ -25,7 +25,7 @@ import { SharePage, type Entry, type Settled } from './SharePage';
 import { energyNameIn } from '../../lib/energyNames';
 import { fold } from '../../lib/text';
 import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, plainList, simpleList } from '../../lib/format';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -453,10 +453,10 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         ) : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Chip label={TERMS.want} color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
-              <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
+              <Chip icon={MARKS.want} label={TERMS.want} color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
+              <Chip icon={MARKS.trade} label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
-              <Chip label={TERMS.haveShort} active={kind === 'have'} onPress={() => switchKind('have')} />
+              <Chip icon={MARKS.have} label={TERMS.haveShort} active={kind === 'have'} onPress={() => switchKind('have')} />
             </View>
             {items.length > 1 ? filterBar : null}
             {offering ? <DeckWarning ids={offeredIds} /> : null}

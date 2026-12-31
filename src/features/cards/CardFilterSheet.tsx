@@ -4,7 +4,7 @@ import { TYPE_COLORS } from '../../ui/theme';
 import { CATEGORIES, ENERGIES, HP_RANGES, RARITIES, STAGES, TRAINERS, countCardFilters, noCardFilters, type CardFilters } from './cardFilters';
 import { Sheet } from '../../ui/Sheet';
 import { Button, Chip, H2, Muted } from '../../ui/ui';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 export type OwnFilter = 'all' | 'have' | 'missing';
 
@@ -140,7 +140,7 @@ export function CardFilterSheet({
         <CardFilterRows filters={filters} onChange={onChange} />
         {onOwn ? <FilterRow title={TERMS.have} hint={ownHint}>
           <Chip label="Todas" accessibilityLabel="Todas, na coleção ou não" active={own === 'all'} onPress={() => onOwn('all')} />
-          <Chip label={TERMS.have} accessibilityLabel="Só as que estão na coleção" color="green" active={own === 'have'} onPress={() => onOwn('have')} />
+          <Chip icon={MARKS.have} label={TERMS.have} accessibilityLabel="Só as que estão na coleção" color="green" active={own === 'have'} onPress={() => onOwn('have')} />
           <Chip label={TERMS.missing} accessibilityLabel="Só as que faltam na coleção" color="pink" active={own === 'missing'} onPress={() => onOwn('missing')} />
         </FilterRow> : null}
         {countCardFilters(filters) || own !== 'all' ? (
