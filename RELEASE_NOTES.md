@@ -1,6 +1,6 @@
-Pokédeck 2.11.1: energias com o nome da Liga.
+Pokédeck 2.11.2: energias com o nome da Liga.
 
+- "Cotar na Liga" abre a página certa das energias especiais: a loja escreve "Magnetic M Energy", e o app procurava "Magnetic Metal Energy"
+- A cotação automática e a Compra por Lista da Liga usam os mesmos nomes
 - As energias básicas e especiais aparecem em português como na Liga: "Energia M Magnética", "Energia G Crescente", "Energia de Raio"
-- O link, a cotação e a Compra por Lista da Liga usam o nome que a loja dá às energias especiais ("Magnetic M Energy", "Spike Energy")
-- A busca encontra as energias por esses nomes
-- Ao importar uma lista, as energias escritas com o nome da Liga, em português ou em inglês, são reconhecidas
+- A busca e a importação de listas reconhecem esses nomes

@@ -37,6 +37,8 @@ const detail = (id) => {
 
 // The list of series is only answered from the step that checks it on: until then the expansions come in one list.
 let seriesOn = false;
+// A name the card database does not answer for, as when the internet drops in the middle of an import.
+let dropped = '';
 const browser = await chromium.launch();
 const T = 6000;
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -68,6 +70,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
     else if (p.startsWith('/cards/')) { const d = detail(p.split('/')[2]); body = { ...d, name: pt[d.name] ?? d.name, stage: 'Básico', attacks: [{ cost: ['Escuridão', 'Incolor'], name: 'Corte Noturno', damage: 60, effect: 'Troque este Pokémon por 1 dos seus Pokémon no Banco.' }] }; }
     return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
   }
+  if (dropped && decodeURIComponent(u.search).includes(`like:${dropped}`)) return route.abort();
   const asian = !u.pathname.startsWith('/v2/en');
   const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
@@ -1850,6 +1853,19 @@ await step('51-trade-binder', async () => {
   // The list goes in the order of the pockets (Pokédex: Zorua first), not by name.
   const sent = await page.locator('textarea').filter({ visible: true }).last().inputValue();
   if (!(sent.indexOf('Zorua') >= 0 && sent.indexOf('Zorua') < sent.indexOf('Zoroark'))) throw new Error('the list is not in the order of the binder: ' + sent);
+});
+
+await step('90-import-no-answer', async () => {
+  // A card the internet failed for is not "not found": it is asked again, by itself and then by the button.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Zoroark\n1 Murkrow DLR 67\n1 Naoexiste');
+  dropped = 'Zoroark';
+  await tap('Procurar cartas'); await seen('A internet falhou ao procurar:').waitFor({ timeout: 15000 });
+  await seen('1 de 3 encontradas').waitFor(); await seen('Não encontrei:').waitFor(); await shot('90-no-answer');
+  dropped = '';
+  await tapSeen('Tentar de novo'); await seen('2 de 3 encontradas').waitFor({ timeout: 10000 });
+  if (await page.getByText('A internet falhou', { exact: false }).filter({ visible: true }).count()) throw new Error('the notice should be gone');
 });
 
 console.log(steps.join('\n'));
