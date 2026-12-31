@@ -152,8 +152,12 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
 
 /** The finish an offer is of: "normal" when its row names none. */
 export type PageFinish = 'normal' | 'holo' | 'reverse';
-/** The finish a card is looked up by at Liga: one of the page's, "foil", any foil copy and the foil price, or "only", for a card of one finish: whichever the page has. */
-export type LigaFinish = PageFinish | 'foil' | 'only';
+/**
+ * The finish a card is looked up by at Liga: one of the page's; "foil", the second print of a card with
+ * two, which is its reverse foil, or "foil-holo" when it is a plain foil; or "only", for a card of one
+ * finish: whichever the page has.
+ */
+export type LigaFinish = PageFinish | 'foil' | 'foil-holo' | 'only';
 /**
  * `lang`: the language of the copy offered, when the page told it. `about`: the offer shows its price
  * as a picture, and `value` is the next price written in a list sorted from the lowest (so at most that).
@@ -226,6 +230,12 @@ export const fmtMoney = (v: number | undefined, unit: string) =>
 
 /** "1 carta" / "3 cartas": a count with the right singular or plural word. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The day and time for the name of a file, by the clock of the phone: "2026-12-31-11-47". */
+export function fileTime(at = Date.now()): string {
+  const d = new Date(at);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join('-');
+}
 
 /** "hoje às 21:58", "ontem às 09:10", "03/12/2026 às 18:00": the day and time something happened. */
 export function stamp(at: number): string {

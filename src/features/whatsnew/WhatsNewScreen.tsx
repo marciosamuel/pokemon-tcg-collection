@@ -24,8 +24,8 @@ export function WhatsNewScreen() {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   // Seen is seen, however the person leaves: the button, the system back or closing the app.
-  // In braces: the store gives back the promise of the write, and React would call it as the cleanup of the effect.
   useEffect(() => {
+    // In a block: in the browser the store gives back a promise, which is no way to undo an effect.
     useStore.getState().setSettings({ seenV3: true });
   }, []);
   return (

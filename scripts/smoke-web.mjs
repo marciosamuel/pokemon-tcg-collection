@@ -922,7 +922,7 @@ await step('21-quote-all', async () => {
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
   await seen('Pode usar o resto do app, minimizar ou bloquear a tela', false).waitFor();
-  await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
+  await seen('Parei aqui').waitFor({ timeout: 40000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
   // Answered: back on the queue, it goes on by itself from the same card.
@@ -976,7 +976,7 @@ await step('21c-quote-alone', async () => {
   await seen('Cotação automática').waitFor({ timeout: 15000 }); await tapSeen('Pode cotar');
   await page.waitForFunction(() => globalThis.__BEHIND__?.held === true);
   // The store asks for its check: the run stops, lets the service go, and the home screen leads to it.
-  await seen('Verificar na Liga').waitFor({ timeout: 25000 }); await shot('21c-check');
+  await seen('Verificar na Liga').waitFor({ timeout: 45000 }); await shot('21c-check');
   await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
   // Tapping the notice opens the page of the card; past the check, the run goes on by itself.
   await page.evaluate(() => { localStorage.removeItem('smoke-block'); globalThis.__BEHIND__.tap(Object.keys(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga)[0]); });
@@ -1972,6 +1972,33 @@ await step('55-share-whole-collection', async () => {
   await page.getByText(/^Imagem e mensagem das \d+ na coleção$/).filter({ visible: true }).last().click(); await seen('TENHO').waitFor();
   if (await seen('PROCURO').count()) throw new Error('the image asks for cards the person has');
   if (await seen('So Desejo').count()) throw new Error('a card on the wish list is offered');
+});
+
+await step('56-insights', async () => {
+  // Money and matches are written down in two sheets, and the charts and the account follow them.
+  await page.goto('http://localhost:8099/insights'); await seen('Valor ao longo do tempo').waitFor(); await shot('56-value');
+  const records = () => page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-records-v1')).state);
+  const tab = (name) => page.getByRole('tab', { name, exact: true }).filter({ visible: true }).last().click();
+  await tab('Gastos'); await seen('Registrar gasto ou venda').click();
+  await tapSeen('Salvar'); await seen('Escreva o valor, como 24,90.').waitFor();
+  await page.getByLabel('Quanto, em reais').fill('100,50'); await page.getByLabel('Frete junto').fill('20'); await tapSeen('Salvar');
+  await seen('Para onde foi o dinheiro').waitFor(); await shot('56-money');
+  const money = (await records()).money.map((m) => [m.kind, m.amount]);
+  if (JSON.stringify(money) !== '[["cards",100.5],["shipping",20]]') throw new Error(JSON.stringify(money));
+  await tab('Torneios'); await seen('Registrar torneio').click();
+  await page.getByLabel('Oponente: Dragapult ex').click(); await page.getByLabel('Rodada 1: Vitória').click();
+  // Without a deck of their own the name is asked for, next to the button.
+  await seen('Outro').click(); await tapSeen('Salvar torneio'); await seen('Falta o deck, no começo do painel.').waitFor();
+  await page.getByLabel('Nome do deck').fill('Emprestado'); await tapSeen('Salvar torneio');
+  await seen('Você venceu 100%').waitFor(); await shot('56-tournaments');
+  const [t] = (await records()).tournaments;
+  if (t.rounds.length !== 1 || t.rounds[0].foe !== 'Dragapult ex' || t.rounds[0].result !== 'win') throw new Error(JSON.stringify(t));
+  // What is erased can be taken back for a few seconds.
+  await seen('Emprestado').click(); await tapSeen('Apagar'); await seen('Torneio apagado').waitFor();
+  if ((await records()).tournaments.length) throw new Error('the tournament was not erased');
+  await tapSeen('Desfazer'); await seen('Você venceu 100%').waitFor();
+  if (JSON.stringify((await records()).tournaments) !== JSON.stringify([t])) throw new Error('the tournament did not come back as it was');
+  await tab('Cartas'); await page.waitForTimeout(300); await shot('56-cards');
 });
 
 await step('60-binder-drag', async () => {

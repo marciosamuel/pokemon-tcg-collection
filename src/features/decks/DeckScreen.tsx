@@ -311,7 +311,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   return (
     <Screen>
-      <ScrollView ref={scroller} {...clock.scroll} onScroll={(e) => { top.onScroll(e); clock.scroll.onScroll(e); }} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scroller} {...clock.scroll} onScroll={(e) => { top.onScroll(e); clock.scroll.onScroll(e); }} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
           gone={clock.gone}
           onLayout={clock.onLayout}

@@ -3,7 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { useStore } from '../../store';
 import type { Card, Owned } from '../../types';
 import { listSets } from '../../data/tcgdex';
-import { cardCode, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList } from '../../lib/format';
+import { cardCode, fileTime, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList } from '../../lib/format';
 import { printName } from '../cards/finishes';
 
 /** What a list is exported from: the cards picked, each with the number of copies the screen shows. */
@@ -58,7 +58,7 @@ export function listCsv(rows: ExportRow[]): string {
 
 /** Hands a spreadsheet file to the phone's share sheet (save, send by WhatsApp, e-mail...). */
 export async function shareCsv(csv: string, title: string): Promise<void> {
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = fileTime().slice(0, 10);
   const file = new File(Paths.cache, `pokedeck-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lista'}-${stamp}.csv`);
   if (file.exists) file.delete();
   file.create();

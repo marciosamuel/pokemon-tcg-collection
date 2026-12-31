@@ -64,6 +64,7 @@ Tamanho: cerca de 490 KB de código em `src/`. As maiores telas são `ExploreScr
 | `useQuotes` | `pokedeck-quotes-v1` | cotações da Liga, numeração da cópia, estado da cotação, link gravado |
 | `useOpenings` | `pokedeck-openings-v1` | aberturas |
 | `useHistory` | `pokedeck-history-v1` | preços que cada carta já teve e o valor da coleção por dia (`features/insights`) |
+| `useRecords` | `pokedeck-records-v1` | gastos, vendas e torneios que a pessoa registrou (`features/insights`) |
 | `useLocal` | não grava | nomes no idioma da tela, lidos da TCGdex |
 
 No Android cada store vai para dois arquivos alternados em `Paths.document` (`<nome>.a.json` e `<nome>.b.json`), com um contador na primeira linha. A gravação espera 300 ms depois da última mudança e é forçada quando o app sai da frente. Falha de gravação abre um aviso com "Guardar backup agora". Na web o teste usa AsyncStorage.
