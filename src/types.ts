@@ -40,6 +40,8 @@ export type Card = {
   retreat?: number;
   weak?: string[];
   hp?: number;
+  /** Names of its Abilities and attacks with their damage, to tell other prints of the same Pokémon from another one with its name. */
+  moves?: string;
   trainerType?: string;
   energyType?: string;
   dexId?: number[];
@@ -126,7 +128,12 @@ export type UserList = {
   pageNames?: Record<number, string>;
 };
 
-export type DeckCard = { cardId: string; qty: number };
+export type DeckCard = {
+  cardId: string;
+  qty: number;
+  /** Copies by the print chosen for them (foil, reverse foil, stamped, or the plain card), by id; see `deckPrints`. */
+  prints?: Record<string, number>;
+};
 
 export type Deck = {
   id: string;
@@ -175,6 +182,8 @@ export type Settings = {
   layouts?: Partial<Record<LayoutKey, Layout>>;
   /** Cards in a row of every grid of cards, 2 to 5; 3 when unset. */
   cardColumns?: number;
+  /** One card for all its prints, or each print by itself, when building a deck (grouped when unset) and in the search (apart when unset). */
+  groupVersions?: { deck?: boolean; search?: boolean };
   /** The collection as all its cards together or as the editions they come from; cards when unset. */
   collectionBy?: 'cards' | 'sets';
   /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */

@@ -6,6 +6,8 @@ import { deep, onColor, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category, Deck } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { DECK_SIZE } from './deckRules';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printRows } from './deckPrints';
 import type { DeckUse } from './deckState';
 import { cardQuickMenu } from '../cards/quickMenu';
 import { ColorGradient } from '../../ui/Gradient';
@@ -83,13 +85,16 @@ export function DeckTray({
       }),
     [],
   );
+  const owned = useOwnedPrintCounts();
+  // Each print of a card is a card of its own here, as it is on the table.
   const rows = useMemo<Row[]>(
     () =>
       deck.cards
-        .map((c) => ({ card: cards[c.cardId], qty: c.qty, missing: Math.max(0, c.qty - (usage?.get(c.cardId)?.avail ?? 0)) }))
+        .flatMap((c) => printRows(c, owned, usage?.get(c.cardId)))
+        .map((c) => ({ card: cards[c.cardId], qty: c.qty, missing: c.qty - c.avail }))
         .filter((r) => !!r.card)
-        .sort((a, b) => ORDER.indexOf(a.card.category ?? 'Pokemon') - ORDER.indexOf(b.card.category ?? 'Pokemon') || a.card.name.localeCompare(b.card.name)),
-    [deck.cards, cards, usage],
+        .sort((a, b) => ORDER.indexOf(a.card.category ?? 'Pokemon') - ORDER.indexOf(b.card.category ?? 'Pokemon') || a.card.name.localeCompare(b.card.name) || a.card.id.localeCompare(b.card.id)),
+    [deck.cards, cards, usage, owned],
   );
   // A card picked from a list comes with name and number only: its details say if it is a Trainer.
   const asked = useRef(new Set<string>());

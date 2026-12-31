@@ -7,6 +7,7 @@ import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, ty
 import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
+import { ownedPrints } from './features/decks/deckPrints';
 import { deckCounts, deckUsage } from './features/decks/deckState';
 import { ensureDetails } from './features/cards/details';
 import { needsDetail, sortCards } from './features/cards/sort';
@@ -61,6 +62,13 @@ export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   return playPool(idx, cards);
+}
+
+const printsOf = once(ownedPrints);
+/** Copies the person has of each card by print, to show the copies of a deck as they are. */
+export function useOwnedPrintCounts() {
+  const idx = useOwnedIndex();
+  return printsOf(idx, useStore((s) => s.cards));
 }
 
 export { deckUsage, type DeckUse } from './features/decks/deckState';
