@@ -25,11 +25,11 @@ const classic = [['4', 'Charizard'], ['19', 'Dark Tyranitar'], ['99', 'Darkrai &
 const names = ['Inkay', 'Mega Malamar ex', 'Sableye', 'Umbreon', 'Ultra Ball', 'Boss\'s Orders', 'Darkness Energy', 'Murkrow', 'Honchkrow', 'Absol', 'Zorua', 'Zoroark', 'Deino', 'Hydreigon'];
 const pt = { 'Mega Evolution': 'Megaevolução', "Boss's Orders": 'Ordens do Chefe', 'Darkness Energy': 'Energia de Escuridão' };
 // An expansion out of Standard, answered from the step that needs it on: one card reprinted since, one never.
-const oldCards = [{ id: 'swsh1-001', localId: '001', name: 'Dubwool' }, { id: 'swsh1-062', localId: '062', name: 'Sableye' }];
+const oldCards = [{ id: 'swsh1-001', localId: '001', name: 'Dubwool' }, { id: 'swsh1-062', localId: '062', name: 'Sableye' }, { id: 'swsh1-065', localId: '065', name: "Boss's Orders" }];
 const setCards = (id) => id === 'swsh1' ? oldCards : id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
 const detail = (id) => {
   const [sid, num] = id.split('-');
-  if (sid === 'swsh1') return { ...detail('me01-062'), id, localId: num, name: oldCards.find((c) => c.id === id)?.name, regulationMark: 'D', set: { id: sid, name: 'Sword & Shield' } };
+  if (sid === 'swsh1') return { ...detail(num === '065' ? 'me01-065' : 'me01-062'), id, localId: num, name: oldCards.find((c) => c.id === id)?.name, regulationMark: 'D', set: { id: sid, name: 'Sword & Shield' } };
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
   return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : (sid === 'me03c' && classic.find((c) => c.id === id)?.name) || (names[i] ?? 'Card'), category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : i === 2 ? 'Common' : undefined, regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, variants: sid === 'me05' && i === 2 ? { normal: true, holo: false, reverse: true } : i === 1 ? { normal: false, holo: true, reverse: false } : { normal: true, holo: false, reverse: false }, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
@@ -1698,7 +1698,7 @@ await step('49-standard-deck', async () => {
     await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(what); await tap('Procurar cartas');
     await page.getByText('encontrada', { exact: false }).first().waitFor({ timeout: 10000 });
   };
-  await open('2 Sableye SSH 62'); await tapSeen('Tenho'); await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await open("2 Sableye SSH 62\n3 Boss's Orders SSH 65"); await tapSeen('Tenho'); await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await open('# Deck: Rotação\n1 Ultra Ball DLR 64'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor(); await tapSeen('Adicionar cartas');
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   const input = page.getByPlaceholder('Carta, expansão', { exact: false }).filter({ visible: true }).last();
@@ -1706,6 +1706,9 @@ await step('49-standard-deck', async () => {
   await count(1);
   await input.fill('Dubwool'); await seen('Nenhuma carta válida no Standard').waitFor(); await shot('49-none-legal');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor(); await shot('49-out');
+  // An old Trainer the person has is the print shown, though the format has newer ones.
+  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await seen('Tenho', false).waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
+  await input.fill('SSH 1'); await seen('Fora do Standard').waitFor();
   await tapSeen('Mostrar mesmo assim'); await seen('SSH 001', false).waitFor();
   await tapSeen('Standard'); await seen('Fora do Standard').waitFor();
   await input.fill('SSH 62'); await seen('SSH 062', false).waitFor();

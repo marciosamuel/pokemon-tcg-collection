@@ -1,7 +1,6 @@
-Pokédeck 2.10.0: fichário de troca e venda que se enche sozinho.
+Pokédeck 2.10.1: a versão que você tem, ao montar deck.
 
-- O fichário "Troca e venda", verde e 4x3, já aparece pronto nos seus fichários
-- Toda carta com cópia em "Para troca ou venda" entra nele, e sai quando a cópia sai da troca
-- Cada bolso mostra o preço e quantas cópias há; o topo soma o que você está pedindo
-- Segure um bolso para "Troquei ou vendi 1", que tira a cópia da coleção, ou "Tirar da troca"
-- Botões para enviar a lista de troca ou de venda, na ordem do fichário, e para preencher os preços vazios com a cotação
+- Montar deck mostra logo a impressão antiga que você tem, como a Ultra Bola SVI 196, com a sua quantidade, em vez da edição mais nova
+- A folha de versões nunca esconde uma versão que você tem atrás de "Ver mais de outras edições"
+- Uma carta que você só tem em foil ou com selo também conta como sua
+- Os PDFs de torneio e de proxies saem com o nome do deck, e não com um código
