@@ -8,7 +8,9 @@ import { LigaAuto, lastLigaText, type LigaSummary } from '../quotes/LigaAuto';
 import { keepSiblings, keepSummary, type LigaReading } from '../quotes/keepReading';
 import { otherCard } from '../quotes/ligaPage';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../../data/tcgdex';
-import { ROTATING_NEXT, LEGAL_MARKS } from '../../data/setCodes';
+import { ROTATING_NEXT } from '../../data/setCodes';
+import { useOutOfStandard } from '../decks/legality';
+import { inStandard } from './cardFilters';
 import { Icon } from '../../ui/Icon';
 import { ColorGradient } from '../../ui/Gradient';
 import { alert, menu, toast } from '../../ui/Dialog';
@@ -344,6 +346,8 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ligaQuote?.at, offered]);
 
+  const standard = useOutOfStandard(useMemo(() => (card ? [card] : []), [card]));
+
   if (!card) {
     return (
       <View style={{ flex: 1, backgroundColor: p.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -354,7 +358,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   const mark = card.regulationMark;
   const rotating = mark && ROTATING_NEXT.includes(mark);
-  const illegal = mark && !LEGAL_MARKS.includes(mark);
+  const illegal = standard.ids.has(card.id);
+  // An old print of a card that is still in the format.
+  const reprinted = !illegal && !inStandard(card);
   const shape = variantsOf(card);
   const prices = priceRows(pricing, rates, card.foil ?? (shape ? (shape.normal ? 'normal' : 'holo') : undefined));
   const qtyOf = (lang: Lang) => owned[ownedKey(cardId, lang)]?.qty ?? 0;
@@ -537,7 +543,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             >
               <Body style={{ fontSize: 12, fontWeight: '600', color: rotating || illegal ? p.warnText : p.text }}>
                 Marca {mark}
-                {illegal ? ' · fora do Standard' : rotating ? ' · sai na próxima rotação' : ' · Standard'}
+                {illegal ? ' · fora do Standard' : reprinted ? (standard.checked ? ' · vale no Standard, tem reimpressão' : '') : rotating ? ' · sai na próxima rotação' : ' · Standard'}
               </Body>
             </View>
           ) : null}

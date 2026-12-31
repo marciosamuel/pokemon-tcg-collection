@@ -15,7 +15,7 @@ export function skipDetails(ids: Iterable<string>) {
 }
 
 /** Cards saved before the app kept how a Pokémon plays have their details read once more. */
-export const lacksPlay = (c: Card): boolean => !c.detailed || (c.category === 'Pokemon' && !knowsPlay(c));
+export const lacksPlay = (c: Card): boolean => !c.detailed || (c.category === 'Pokemon' && (!knowsPlay(c) || c.moves === undefined));
 
 /**
  * Fetch full details (category, mark, dex, types, attack costs) for cards missing them, in the

@@ -492,6 +492,7 @@ export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'
           retreat: d.retreat ?? 0,
           weak: (d.weaknesses ?? []).map((w) => w.type).filter((t): t is string => !!t),
           hp: typeof d.hp === 'number' ? d.hp : parseInt(String(d.hp ?? ''), 10) || undefined,
+          moves: [...(d.abilities ?? []).map((a) => a.name ?? ''), ...(d.attacks ?? []).map((a) => `${a.name ?? ''} ${String(a.damage ?? '').replace(/\D/g, '')}`)].map((x) => x.trim().toLowerCase()).join('|'),
         }
       : null),
     trainerType: d.trainerType,
