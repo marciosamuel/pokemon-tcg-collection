@@ -169,7 +169,7 @@ export function CardPlace({
                   <Body numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
                     {o.label}
                   </Body>
-                  {have ? <Muted style={{ fontSize: 10, textAlign: 'center' }}>Tenho {have}</Muted> : null}
+                  {have ? <Muted style={{ fontSize: 10, textAlign: 'center' }}>Coleção {have}</Muted> : null}
                 </Pressable>
               );
             })}

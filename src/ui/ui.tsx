@@ -18,7 +18,7 @@ import { prizeArt } from '../data/prizeArt';
 import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
 import { useCardLang, useLocalName } from '../data/local';
-import { chip, onColor, typeColor, usePalette, inkOn } from './theme';
+import { chip, DISPLAY, HEADING, onColor, typeColor, usePalette, inkOn } from './theme';
 import { takeOff } from './flight';
 import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
@@ -26,18 +26,17 @@ import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
 import { stampInPicture, stampShort } from '../features/cards/stamps';
 import { FoilSheen, SymbolMark, printSymbol } from './PrintMarks';
-import { EnergyPattern } from './EnergyPattern';
-import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
+import { TERMS } from './terms';
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
-  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
+  return <Text style={[{ fontFamily: DISPLAY, fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
 }
 
 export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
-  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: p.text }, style]}>{children}</Text>;
+  return <Text style={[{ fontFamily: HEADING, fontSize: 18, color: p.text }, style]}>{children}</Text>;
 }
 
 export function Muted({ children, style, numberOfLines }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
@@ -60,6 +59,8 @@ export function Body({ children, style, numberOfLines }: { children: React.React
 
 type BtnProps = {
   label: string;
+  /** What a screen reader says, when the label alone does not tell. */
+  accessibilityLabel?: string;
   onPress?: () => void;
   icon?: IconName;
   variant?: 'primary' | 'secondary' | 'accent' | 'danger' | 'ghost';
@@ -69,18 +70,19 @@ type BtnProps = {
   small?: boolean;
 };
 
-export function Button({ label, onPress, icon, variant = 'primary', loading, disabled, style, small }: BtnProps) {
+export function Button({ label, accessibilityLabel, onPress, icon, variant = 'primary', loading, disabled, style, small }: BtnProps) {
   const p = usePalette();
   const colors = {
-    primary: { bg: p.primary, fg: p.onPrimary, border: p.primary },
-    accent: { bg: p.accent, fg: p.onAccent, border: p.accent },
-    secondary: { bg: p.surface, fg: p.text, border: p.border },
-    danger: { bg: p.surface, fg: p.danger, border: p.border },
-    ghost: { bg: 'transparent', fg: p.link, border: 'transparent' },
+    primary: { bg: p.primary, fg: p.onPrimary },
+    accent: { bg: p.accent, fg: p.onAccent },
+    secondary: { bg: p.surface2, fg: p.text },
+    danger: { bg: p.surface2, fg: p.danger },
+    ghost: { bg: 'transparent', fg: p.link },
   }[variant];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       hitSlop={small ? 5 : 0}
       onPress={onPress}
@@ -89,11 +91,9 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
         {
           minHeight: small ? 38 : 48,
           paddingVertical: 6,
-          paddingHorizontal: small ? 12 : 16,
-          borderRadius: 12,
+          paddingHorizontal: small ? 16 : 20,
+          borderRadius: 999,
           backgroundColor: colors.bg,
-          borderWidth: 1,
-          borderColor: colors.border,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -109,7 +109,7 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
   );
 }
 
-export function IconButton({ icon, onPress, label, color }: { icon: IconName; onPress: () => void; label: string; color?: string }) {
+export function IconButton({ icon, onPress, label, color, glass }: { icon: IconName; onPress: () => void; label: string; color?: string; /** On a dark round, to be seen over a picture. */ glass?: boolean }) {
   const p = usePalette();
   return (
     <Pressable
@@ -120,13 +120,14 @@ export function IconButton({ icon, onPress, label, color }: { icon: IconName; on
       style={({ pressed }) => ({
         width: 44,
         height: 44,
-        borderRadius: 12,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? p.surface2 : 'transparent',
+        backgroundColor: glass ? 'rgba(11,16,36,0.55)' : pressed ? p.surface2 : 'transparent',
+        opacity: glass && pressed ? 0.7 : 1,
       })}
     >
-      <Icon name={icon} size={22} color={color ?? p.text} />
+      <Icon name={icon} size={glass ? 20 : 22} color={color ?? p.text} />
     </Pressable>
   );
 }
@@ -212,10 +213,8 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
   const btn = {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: p.border,
-    backgroundColor: p.bg,
+    borderRadius: 18,
+    backgroundColor: p.surface2,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
@@ -225,7 +224,7 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
         accessibilityRole="button"
         accessibilityLabel={label ? `Diminuir ${label}` : 'Diminuir'}
         hitSlop={5}
-        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]}
+        style={({ pressed }) => [btn, pressed && { opacity: 0.6 }, value <= min && { opacity: 0.4 }]}
         onPress={() => step(-1)}
         onLongPress={() => repeat(-1)}
         onPressOut={stop}
@@ -233,12 +232,12 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
       >
         <Icon name="minus" size={16} color={p.text} />
       </Pressable>
-      <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
+      <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: HEADING, fontSize: 17, color: p.text }}>{value}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label ? `Aumentar ${label}` : 'Aumentar'}
         hitSlop={5}
-        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]}
+        style={({ pressed }) => [btn, pressed && { opacity: 0.6 }]}
         onPress={() => step(1)}
         onLongPress={() => repeat(1)}
         onPressOut={stop}
@@ -262,9 +261,7 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
         minHeight: 46,
         paddingHorizontal: 14,
         backgroundColor: p.surface,
-        borderWidth: 1,
-        borderColor: p.border,
-        borderRadius: 14,
+        borderRadius: 999,
       }}
     >
       {icon ? <Icon name={icon} size={18} color={p.muted} /> : null}
@@ -285,8 +282,7 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
 export function Card_({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
-    <View style={[{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 14, gap: 10, overflow: 'hidden' }, style]}>
-      <SurfaceGradient />
+    <View style={[{ backgroundColor: p.surface, borderRadius: 20, padding: 16, gap: 10, overflow: 'hidden' }, style]}>
       {children}
     </View>
   );
@@ -330,15 +326,13 @@ export function CardImage({
     () => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp', local),
     [image, db, setId, setCode, number, serieId, setName, quality, local],
   );
-  const english = useMemo(
-    () => new Set(imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp')),
-    [image, db, setId, setCode, number, serieId, setName, quality],
-  );
+  // Only asked for when a picture in the language was tried, to tell which of the two came.
+  const isEnglish = (url: string) => imageCandidates({ image, db, setId, setCode, number, serieId, setName }, quality, 'webp').includes(url);
   const loaded = (url: string) => {
     if (local && url !== own) {
       const seen = localArt.get(artKey) ?? 0;
       // One picture in the language is enough to keep asking; three misses in a row give up on the set.
-      if (!english.has(url)) localArt.set(artKey, 1);
+      if (!isEnglish(url)) localArt.set(artKey, 1);
       else if (seen <= 0) localArt.set(artKey, seen - 1);
     }
     onLoadEnd?.(true);
@@ -454,7 +448,7 @@ export function ProgressBar({ value, total, label = true, what }: { value: numbe
       </View>
       {label ? (
         <Text style={{ fontSize: 11, fontWeight: '600', color: value ? p.text : p.muted }}>
-          {value ? `Tenho ${value} de ${total}${what ? ` ${what}` : ''} · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}${what ? ` ${what}` : ''}`}
+          {value ? `${value} de ${total}${what ? ` ${what}` : ''} na coleção · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}${what ? ` ${what}` : ''}`}
         </Text>
       ) : null}
     </View>
@@ -462,11 +456,11 @@ export function ProgressBar({ value, total, label = true, what }: { value: numbe
 }
 
 /** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
-function Marker({ label, value, bg, fg }: { label: string; value: number | string; bg: string; fg: string }) {
+function Marker({ label, value, bg, fg, short }: { label: string; value: number | string; bg: string; fg: string; /** Only the number, on a card too small for the word. */ short?: boolean }) {
   return (
-    <View style={{ minHeight: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View accessible accessibilityLabel={`${label} ${value}`} style={{ minHeight: short ? 18 : 20, minWidth: 20, paddingHorizontal: short ? 5 : 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
-        {label} {value}
+        {short ? value : `${label} ${value}`}
       </Text>
     </View>
   );
@@ -507,7 +501,10 @@ export function CardTile({
   note,
   ownedLabel,
   inUse,
+  cornerTaken,
 }: {
+  /** The screen draws a button on the top left corner of the picture: the marks go under it. */
+  cornerTaken?: boolean;
   /** Copies of the card in the decks: held by ready ones, and the most a deck being tested asks for. */
   inUse?: { ready: number; test: number };
   card: Card;
@@ -527,6 +524,8 @@ export function CardTile({
 }) {
   const p = usePalette();
   const name = useLocalName(card);
+  // Four cards in a row leave no room for words over the picture.
+  const short = width < 96;
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card) && !ownedLabel;
   // A card printed only in foil says so too, or it would pass for the normal print.
@@ -535,6 +534,7 @@ export function CardTile({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`].filter(Boolean).join(', ') : undefined}
       onPress={
         onPress
           ? (e) => {
@@ -548,15 +548,23 @@ export function CardTile({
       style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
-        <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {endless || owned ? <Marker label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
-          {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
-          {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
-          {inUse?.ready ? <Marker label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
-          {inUse?.test ? <Marker label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
+        <View style={{ position: 'absolute', top: cornerTaken ? 38 : 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
+          {endless || owned ? <Marker short={short} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
+          {want ? <Marker short={short} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {inUse?.ready ? <Marker short={short} label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
+          {inUse?.test ? <Marker short={short} label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>
         <PriceTag cardId={card.id} over />
       </View>
+      {short ? (
+        // A name cut to five letters says nothing: the picture tells the card, and one line under it which
+        // print it is. It is also what lets a screen full of small cards keep up with a fast scroll.
+        <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: label && !note ? '700' : '400', color: label && !note ? (card.foil || onlyFoil(card) ? (p.dark ? '#FFD23F' : '#805800') : p.link) : p.muted }}>
+          {note ?? label ?? cardCode(card)}
+        </Text>
+      ) : (
+      <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {/* The type of the Pokémon, in its color, once the card was read. */}
         {tint ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} /> : null}
@@ -574,6 +582,8 @@ export function CardTile({
           {note ?? label}
         </Text>
       ) : null}
+      </>
+      )}
     </Pressable>
   );
 }
@@ -587,7 +597,7 @@ export function ViewToggle({ layout, onToggle }: { layout: 'grid' | 'list'; onTo
       accessibilityLabel={layout === 'grid' ? 'Ver em lista' : 'Ver em grade'}
       onPress={onToggle}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
     >
       <Icon name={layout === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
     </Pressable>
@@ -608,12 +618,11 @@ export function Empty({ icon, title, text, children }: { icon: IconName; title: 
   );
 }
 
-/** Full-screen background with the energy pattern. */
+/** The background of a screen. It is one plain color: a drawing behind every screen was painted again on each of them. */
 export function Screen({ children }: { children: React.ReactNode }) {
   const p = usePalette();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <EnergyPattern color={p.pattern} />
       {children}
     </View>
   );

@@ -22,6 +22,6 @@ export async function shareCardPhoto(card: Card, name: string, lang?: string): P
       // The next address may have the picture.
     }
   }
-  if (!uri) throw new Error('Não consegui baixar a figura desta carta. Confira a internet e tente de novo.');
+  if (!uri) throw new Error('Não foi possível baixar a figura desta carta. Confira a internet e tente de novo.');
   await RNShare.open({ url: uri, type: 'image/png', message: `${name} · ${cardCode(card)}${printName(card) ? ` · ${printName(card)}` : ''}`, filename: `${name} ${cardCode(card)}.png`, failOnCancel: false });
 }

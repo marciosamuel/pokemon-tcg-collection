@@ -19,6 +19,7 @@ import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
 import { isBasicEnergy } from './cardFilters';
 import { FOIL_LABELS, printLabel } from './finishes';
+import { TERMS } from '../../ui/terms';
 
 type Request = {
   card: Card;
@@ -124,7 +125,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
     if (next > trade) {
       // A copy offered is a copy owned: it comes from one that is not offered yet.
       const free = mine.find((o) => o.qty > o.trade);
-      if (!free) return toast('Marque a carta em Tenho antes de pôr para troca.');
+      if (!free) return toast('Adicione a carta à coleção antes de oferecer para troca.');
       tick();
       return store().addTrade(card.id, free.lang, 1);
     }
@@ -197,18 +198,18 @@ function Content({ request, close }: { request: Request; close: () => void }) {
       <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingVertical: space.xs }}>
         {endless ? (
           <View style={{ minHeight: 52, paddingHorizontal: space.md, justifyContent: 'center' }}>
-            <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>Tenho ∞</Text>
+            <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>Na coleção ∞</Text>
             <Text style={{ color: p.muted, fontSize: text.small }}>Energia básica normal não precisa ser contada.</Text>
           </View>
         ) : (
-          <Row title="Tenho" hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="Tenho" />
+          <Row title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
         )}
-        <Row title="Quero" value={want} onChange={setWant} label="Quero" />
+        <Row title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
         <Row title="Para troca ou venda" hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
       </View>
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>
-        {open.length ? <Way icon="decks" label="Pôr no deck" onPress={leave(toDeck)} /> : null}
+        {open.length ? <Way icon="decks" label="Deck" onPress={leave(toDeck)} /> : null}
         {binders.length ? <Way icon="book" label="Fichário" onPress={leave(toBinder)} /> : null}
         <Way icon="dollar" label="Cotar" onPress={leave(() => navigation.navigate('LigaQuote', { cardId: card.id }))} />
         <Way

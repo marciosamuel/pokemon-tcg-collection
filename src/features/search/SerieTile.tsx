@@ -4,7 +4,6 @@ import { Pressable, Text, View } from 'react-native';
 import type { Serie } from '../../data/tcgdex';
 import { HEADING, usePalette } from '../../ui/theme';
 import { count } from '../../lib/format';
-import { SurfaceGradient } from '../../ui/Gradient';
 import { Icon } from '../../ui/Icon';
 
 /** Row for one series of expansions: its logo, its name, how many expansions it has and how many have cards of the collection. */
@@ -19,7 +18,7 @@ export function SerieTile({ serie, name, started, onPress, width }: { serie: Ser
         accessibilityRole="button"
         onPress={onPress}
         accessibilityLabel={`Abrir a série ${name}`}
-        style={({ pressed }) => ({ width, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
+        style={({ pressed }) => ({ width, backgroundColor: p.surface, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
       >
         <View style={{ height: 84, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
           {logo && !failed ? (
@@ -44,9 +43,8 @@ export function SerieTile({ serie, name, started, onPress, width }: { serie: Ser
       accessibilityRole="button"
       onPress={onPress}
       accessibilityLabel={`Abrir a série ${name}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, padding: 12, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderRadius: 18, padding: 12, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
     >
-      <SurfaceGradient />
       <View style={{ width: 104, height: 60, borderRadius: 12, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {logo && !failed ? (
           <Image source={`${logo}.webp`} style={{ width: 88, height: 46 }} contentFit="contain" cachePolicy="disk" transition={150} onError={() => setFailed(true)} />

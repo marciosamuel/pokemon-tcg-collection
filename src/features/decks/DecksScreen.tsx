@@ -43,7 +43,7 @@ export function DecksScreen() {
               <View style={{ flex: 1 }}>
                 <Title>Decks</Title>
                 <Muted>{decks.length} {decks.length === 1 ? 'deck' : 'decks'} · formato Standard</Muted>
-                {decks.length ? <Muted style={{ fontSize: 12 }}>Toque para abrir. Segure um deck para mais opções.</Muted> : null}
+                {decks.length ? <Muted style={{ fontSize: 12 }}>Toque para abrir. Segure, ou toque nos três pontos, para mais opções.</Muted> : null}
               </View>
               {decks.length ? <ViewToggle layout={layout} onToggle={toggleLayout} /> : null}
             </View>

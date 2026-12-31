@@ -58,7 +58,7 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
             ) : null}
           </View>
         }
-        ListEmptyComponent={<Empty icon="package" title="Nenhuma abertura ainda" text="Abriu booster? Toque no botão acima, escolha a edição e vá tocando nas cartas que saíram. Elas entram em Tenho e o app soma quanto valem." />}
+        ListEmptyComponent={<Empty icon="package" title="Nenhuma abertura ainda" text="Abriu booster? Toque no botão acima, escolha a expansão e vá tocando nas cartas que saíram. Elas entram na coleção e o app soma quanto valem." />}
         renderItem={({ item: { o, t } }) => {
           const badge = chip(t.balance === undefined || t.priced < t.cards ? 'gray' : t.balance >= 0 ? 'green' : 'pink', p);
           return (
