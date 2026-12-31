@@ -50,11 +50,21 @@ export function TournamentSheet({ tournament, onClose }: { /** The one to change
   // A round left as it came is no round; one with a foe and no result is still to be told.
   const played = rounds.filter((r) => r.result || r.foe.trim());
   const open = played.some((r) => !r.result);
+  // Told beside the save button: the fields at the top may be out of sight by then.
+  const missing = open
+    ? 'Diga se foi V, E ou D em cada rodada com oponente.'
+    : !played.length
+      ? 'Marque pelo menos uma rodada.'
+      : !deckName
+        ? 'Falta o deck, no começo do painel.'
+        : !at
+          ? 'Falta uma data válida, como 13/12/2026.'
+          : undefined;
   const set = (i: number, patch: Partial<Draft>) => setRounds((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const save = () => {
     setTried(true);
-    if (!deckName || !at || !played.length || open) return;
+    if (missing || !at) return;
     const made = { at, deckId: deck?.id, deckName, entry: parseBRL(entry), rounds: played.map((r) => ({ foe: r.foe.trim(), result: r.result! })) };
     if (tournament) setTournament({ ...made, id: tournament.id });
     else addTournament(made);
@@ -136,7 +146,7 @@ export function TournamentSheet({ tournament, onClose }: { /** The one to change
               </Pressable>
             ) : null}
           </View>
-          {tried && (!played.length || open) ? <Text style={{ color: p.danger, fontSize: 13 }}>{open ? 'Diga se foi V, E ou D em cada rodada com oponente.' : 'Marque pelo menos uma rodada.'}</Text> : null}
+          {tried && missing ? <Text style={{ color: p.danger, fontSize: 13 }}>{missing}</Text> : null}
         </View>
         <Muted>A inscrição entra sozinha em Gastos.</Muted>
         <Button label="Salvar torneio" variant="accent" onPress={save} />

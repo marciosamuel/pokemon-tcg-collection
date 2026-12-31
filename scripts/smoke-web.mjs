@@ -1719,7 +1719,10 @@ await step('49-insights', async () => {
   const money = (await records()).money.map((m) => [m.kind, m.amount]);
   if (JSON.stringify(money) !== '[["cards",100.5],["shipping",20]]') throw new Error(JSON.stringify(money));
   await tab('Torneios'); await seen('Registrar torneio').click();
-  await page.getByLabel('Oponente: Dragapult ex').click(); await page.getByLabel('Rodada 1: Vitória').click(); await tapSeen('Salvar torneio');
+  await page.getByLabel('Oponente: Dragapult ex').click(); await page.getByLabel('Rodada 1: Vitória').click();
+  // Without a deck of their own the name is asked for, next to the button.
+  await seen('Outro').click(); await tapSeen('Salvar torneio'); await seen('Falta o deck, no começo do painel.').waitFor();
+  await page.getByLabel('Nome do deck').fill('Emprestado'); await tapSeen('Salvar torneio');
   await seen('Você venceu 100%').waitFor(); await shot('49-tournaments');
   const [t] = (await records()).tournaments;
   if (t.rounds.length !== 1 || t.rounds[0].foe !== 'Dragapult ex' || t.rounds[0].result !== 'win') throw new Error(JSON.stringify(t));
