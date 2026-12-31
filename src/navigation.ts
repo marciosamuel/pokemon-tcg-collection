@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams, useNavigation as useRouterNavigation, type Href } from 'expo-router';
 import { useMemo } from 'react';
+import { hasOrigin } from './ui/flight';
 import type { Condition, Finish, Lang, ViewKey } from './types';
 
 export type ShareKind = 'want' | 'trade' | 'sell' | 'have';
@@ -12,7 +13,8 @@ export type RootStackParamList = {
    * `around`: the cards of the list the person came from, in the order shown there, so the page can
    * go to the next and the previous one. `dir`: which way the page was turned to get here.
    */
-  Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1; db?: string };
+  /** `zoom`: the page opens from the picture that was pressed; `navigate` sets it. */
+  Card: { cardId: string; lang?: Lang; around?: string[]; dir?: 1 | -1; db?: string; zoom?: 1 };
   Deck: { deckId: string };
   /** What all the decks ask for added up, against the collection. */
   DeckNeeds: undefined;
@@ -120,7 +122,8 @@ function go(mode: 'push' | 'replace', name: RouteName, params?: object) {
     if (router.canDismiss()) router.dismissAll();
     return router.navigate(hrefOf(name, params));
   }
-  router[mode](hrefOf(name, params));
+  const zoom = mode === 'push' && name === 'Card' && hasOrigin((params as RootStackParamList['Card']).cardId);
+  router[mode](hrefOf(name, zoom ? { ...params, zoom: 1 } : params));
 }
 
 /** The way screens move around, with the names and the params of the routes above. */

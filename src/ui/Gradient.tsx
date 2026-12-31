@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { usePalette } from './theme';
+import { deep, usePalette } from './theme';
 
 /** A color moved toward another by `t` (0 keeps it, 1 gives the other). */
 export function mix(hex: string, to: string, t: number): string {
@@ -59,8 +59,11 @@ function Wash({ id, colors, glow }: { id: string; colors: string[]; glow: number
 
 /** The wash of a cover or a banner in one color: lighter where the light falls, deeper at the far corner. */
 export function ColorGradient({ color }: { color: string }) {
-  const colors = React.useMemo(() => [mix(color, '#FFFFFF', 0.16), color, mix(color, '#000000', 0.3)], [color]);
-  return <Gradient colors={colors} glow={0.22} />;
+  const colors = React.useMemo(() => {
+    const base = deep(color);
+    return [mix(base, '#FFFFFF', 0.08), base, mix(base, '#000000', 0.3)];
+  }, [color]);
+  return <Gradient colors={colors} glow={0.16} />;
 }
 
 /** The quiet wash of a card of the app, in the colors of the theme. */

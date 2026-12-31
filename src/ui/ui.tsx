@@ -17,7 +17,8 @@ import { imageCandidates } from '../data/tcgdex';
 import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
 import { useCardLang, useLocalName } from '../data/local';
-import { chip, onColor, typeColor, usePalette } from './theme';
+import { chip, onColor, typeColor, usePalette, inkOn } from './theme';
+import { takeOff } from './flight';
 import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
@@ -78,11 +79,14 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
+      hitSlop={small ? 5 : 0}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
         {
-          height: small ? 38 : 48,
+          minHeight: small ? 38 : 48,
+          paddingVertical: 6,
           paddingHorizontal: small ? 12 : 16,
           borderRadius: 12,
           backgroundColor: colors.bg,
@@ -107,6 +111,7 @@ export function IconButton({ icon, onPress, label, color }: { icon: IconName; on
   const p = usePalette();
   return (
     <Pressable
+      accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
@@ -152,16 +157,20 @@ export function Chip({
   // A chip that carries a color of its own (a type, a binder) is filled with it when chosen.
   const tinted = !!active && !!dot;
   const bg = tinted ? dot! : active ? p.text : c.bg;
-  const fg = tinted ? onColor(dot!) : active ? p.bg : c.fg;
+  const fg = tinted ? inkOn(dot!) : active ? p.bg : c.fg;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      accessibilityRole="button"
+      // Only a chip that can be on tells whether it is; the others are plain buttons.
+      accessibilityState={active === undefined ? undefined : { selected: active }}
       accessibilityLabel={accessibilityLabel}
-      hitSlop={4}
+      hitSlop={{ top: compact ? 8 : 6, bottom: compact ? 8 : 6, left: 3, right: 3 }}
       style={({ pressed }) => ({
         paddingHorizontal: compact ? 10 : 14,
-        height: compact ? 32 : 36,
+        minHeight: compact ? 32 : 36,
+        paddingVertical: 4,
         borderRadius: 999,
         backgroundColor: bg,
         flexDirection: 'row',
@@ -211,6 +220,7 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel={label ? `Diminuir ${label}` : 'Diminuir'}
         hitSlop={5}
         style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]}
@@ -223,6 +233,7 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
       </Pressable>
       <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel={label ? `Aumentar ${label}` : 'Aumentar'}
         hitSlop={5}
         style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]}
@@ -261,7 +272,7 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
         {...rest}
       />
       {rest.value && rest.onChangeText ? (
-        <Pressable accessibilityLabel="Limpar" hitSlop={12} onPress={() => rest.onChangeText?.('')}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Limpar" hitSlop={12} onPress={() => rest.onChangeText?.('')}>
           <Icon name="close" size={18} color={p.muted} />
         </Pressable>
       ) : null}
@@ -444,7 +455,7 @@ function StampMark({ mark, width }: { mark: Stamp; width: number }) {
 
 export function Badge({ text, bg, fg }: { text: string | number; bg: string; fg: string }) {
   return (
-    <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ minWidth: 22, minHeight: 22, paddingHorizontal: 6, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{text}</Text>
     </View>
   );
@@ -473,8 +484,8 @@ export function ProgressBar({ value, total, label = true }: { value: number; tot
 /** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
 function Marker({ label, value, bg, fg }: { label: string; value: number | string; bg: string; fg: string }) {
   return (
-    <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
+    <View style={{ minHeight: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
         {label} {value}
       </Text>
     </View>
@@ -494,11 +505,11 @@ export function PriceTag({ cardId, over }: { cardId: string; over?: boolean }) {
     <View
       accessibilityLabel={`Cotação ${price}`}
       style={[
-        { height: 20, paddingHorizontal: 7, borderRadius: 999, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: p.dark || over ? '#1F9D61' : '#D8F5E6' },
+        { minHeight: 20, paddingHorizontal: 7, borderRadius: 999, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: p.dark || over ? '#127A48' : '#D8F5E6' },
         over ? { position: 'absolute', left: 4, bottom: 4 } : null,
       ]}
     >
-      <Text style={{ fontSize: 10.5, fontWeight: '800', color: p.dark || over ? '#FFFFFF' : '#0B5A36' }}>{price}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 10.5, fontWeight: '800', color: p.dark || over ? '#FFFFFF' : '#0B5A36' }}>{price}</Text>
     </View>
   );
 }
@@ -541,15 +552,27 @@ export function CardTile({
   const label = printLabel(card) ?? (onlyFoil(card) ? FOIL_LABELS.holo : undefined);
   const tint = card.category === 'Trainer' || card.category === 'Energy' ? undefined : typeColor(card.types?.[0]);
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={
+        onPress
+          ? (e) => {
+              takeOff(card.id, e);
+              onPress();
+            }
+          : undefined
+      }
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      style={({ pressed }) => ({ width, gap: 4, opacity: pressed ? 0.75 : 1 })}>
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
           {endless || owned ? <Marker label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
-          {inUse?.ready ? <Marker label="Em uso" value={`${inUse.ready}x`} bg="#E5484D" fg="#FFFFFF" /> : null}
-          {inUse?.test ? <Marker label="Teste" value={`${inUse.test}x`} bg="#8E6BF2" fg="#FFFFFF" /> : null}
+          {inUse?.ready ? <Marker label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
+          {inUse?.test ? <Marker label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>
         <PriceTag cardId={card.id} over />
       </View>
@@ -566,7 +589,7 @@ export function CardTile({
       </Text>
       {/* A foil or stamped print looks like its original, so what sets it apart is written under it. */}
       {note || label ? (
-        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', color: (card.foil || onlyFoil(card)) && !note ? (p.dark ? '#FFD23F' : '#9A6B00') : p.link }}>
+        <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', color: (card.foil || onlyFoil(card)) && !note ? (p.dark ? '#FFD23F' : '#805800') : p.link }}>
           {note ?? label}
         </Text>
       ) : null}
@@ -579,6 +602,7 @@ export function ViewToggle({ layout, onToggle }: { layout: 'grid' | 'list'; onTo
   const p = usePalette();
   return (
     <Pressable
+      accessibilityRole="button"
       accessibilityLabel={layout === 'grid' ? 'Ver em lista' : 'Ver em grade'}
       onPress={onToggle}
       hitSlop={6}

@@ -41,3 +41,4 @@ Feito na 2.0.0:
 
 Fica para as versões seguintes: marcar rápido em qualquer grade, busca única com expansões na mesma tela, montar deck com busca e deck juntos, um botão só de exportar e compartilhar por tela.
 
+Feito na 2.4.0: busca única com expansões, montar deck com busca e deck na mesma tela, e um botão só de exportar e compartilhar no deck, no fichário e na Coleção. Os cartões e a tela de faltantes de todos os decks ficaram com "Pedir" e "Proxy" à vista, como pedido na 2.2.1. Contrapartida: copiar para o TCG Live passou de um toque no fim da tela do deck para dois no começo dela.

@@ -23,6 +23,7 @@ function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: (
   const [owned, total] = useListProgress(list);
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       onLongPress={onHold}
       delayLongPress={350}
@@ -223,6 +224,7 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
                   <Input icon="search" placeholder="Buscar expansão" value={setQuery} onChangeText={setSetQuery} />
                   {filteredSets.map((s) => (
                     <Pressable
+                      accessibilityRole="button"
                       key={s.id}
                       onPress={() => {
                         setSetId(s.id);

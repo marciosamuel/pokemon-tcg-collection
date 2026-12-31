@@ -3,7 +3,7 @@ import { useNavigation, useRoute } from '../../navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
@@ -40,8 +40,11 @@ import { LigaNames, lastLigaText, ligaPrintSearch } from '../quotes/LigaAuto';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { TypeBar } from '../cards/TypeBar';
 import { cardQuickMenu, setMenu } from '../cards/quickMenu';
+import { SkeletonGrid } from '../../ui/motion';
 import { SerieTile } from './SerieTile';
 import { SetTile } from './SetTile';
+import { SetHits } from './SetHits';
+import { matchSets } from './matchSets';
 import { Body, Button, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
 import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
 import { useDeckCounts, useDeckUsage, usePlayPool, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
@@ -645,7 +648,7 @@ export function ExploreScreen() {
   const searchField = (
     <Input
       icon="search"
-      placeholder="Nome ou código (Umbreon, DLR 69, CSV4C 125)"
+      placeholder="Carta, expansão ou código"
       value={query}
       onChangeText={setQuery}
       autoCorrect={false}
@@ -691,9 +694,19 @@ export function ExploreScreen() {
       {series && !openSerie ? <ViewToggle layout={seriesLayout} onToggle={toggleSeries} /> : null}
     </View>
   );
+  // One field for everything: the expansions the text is about come over the cards it finds.
+  const setNameOf = (set: SetBrief) => (db === 'en' ? setName(set.id, set.name) : set.name);
+  const setHits = matchSets(query, [...sets, ...prize], setNameOf, allSeries ?? [], nameOfSerie);
+  const openHit = (set: SetBrief) => {
+    Keyboard.dismiss();
+    setQuery('');
+    setOpenSet(set);
+    setOpenSerie(allSeries?.find((g) => g.sets.some((x) => x.id === set.id)) ?? null);
+  };
   // What the search has to say about its answer.
   const notes = (
     <>
+      {setHits.length ? <SetHits sets={setHits} nameOf={setNameOf} ownedIn={ownedIn} onOpen={openHit} /> : null}
       {fromJa && !browsing && results.length ? (
         <Muted style={{ fontSize: 12 }}>Esta numeração não está na base chinesa. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang ?? 'JP'}.</Muted>
       ) : null}
@@ -1043,7 +1056,7 @@ export function ExploreScreen() {
         keyboardDismissMode="on-drag"
         ListEmptyComponent={
           loading ? (
-            <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
+            <SkeletonGrid width={w} />
           ) : error ? (
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
           ) : unread.length && reading ? (
@@ -1077,6 +1090,7 @@ export function ExploreScreen() {
               {!inSet && print && ask?.state !== 'reading' ? <Button small variant="secondary" icon="link" label={`Ver a ${print} na Liga`} onPress={() => Linking.openURL(ligaPrintSearch(print))} /> : null}
               {ask?.state === 'failed' && lastLigaText ? (
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Copiar o que a Liga mostrou"
                   hitSlop={8}
                   onPress={async () => {
@@ -1091,7 +1105,7 @@ export function ExploreScreen() {
           ) : db !== 'en' ? (
             <Empty icon="search" title="Nada encontrado" text={`Não achei na base em ${dbLabel} nem na internacional. Tente o nome da carta em inglês ou em português.`} />
           ) : (
-            <Empty icon="search" title="Nada encontrado" text="Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217). Carta chinesa também sai pelo código dela (CSV4C 125)." />
+            <Empty icon="search" title={setHits.length ? 'Nenhuma carta com esse nome' : 'Nada encontrado'} text={setHits.length ? 'A expansão que você digitou está aqui em cima.' : "Tente o nome em inglês, o código da coleção (MEG 131) ou a numeração impressa (068/217). Carta chinesa também sai pelo código dela (CSV4C 125)."} />
           )
         }
         ListFooterComponent={

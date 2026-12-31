@@ -92,10 +92,10 @@ export const SharePage = React.memo(function SharePage({ entries, index, count: 
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP, justifyContent: single ? 'center' : 'flex-start' }}>
         {entries.map((e) => (
-          <Pressable key={`${e.card.id}|${e.at}`} onPress={() => onTile(e)} accessibilityLabel={`${local.name(e.card)} na lista`} style={{ width: tileW, gap: 3 }}>
+          <Pressable accessibilityRole="button" key={`${e.card.id}|${e.at}`} onPress={() => onTile(e)} accessibilityLabel={`${local.name(e.card)} na lista`} style={{ width: tileW, gap: 3 }}>
             <View>
               <Picture card={e.card} at={e.at} label={local.name(e.card)} quality={cols <= 3 ? 'high' : 'low'} settled={settled} />
-              <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ position: 'absolute', right: 4, top: 4, backgroundColor: accent, borderRadius: 999, minWidth: 24, minHeight: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 12, fontWeight: '800', color: img.onAccent }}>{e.qty}x</Text>
               </View>
             </View>

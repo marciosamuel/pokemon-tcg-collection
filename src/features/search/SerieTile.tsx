@@ -16,6 +16,7 @@ export function SerieTile({ serie, name, started, onPress, width }: { serie: Ser
   if (width)
     return (
       <Pressable
+        accessibilityRole="button"
         onPress={onPress}
         accessibilityLabel={`Abrir a série ${name}`}
         style={({ pressed }) => ({ width, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
@@ -40,6 +41,7 @@ export function SerieTile({ serie, name, started, onPress, width }: { serie: Ser
     );
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       accessibilityLabel={`Abrir a série ${name}`}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: started ? p.link : p.border, borderRadius: 18, padding: 12, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}

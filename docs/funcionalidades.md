@@ -1,4 +1,4 @@
-# Funcionalidades do Pokédeck (v2.1.0)
+# Funcionalidades do Pokédeck (v2.4.0)
 
 Levantamento feito no código em 28/12/2026, na versão 1.47.1, e atualizado no mesmo dia com o que entrou até a 1.51.0. Cada item diz o que a pessoa consegue fazer e onde isso mora no código.
 
@@ -64,7 +64,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Quando a base não tem a numeração, o app pergunta à Liga Pokémon e à Bulbapedia.
 - Filtros (`CardFilterSheet`, `cardFilters.ts`): tipo de carta, tipo do Pokémon, energia que os ataques pedem, estágio, Mega, ex, habilidade, custo de recuo, PS, fraqueza, tipo de Treinador e de Energia, raridade, legais no Standard, na coleção ou não.
 - Ordem dos resultados à escolha.
-- Modos com destino: montar deck (bandeja do deck à vista, um toque põe, um toque tira, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
+- Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
 
 ## 6. Escanear (`ScanScreen`, `scan.ts`)
@@ -83,7 +83,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Troca por edição que a pessoa tem: o app oferece trocar a carta faltante por outra impressão da mesma carta, e dá para trocar a arte à mão.
 - Painel da carta dentro do deck: cópias, preço, "Tenho mais 1", ver a carta, trocar por outra versão, tirar do deck.
 - Faltantes: pôr em Quero, marcar como Tenho, pedir no WhatsApp, proxy das faltantes.
-- Exportar: copiar para o TCG Live; copiar a lista com o nome e a configuração do deck (ida e volta por arquivo).
+- "Exportar ou compartilhar" (2.4.0), um botão só: copiar para o TCG Live, enviar a lista, pedir as faltantes, copiar as faltantes para a Compra por Lista da Liga, lista de torneio, proxy do deck ou das faltantes, copiar com a capa e o nome (ida e volta por arquivo). O fichário e a Coleção têm o mesmo botão com as saídas deles.
 - Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
 - Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy. O cartão, com "Pedir as cartas" e "Imprimir proxy", está na aba Decks e no Início (`DeckNeedsCard`).
 - Deck Pronto ou Em teste (1.48.0, `deckState.ts`): o deck Pronto trava a lista e ocupa as cópias; o Em teste é livre. As cartas mostram quantas cópias estão em uso em decks prontos e em teste.
@@ -168,3 +168,6 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Foil, reverse e carta com selo são cartas próprias, ligadas à carta que reproduzem.
 - A mesma informação não aparece em várias etiquetas: quando está tudo certo, uma só ("Completo"); fora disso, só o que falta.
 - Nomes de carta no idioma da tela, com busca que entende português e inglês.
+- Busca única (2.4.0): o campo da Buscar acha cartas e expansões; as expansões (pelo código, pelo nome nos dois idiomas ou pela série) aparecem numa linha sobre as cartas (`matchSets.ts`, `SetHits.tsx`).
+- Movimento (2.4.0): a carta abre da miniatura (`src/ui/flight.tsx`), painéis sobem, contadores pulam e o carregamento da grade tem forma de carta (`src/ui/motion.tsx`). Desligado quando o sistema pede menos movimento.
+- Contraste AA dos dois temas conferido em `scripts/contrast-test.ts`.

@@ -60,6 +60,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
   const status = chip(missing ? 'blue' : 'green', p);
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => nav.navigate('Deck', { deckId: deck.id })}
       onLongPress={() => deckMenu(deck, nav)}
       delayLongPress={350}
@@ -127,6 +128,7 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
   const status = chip(missing ? 'blue' : 'green', p);
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => nav.navigate('Deck', { deckId: deck.id })}
       onLongPress={() => deckMenu(deck, nav)}
       delayLongPress={350}
@@ -161,6 +163,7 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
 function CoverCard({ color, title, mark, tag, art, status, progress, full, width, onPress, onLongPress }: { color: string; title: string; /** A sign before the name: the star of a favorite deck. */ mark?: string; /** A word over the name: whether a deck is ready or being tested. */ tag?: string; /** The cover: the featured card of a binder, the deck box and sleeves of a deck. */ art?: React.ReactNode; status: string; progress: number; full: boolean; width: number; onPress: () => void; onLongPress: () => void }) {
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
@@ -258,7 +261,7 @@ function Shortcut({ icon, label, onPress, width }: { icon: IconName; label: stri
 function Step({ n, icon, title, text: hint, onPress }: { n: number; icon: IconName; title: string; text: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityLabel={title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={20} color={p.onAccent} />
       </View>
@@ -418,6 +421,7 @@ export function HomeScreen() {
 
   const Stat = ({ value, label, color, onPress }: { value: number; label: string; color: string; onPress: () => void }) => (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       accessibilityLabel={`${value} ${label}`}
       style={({ pressed }) => ({ width: third, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: radius.lg, padding: space.md, gap: 2 })}
@@ -557,7 +561,7 @@ export function HomeScreen() {
             <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: radius.lg, padding: 14, gap: 14 }}>
               <SurfaceGradient />
               {topSets.map(({ set, owned: have, total }) => (
-                <Pressable key={set.id} onPress={() => nav.navigate('Tabs', { screen: 'Explore', params: { setId: set.id, at: Date.now() } })} style={{ gap: 6 }}>
+                <Pressable accessibilityRole="button" key={set.id} onPress={() => nav.navigate('Tabs', { screen: 'Explore', params: { setId: set.id, at: Date.now() } })} style={{ gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                     <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, flex: 1 }}>
                       {setName(set.id, set.name)}

@@ -164,6 +164,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
             );
           return (
             <Pressable
+              accessibilityRole="button"
               onPress={open}
               accessibilityLabel={local.name(r.card)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 10 })}
@@ -181,7 +182,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 </Muted>
                 {r.trade ? <Muted style={{ fontSize: 12 }}>{`${count(r.trade, 'cópia', 'cópias')} para troca ou venda fora da conta`}</Muted> : null}
               </View>
-              <View style={{ minWidth: 34, height: 28, paddingHorizontal: 8, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ minWidth: 34, minHeight: 28, paddingHorizontal: 8, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: badge.fg }}>{r.missing ? `-${r.missing}` : '✓'}</Text>
               </View>
             </Pressable>

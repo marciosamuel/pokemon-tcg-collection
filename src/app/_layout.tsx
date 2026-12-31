@@ -86,7 +86,11 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
         <Stack.Screen name="(tabs)" />
         {/* Going to the previous card of a list slides the other way. */}
-        <Stack.Screen name="card" options={({ route }) => ({ animationTypeForReplace: String((route.params as { dir?: unknown } | undefined)?.dir) === '-1' ? 'pop' : 'push' })} />
+        <Stack.Screen name="card" options={({ route }) => {
+          const { dir, zoom } = (route.params ?? {}) as { dir?: unknown; zoom?: unknown };
+          // Opened from its picture, the page only fades in: what moves is the picture.
+          return { animationTypeForReplace: String(dir) === '-1' ? 'pop' : 'push', animation: String(zoom) === '1' ? 'fade' : 'default' };
+        }} />
       </Stack>
       <CardActionsHost />
       <DialogHost />

@@ -16,6 +16,8 @@ import type { ShareKind, StackProps } from '../../navigation';
 import { isHumanCheck, PRINT, useLigaPrint } from '../quotes/liga';
 import { useLocalNames } from '../../data/local';
 import { offerItems, ownedKey, useStore } from '../../store';
+import { useLanding } from '../../ui/flight';
+import { Bump } from '../../ui/motion';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../../ui/theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../../types';
 import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from './finishes';
@@ -114,6 +116,7 @@ function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevro
   const soft = color === '#FFFFFF' ? 'rgba(255,255,255,' : 'rgba(10,15,31,';
   return (
     <Pressable
+      accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={10}
@@ -167,6 +170,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const [loading, setLoading] = useState(true);
   const [extra, setExtra] = useState<{ detail?: CardDetail }>({});
   const [zoom, setZoom] = useState(false);
+  const landing = useLanding(cardId, card);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
@@ -467,7 +471,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const hasText = !!(text?.abilities?.length || text?.attacks?.length || text?.effect || text?.weaknesses?.length || text?.retreat !== undefined);
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View ref={landing.root} collapsable={false} style={{ flex: 1, backgroundColor: p.bg }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
       <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
         <ColorGradient color={tint} />
@@ -492,7 +496,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
           {/* The arrows sit beside the picture; a card at the end of the list has only one. */}
           <View style={{ flex: 1, alignItems: 'center' }}>{before ? <TurnButton icon="chevronLeft" label="Carta anterior" color={onTint} onPress={() => go(-1)} /> : null}</View>
-          <Pressable accessibilityLabel="Ampliar carta" onPress={() => setZoom(true)} style={{ elevation: 12 }}>
+          <Pressable ref={landing.hero} onLayout={landing.onHeroLayout} accessibilityRole="button" accessibilityLabel="Ampliar carta" onPress={() => setZoom(true)} style={{ elevation: landing.flying ? 0 : 12, opacity: landing.flying ? 0 : 1 }}>
             <CardImage card={card} quality="high" style={{ width: heroW, borderRadius: heroW / 22 }} />
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center' }}>{after ? <TurnButton icon="chevron" label="Próxima carta" color={onTint} onPress={() => go(1)} /> : null}</View>
@@ -548,6 +552,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               ] as const
             ).map(([label, value, color, bump]) => (
               <Pressable
+                accessibilityRole="button"
                 key={label}
                 accessibilityLabel={`${label}: ${value}. Toque soma 1, segure tira 1.`}
                 onPress={() => bump(1)}
@@ -567,7 +572,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                   opacity: value ? 1 : 0.6,
                 })}
               >
-                <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? color : p.muted }}>{value}</Text>
+                <Bump value={value}>
+                  <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? (p.dark || label === 'Tenho' ? color : label === 'Troca' ? '#9A4A0B' : '#2443B8') : p.muted }}>{value}</Text>
+                </Bump>
                 <Muted style={{ fontSize: 12 }}>{label}</Muted>
               </Pressable>
             ))}
@@ -608,6 +615,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             {versions.map((sc) => (
               <View key={sc.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Pressable
+                  accessibilityRole="button"
                   style={{ flex: 1 }}
                   hitSlop={6}
                   accessibilityLabel={`Abrir a versão ${printLabel(sc)}`}
@@ -827,6 +835,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             />
             {lastLigaText ? (
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Copiar o que a Liga mostrou"
                 hitSlop={8}
                 onPress={async () => {
@@ -839,7 +848,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             ) : null}
           </>
         ) : ligaQuote && ligaState === 'idle' ? (
-          <Pressable accessibilityLabel="Escolher outro preço na página da Liga" hitSlop={8} onPress={() => navigation.navigate('LigaQuote', { cardId })}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Escolher outro preço na página da Liga" hitSlop={8} onPress={() => navigation.navigate('LigaQuote', { cardId })}>
             <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Escolher outro preço na página da Liga</Body>
           </Pressable>
         ) : null}
@@ -860,7 +869,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             <Body style={{ fontWeight: '600' }}>{r.value}</Body>
           </View>
         ))}
-        <Pressable accessibilityLabel="Ver na MYP Cards" hitSlop={8} onPress={() => Linking.openURL(mypUrl(card.name))}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ver na MYP Cards" hitSlop={8} onPress={() => Linking.openURL(mypUrl(card.name))}>
           <Body style={{ fontSize: 12, fontWeight: '600', color: p.link }}>Ver também na MYP Cards</Body>
         </Pressable>
       </Card_>
@@ -869,7 +878,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         <Card_>
           <H2>Nos decks</H2>
           {inDecks.map((d) => (
-            <Pressable key={d.id} onPress={() => navigation.navigate('Deck', { deckId: d.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable accessibilityRole="button" key={d.id} onPress={() => navigation.navigate('Deck', { deckId: d.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Body style={{ flex: 1 }} numberOfLines={1}>
                 {d.name}
               </Body>
@@ -887,7 +896,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       ) : null}
 
       <Button icon="decks" variant="secondary" label="Adicionar a um deck" onPress={addToDeck} />
-      <Pressable onPress={() => navigation.navigate('Search', { initial: card.name })} style={{ alignItems: 'center', padding: 8 }}>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Search', { initial: card.name })} style={{ alignItems: 'center', padding: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           <Icon name="search" size={16} color={p.link} />
           <Body style={{ color: p.link, fontWeight: '600' }}>Ver outras versões de {local.name(card)}</Body>
@@ -895,8 +904,10 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       </Pressable>
       </View>
     </ScrollView>
+    {landing.overlay}
     <Modal visible={zoom} transparent animationType="fade" onRequestClose={() => setZoom(false)}>
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Fechar"
         onPress={() => setZoom(false)}
         style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.94)', alignItems: 'center', justifyContent: 'center' }}

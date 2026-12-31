@@ -104,7 +104,7 @@ export function CardPicker({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.62)' }} onPress={onClose} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.62)' }} onPress={onClose} />
       <View style={{ height: '78%', backgroundColor: p.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingBottom: insets.bottom + 12 }}>
         <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginTop: 10 }} />
         <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 10 }}>
@@ -142,7 +142,7 @@ export function CardPicker({
           renderItem={({ item }) => {
             const current = artOf?.id === item.id;
             return (
-              <Pressable onPress={() => onPick(item)} accessibilityLabel={`${item.name} ${cardCode(item)}`} style={{ width: tileW, gap: 4 }}>
+              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={`${item.name} ${cardCode(item)}`} style={{ width: tileW, gap: 4 }}>
                 <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
                 <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
                   {item.name}

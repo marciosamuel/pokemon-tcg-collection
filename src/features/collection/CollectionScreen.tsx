@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, FlatList, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { listSets, type CardDb, type SetBrief } from '../../data/tcgdex';
+import { type CardDb, type SetBrief } from '../../data/tcgdex';
 import { SetTile } from '../search/SetTile';
 import { alert, menu } from '../../ui/Dialog';
 import { FilterSheet } from './FilterSheet';
@@ -26,8 +26,8 @@ import type { SortKey, ViewKey, Card } from '../../types';
 import { countCardFilters, readsCards } from '../cards/cardFilters';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { ensureDetails } from '../cards/details';
-import { listCsv, listDetailed, listText, shareCsv, type ExportRow } from './exportList';
-import { count, isEnergySet, isPromoSet, ligaShoppingList } from '../../lib/format';
+import { listCsv, listDetailed, listLiga, listText, shareCsv, type ExportRow } from './exportList';
+import { count } from '../../lib/format';
 import { needsDetail, sortCards } from '../cards/sort';
 
 const COLS = 3;
@@ -148,7 +148,6 @@ export function CollectionScreen() {
     if (cardFilters) ensureDetails(all.map((i) => i.card), undefined, wantPlay);
   }, [cardFilters, wantPlay, all]);
   const currentList = view.startsWith('list:') ? lists.find((l) => l.id === view.slice(5)) : undefined;
-  const canShare = view !== 'all' && items.length > 0;
 
   const sections = useMemo(() => {
     if (!grouped) return [];
@@ -187,27 +186,28 @@ export function CollectionScreen() {
         offerItems(useStore.getState().owned, new Set(its.map((it) => it.card.id)))
       : its.map((it) => ({ cardId: it.card.id, qty: view === 'want' ? it.want : Math.max(1, it.owned) }));
   /** The ways a list of cards leaves the app. */
-  const exportCards = (its: ViewItem[]) => {
+  const exportCards = (its: ViewItem[], whole = false) => {
     const rows: ExportRow[] = its.map((it) => ({ card: it.card, qty: Math.max(1, view === 'want' ? it.want : view === 'trade' ? it.trade : it.owned || it.want) }));
     const copy = async (text: string, what: string) => {
       await Clipboard.setStringAsync(text);
       toast(`${what} copiada: ${count(rows.length, 'carta', 'cartas')}`, true);
       setPicked(null);
     };
-    menu(`Exportar ${count(rows.length, 'carta', 'cartas')}`, [
+    menu(`Exportar ou compartilhar ${count(rows.length, 'carta', 'cartas')}`, [
+      {
+        text: 'Imagem e mensagem para o WhatsApp',
+        icon: 'share',
+        onPress: () => {
+          setPicked(null);
+          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
+        },
+      },
       { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },
       { text: 'Copiar lista com idioma, estado e preço', icon: 'copy', onPress: () => copy(listDetailed(rows), 'Lista') },
       {
         text: 'Copiar para a Compra por Lista da Liga',
         icon: 'copy',
-        onPress: async () => {
-          const sets = new Map((await listSets().catch(() => [])).map((x) => [x.id, x]));
-          const row = (r: (typeof rows)[number]) => {
-            const set = r.card.db ? undefined : sets.get(r.card.setId);
-            return { qty: r.qty, name: r.card.name, number: r.card.number, official: set?.cardCount?.official, promo: isPromoSet(set), energies: isEnergySet(set) };
-          };
-          copy(ligaShoppingList(rows.map(row)), 'Lista da Liga');
-        },
+        onPress: async () => copy(await listLiga(rows), 'Lista da Liga'),
       },
       {
         text: 'Salvar planilha (CSV)',
@@ -217,22 +217,10 @@ export function CollectionScreen() {
             .then(() => setPicked(null))
             .catch((e) => alert('Não deu para salvar a planilha', (e as Error).message)),
       },
-      {
-        text: 'Imagem e mensagem para o WhatsApp',
-        icon: 'share',
-        onPress: () => {
-          setPicked(null);
-          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
-        },
-      },
+      // From the whole list, the way to send only some of it.
+      ...(whole ? [{ text: 'Escolher só algumas cartas', icon: 'check' as const, onPress: () => setPicked(new Set()) }] : []),
     ]);
   };
-  const startExport = () =>
-    menu('Exportar lista de cartas', [
-      { text: `Todas as ${items.length} cartas desta tela`, icon: 'upload', onPress: () => exportCards(items) },
-      { text: 'Escolher as cartas', icon: 'check', onPress: () => setPicked(new Set()) },
-    ]);
-
   // One function for every cell, so a cell is only drawn again when its own card changes.
   const pressCard = useStable((card: Card) => {
     if (picked) return toggle(card.id);
@@ -269,21 +257,14 @@ export function CollectionScreen() {
           {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : showSets ? `${count(editions.length, 'edição', 'edições')}. Toque numa para ver as suas cartas dela.` : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />
-        {items.length ? <IconButton icon="upload" label="Exportar lista" onPress={startExport} /> : null}
-        {canShare ? (
-          <Button
-            small
-            label="Compartilhar"
-            icon="share"
-            onPress={() => nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(items) })}
-          />
-        ) : null}
+        {items.length ? <Button small label="Enviar" icon="share" onPress={() => exportCards(items, true)} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <Input icon="search" placeholder="Nome ou código (ex.: DLR 69)" value={query} onChangeText={setQuery} autoCorrect={false} />
         </View>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Ordenar e filtrar"
           onPress={() => setShowFilters(true)}
           style={{
@@ -328,7 +309,7 @@ export function CollectionScreen() {
       {bySets && openSet ? (
         // The way back to the editions, with the one that is open and how much of it is owned.
         <View style={{ gap: 6 }}>
-          <Pressable accessibilityLabel="Voltar às edições" onPress={() => setOpenSet(null)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Voltar às edições" onPress={() => setOpenSet(null)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="chevronLeft" size={18} color={p.link} />
             <Body style={{ fontSize: 13, fontWeight: '700', color: p.link }}>Edições</Body>
             <Body numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
@@ -454,16 +435,16 @@ export function CollectionScreen() {
           <View style={{ flex: 1 }}>
             <Body style={{ fontWeight: '700' }}>{count(picked.size, 'escolhida', 'escolhidas')}</Body>
             <View style={{ flexDirection: 'row', gap: 14 }}>
-              <Pressable accessibilityLabel="Escolher todas" hitSlop={8} onPress={() => setPicked(new Set(items.map((it) => it.card.id)))}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Escolher todas" hitSlop={8} onPress={() => setPicked(new Set(items.map((it) => it.card.id)))}>
                 <Body style={{ fontSize: 13, fontWeight: '600', color: p.link }}>Todas</Body>
               </Pressable>
-              <Pressable accessibilityLabel="Não escolher nenhuma" hitSlop={8} onPress={() => setPicked(new Set())}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Não escolher nenhuma" hitSlop={8} onPress={() => setPicked(new Set())}>
                 <Body style={{ fontSize: 13, fontWeight: '600', color: p.link }}>Nenhuma</Body>
               </Pressable>
             </View>
           </View>
           <Button small variant="ghost" label="Cancelar" onPress={() => setPicked(null)} />
-          <Button small icon="upload" label="Exportar" disabled={!picked.size} onPress={() => exportCards(items.filter((it) => picked.has(it.card.id)))} />
+          <Button small icon="share" label="Enviar" disabled={!picked.size} onPress={() => exportCards(items.filter((it) => picked.has(it.card.id)))} />
         </View>
       ) : null}
       <FilterSheet

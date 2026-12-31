@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HEADING, usePalette } from './theme';
+import { Rise } from './motion';
 import { Icon, type IconName } from './Icon';
 
 /**
@@ -143,7 +144,7 @@ export function DialogHost() {
     const ordered = [...cancel, ...rest];
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 28 }}>
-        <Pressable accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={close} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={close} />
         <View style={{ backgroundColor: p.surface, borderRadius: 24, borderWidth: 1, borderColor: p.border, padding: 20, gap: 12, maxHeight: '80%' }}>
           <Text style={{ fontFamily: HEADING, fontSize: 19, color: p.text }}>{d.title}</Text>
           {d.message ? (
@@ -161,8 +162,8 @@ export function DialogHost() {
 
   const sheet = (d: DialogState) => (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Pressable accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={close} />
-      <View style={{ backgroundColor: p.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: p.border, paddingTop: 10, paddingHorizontal: 12, paddingBottom: insets.bottom + 12, maxHeight: '80%' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={close} />
+      <Rise style={{ backgroundColor: p.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: p.border, paddingTop: 10, paddingHorizontal: 12, paddingBottom: insets.bottom + 12, maxHeight: '80%' }}>
         <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginBottom: 12 }} />
         <View style={{ paddingHorizontal: 10, paddingBottom: 8, gap: 2 }}>
           <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 18, color: p.text }}>
@@ -185,7 +186,7 @@ export function DialogHost() {
                     <Icon name={a.icon} size={18} color={color} />
                   </View>
                 ) : null}
-                <Text numberOfLines={1} style={{ flex: 1, color, fontSize: 16, fontWeight: '600' }}>
+                <Text numberOfLines={2} style={{ flex: 1, color, fontSize: 16, fontWeight: '600' }}>
                   {a.text}
                 </Text>
               </Pressable>
@@ -199,7 +200,7 @@ export function DialogHost() {
         >
           <Text style={{ color: p.text, fontWeight: '700', fontSize: 15 }}>Cancelar</Text>
         </Pressable>
-      </View>
+      </Rise>
     </View>
   );
 

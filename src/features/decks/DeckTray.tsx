@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalNames } from '../../data/local';
-import { onColor, HEADING, usePalette } from '../../ui/theme';
+import { deep, onColor, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category, Deck } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { DECK_SIZE } from './deckRules';
 import type { DeckUse } from './deckState';
 import { ColorGradient } from '../../ui/Gradient';
 import { Icon } from '../../ui/Icon';
+import { Bump, Rise } from '../../ui/motion';
 import { CardImage, Chip, Muted } from '../../ui/ui';
 
 const ORDER: Category[] = ['Pokemon', 'Trainer', 'Energy'];
@@ -54,6 +55,8 @@ export function DeckTray({
   const { width, height } = useWindowDimensions();
   const local = useLocalNames();
   const fg = onColor(color);
+  // The cover color as text over a pill in the text color.
+  const ink = deep(color);
   const [picked, setTab] = useState<Tab>('all');
   // While the keyboard is up the screen is short, so the cards give their room to the search.
   const [typing, setTyping] = useState(false);
@@ -124,7 +127,9 @@ export function DeckTray({
             style={({ pressed }) => ({ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.75 : 1 })}
           >
             <View style={{ alignItems: 'center', minWidth: 40 }}>
-              <Text style={{ color: fg, fontFamily: HEADING, fontSize: 24, lineHeight: 27 }}>{total}</Text>
+              <Bump value={total}>
+                <Text style={{ color: fg, fontFamily: HEADING, fontSize: 24, lineHeight: 27 }}>{total}</Text>
+              </Bump>
               <Text style={{ color: fg, fontSize: 11, fontWeight: '700', opacity: 0.85 }}>de {DECK_SIZE}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -154,7 +159,7 @@ export function DeckTray({
             hitSlop={6}
             style={({ pressed }) => ({ height: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: fg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
           >
-            <Text style={{ color, fontSize: 14, fontWeight: '800' }}>Pronto</Text>
+            <Text style={{ color: ink, fontSize: 14, fontWeight: '800' }}>Pronto</Text>
           </Pressable>
         </View>
         {/* How far the deck is from its 60 cards. */}
@@ -181,8 +186,8 @@ export function DeckTray({
                 style={({ pressed }) => ({ width: 46, opacity: pressed ? 0.7 : 1 })}
               >
                 <CardImage card={item.card} label={local.name(item.card)} style={{ width: 46, borderRadius: 5 }} />
-                <View style={{ position: 'absolute', right: -3, top: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: fg, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color, fontSize: 11, fontWeight: '800' }}>{item.qty}</Text>
+                <View style={{ position: 'absolute', right: -3, top: -3, minWidth: 20, minHeight: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: fg, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: ink, fontSize: 11, fontWeight: '800' }}>{item.qty}</Text>
                 </View>
               </Pressable>
             )}
@@ -191,7 +196,7 @@ export function DeckTray({
         {!open || typing ? <View style={{ height: insets.bottom }} /> : null}
       </View>
       {open && !typing ? (
-        <View style={{ height: Math.round(height * 0.4) }}>
+        <Rise from={40} style={{ height: Math.round(height * 0.4) }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: PAD, paddingVertical: 10, gap: 8 }}>
             {tabs.map((t) => (
               <Chip key={t.id} compact label={t.label} accessibilityLabel={`Do deck: ${t.label}`} active={tab === t.id} onPress={() => setTab(t.id)} />
@@ -207,7 +212,7 @@ export function DeckTray({
             ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 20 }}>O deck ainda está vazio. Toque numa carta da busca, aqui em cima, para pôr a primeira.</Muted>}
             renderItem={({ item }) => <TrayTile row={item} width={tileW} name={local.name(item.card)} onAdd={onAdd} onRemove={onRemove} onOpen={onOpen} />}
           />
-        </View>
+        </Rise>
       ) : null}
     </View>
   );
