@@ -353,7 +353,9 @@ await step('09d-classic-collection', async () => {
   // Shown with the 30C numbers the cards are sold under, not the ones of the original prints.
   for (const code of ['30C CC2', '30C CC9', '30C CC16', '30C CC17']) await seen(code, false).waitFor();
   await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).fill('30C CC9');
-  await seen('1 carta').waitFor();
+  // The count alone is not enough: the trade binder on the home screen, kept under this one, also says "1 carta".
+  await seen('Buscando…').waitFor({ state: 'hidden' }).catch(() => undefined);
+  await page.waitForTimeout(800);
   await seen('Dark Tyranitar').waitFor();
   if (await page.getByText('Charizard', { exact: true }).filter({ visible: true }).count()) throw new Error('the code search should find one card');
 });
@@ -1679,6 +1681,32 @@ await step('48-card-from-picture', async () => {
   const [first, last] = [path[0], path[path.length - 1]];
   if (Math.abs(first[1] + 170 - name.y) > 60 || Math.abs(last[1] - end.y) > 12 || Math.abs(last[2] - end.width) > 8) throw new Error(`from ${first} to ${last}, page at ${JSON.stringify(end)}`);
   if ((await hero.evaluate((el) => getComputedStyle(el).opacity)) !== '1' || (await page.getByTestId('card-flight').count())) throw new Error('the picture of the page should be back');
+});
+
+await step('49-trade-binder', async () => {
+  // The trade binder is there without being made, and fills itself with what is marked for trade or sale.
+  const open = async () => { await page.goto('http://localhost:8099/binders'); await tapSeen('Troca e venda'); await page.getByText('Fichário · Automático').filter({ visible: true }).last().waitFor(); };
+  await open();
+  await page.getByLabel('Adicionar cartas').filter({ visible: true }).last().click();
+  await seen('Pôr para troca').waitFor();
+  await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last().fill('Zoroark');
+  await seen('Zoroark').waitFor(); await page.waitForTimeout(600);
+  const cell = await seen('Zoroark').boundingBox();
+  await page.mouse.click(cell.x + 20, cell.y - 60);
+  await page.getByText(/1 para troca/).filter({ visible: true }).last().waitFor();
+  await open();
+  const total = async () => (await page.getByText(/^\d+ cartas? · \d+ cópias?$/).filter({ visible: true }).last().textContent());
+  const before = await total();
+  await shot('49-trade-binder-open');
+  const spot = await seen('Zoroark').boundingBox();
+  await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await seen('Tirar da troca').waitFor(); await shot('49-trade-binder-menu');
+  await tapSeen('Tirar da troca'); await page.waitForTimeout(500);
+  const after = await page.getByText(/^\d+ cartas? · \d+ cópias?$/).filter({ visible: true }).last().textContent();
+  if (before === after) throw new Error('the card taken off the trade is still in the binder: ' + after);
+  await tapSeen('Desfazer'); await page.waitForTimeout(400);
+  if ((await total()) !== before) throw new Error('undo did not bring the card back');
+  await tapSeen('Enviar cartas para troca'); await seen('Para troca').waitFor();
 });
 
 console.log(steps.join('\n'));
