@@ -25,6 +25,8 @@ import { Bump } from '../../ui/motion';
 import { HEADING, onColor, TYPE_COLORS, typeColor, usePalette } from '../../ui/theme';
 import { CONDITIONS, CONDITION_LABELS, FINISHES, FINISH_LABELS, LANG_NAMES, LANGS, type Card, type Condition, type Lang } from '../../types';
 import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, onlyFoil, printLabel, secondReverse, variantsOf } from './finishes';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
@@ -169,6 +171,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const st = useStore((s) => s.states[cardId]);
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
+  const printCounts = useOwnedPrintCounts();
   const defaultLang = useStore((s) => s.settings.defaultLang);
   const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
@@ -383,7 +386,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
         text: d.name,
         icon: 'decks' as const,
         onPress: () => {
-          const cur = d.cards.find((c) => c.cardId === cardId)?.qty ?? 0;
+          const cur = printQty(d, cardId, printCounts);
           setDeckQty(d.id, cardId, cur + 1);
           toast(`${card.name}: ${cur + 1} em ${d.name}`);
         },
@@ -398,7 +401,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const endless = isBasicEnergy(card);
   // Decks that use this card; ready ones add up, since each holds its own copies.
   const inDecks = decks
-    .map((d) => ({ id: d.id, name: d.name, built: isReady(d), qty: d.cards.find((c) => c.cardId === cardId)?.qty ?? 0 }))
+    .map((d) => ({ id: d.id, name: d.name, built: isReady(d), qty: printQty(d, cardId, printCounts) }))
     .filter((d) => d.qty > 0);
   const deckNeed = inDecks.filter((d) => d.built).reduce((a, d) => a + d.qty, 0);
   // Every copy has one place: a ready deck, the trade pile or the free ones.

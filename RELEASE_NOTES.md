@@ -1,4 +1,4 @@
-Pokédeck 2.9.0: fichário de troca e venda que se enche sozinho.
+Pokédeck 2.10.0: fichário de troca e venda que se enche sozinho.
 
 - O fichário "Troca e venda", verde e 4x3, já aparece pronto nos seus fichários
 - Toda carta com cópia em "Para troca ou venda" entra nele, e sai quando a cópia sai da troca

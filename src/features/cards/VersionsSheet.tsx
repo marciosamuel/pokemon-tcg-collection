@@ -13,7 +13,7 @@ import { groupVersions, playKey, type Version } from './versions';
 
 type Props = {
   version: Version;
-  /** The foil, reverse foil and stamped prints of a card. Not given for a deck, which counts them as that card. */
+  /** The foil, reverse foil and stamped prints of a card. */
   printsOf?: (card: Card) => Card[];
   hint: string;
   owned: (card: Card) => number;
