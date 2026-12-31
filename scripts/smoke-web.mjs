@@ -1951,6 +1951,56 @@ await step('91-import-name-and-code', async () => {
   if (await seen('O nome não bate', false).count()) throw new Error('a Portuguese name was taken for another card');
 });
 
+await step('53-coming', async () => {
+  const saved = async () => { await page.waitForTimeout(1200); return page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state); };
+  const counts = async (id) => { const s = await saved(); return `${s.states[id]?.want ?? 0} ${s.states[id]?.coming ?? 0} ${Object.values(s.owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0)}`; };
+  const is = async (id, want, when) => { const got = await counts(id); if (got !== want) throw new Error(`${when}: ${id} has ${got}, want ${want}`); };
+  const home = async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); };
+  const bring = async (text) => {
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(text); await tap('Procurar cartas');
+    await page.getByText('encontrada', { exact: false }).first().waitFor({ timeout: 10000 });
+  };
+  // A clean count for the two cards of this step.
+  await home(); await saved();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); for (const id of ['me05-072', 'me01-072', 'me05-073']) { for (const k of Object.keys(s.state.owned)) if (s.state.owned[k].cardId.startsWith(id)) delete s.state.owned[k]; if (s.state.states[id]) s.state.states[id].want = 0; } localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
+  await home(); await bring('4 Deino DLR 72'); await tapSeen('Lista de desejos'); await tap('Adicionar à lista de desejos'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await is('me05-072', '4 0 0', 'wished');
+  await home(); await bring('# Deck: A caminho\n3 Deino DLR 72\n1 Hydreigon DLR 73'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor();
+  await page.getByLabel('Deino no deck').filter({ visible: true }).first().click(); await tapSeen('Já comprei, está a caminho');
+  await is('me05-072', '1 3 0', 'bought for the deck'); await seen(/^3 a caminho( · marcar)?$/).waitFor(); await shot('53-deck');
+  // What was bought is not asked for again.
+  await send('Pedir as faltantes (1)'); await seen('Já comprei estas cartas').scrollIntoViewIfNeeded(); await shot('53-share');
+  await tapSeen('Já comprei estas cartas'); await tapSeen('Já comprei');
+  await seen('Cartas a caminho').waitFor(); await is('me05-073', '0 1 0', 'bought from the list');
+  await seen('4 cópias compradas', false).waitFor(); await shot('53-screen');
+  // One of three arrives, and the undo sends it back.
+  const arrived = async () => { await page.getByLabel('Deino: chegou').filter({ visible: true }).click(); await tapSeen('Só 1'); };
+  await arrived(); await is('me05-072', '1 2 1', 'one arrived');
+  await tapSeen('Desfazer'); await is('me05-072', '1 3 0', 'undone');
+  await page.getByText('Deino, 3 a caminho').count();
+  await tapSeen('Chegaram todas'); await seen('Chegaram todas?').waitFor(); await tapSeen('Chegaram todas');
+  await is('me05-072', '1 0 3', 'all arrived'); await is('me05-073', '0 0 1', 'all arrived');
+  await seen('Nenhuma carta a caminho').waitFor(); await shot('53-empty');
+  // Each tap on a card of the search says on the card how many are on their way.
+  await tapSeen('Adicionar carta'); await page.getByPlaceholder('Nome ou código', { exact: false }).filter({ visible: true }).last().fill('Absol');
+  const absol = page.getByLabel(/^Absol DLR 069/).filter({ visible: true }).last();
+  await absol.click(); await seen('1 a caminho').waitFor(); await absol.click(); await seen('2 a caminho').waitFor(); await shot('53-add');
+  // Marked on the page of the card, it shows on the cards and on the counter of the collection.
+  await home(); await bring('2 Hydreigon DLR 73'); await tapSeen('A caminho'); await tap('Marcar como a caminho'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await home(); await shot('53-home'); await tap('Coleção'); await seen('Hydreigon').scrollIntoViewIfNeeded(); await shot('53-collection');
+  // In the sheet of a held card the buttons stay where they are, so a second tap on + is one more copy.
+  const hold = async (name) => { const b = await seen(name).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y - 60); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up(); await seen('Abrir a carta').waitFor(); };
+  await hold('Deino'); await seen('Comprei, não chegou').waitFor();
+  const plus = page.getByLabel('Aumentar a caminho').filter({ visible: true }).last();
+  await page.waitForTimeout(500); const at = await plus.boundingBox();
+  for (const _ of [1, 2]) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(250); }
+  await is('me05-072', '0 2 3', 'two taps on +');
+  if ((await plus.boundingBox()).y !== at.y) throw new Error('the counters moved');
+  await shot('53-sheet'); await tapSeen('Marcar que as 2 chegaram'); await is('me05-072', '0 0 5', 'arrived from the sheet');
+  await tapSeen('Desfazer'); await is('me05-072', '0 2 3', 'arrival undone');
+  await seen('Hydreigon').click(); await seen('Chegaram as 2').waitFor(); await shot('53-card');
+});
 await step('54-whats-new-once', async () => {
   // Leaving with the back button counts as having read it.
   const seenV3 = (value) => page.evaluate((v) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); if (v !== undefined) s.state.settings.seenV3 = v; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); return s.state.settings.seenV3; }, value);

@@ -15,6 +15,7 @@ const map = {
   check: 'check',
   heart: 'heart',
   trade: 'repeat',
+  truck: 'truck',
   trash: 'trash-2',
   edit: 'edit-2',
   download: 'download',

@@ -49,6 +49,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Imagem grande (toque para ampliar), texto da carta, navegação para a carta anterior e a próxima da lista de onde veio.
 - Na coleção por idioma (PT, EN, JP, ZH, KO, ES, FR, DE, IT, outro), com "+ Outro idioma".
 - Lista de desejos, com quantidade. Cópia que entra na coleção desconta da Lista de desejos.
+- A caminho (3.4.0): cópias compradas que ainda não chegaram. Marcar tira a quantidade da Lista de desejos, das listas de pedido guardadas e do que falta nos decks e fichários; não conta como cópia da coleção. Cópia que entra na coleção desconta primeiro do que está a caminho (menos a que sai de um booster).
+- Tela Cartas a caminho (Início e Coleção): tudo o que foi comprado, com "Chegou" por carta e "Chegaram todas". Entra por ela, pela página da carta, pelos atalhos, pelo deck, por "Já comprei estas cartas" no Compartilhar e pela importação de lista.
 - Para troca ou venda: quantidade, estado (M, NM, SP, MP, HP, D), acabamento e preço por carta, com "Usar a cotação".
 - Outras versões da mesma carta: foil, reverse foil, segunda reverse (Heróis Excelsos), cartas com selo (30 anos, Prize Pack por série com e sem foil, 1ª Edição, pré-lançamento). Cada versão é uma carta própria, com contagem e preço próprios.
 - Cotação: Liga Pokémon lida pelo app (mínimo, médio, máximo e por estado), preço digitado à mão, TCGplayer e Cardmarket convertidos para reais, link para a MYP Cards.
@@ -117,7 +119,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 ## 9. Importar (`ImportScreen`, `parseList.ts`, `resolve.ts`, `listFile.ts`)
 
 - Colar ou abrir arquivo. Formatos: TCG Live, Liga Pokémon, Limitless e CSV (`qty,name,set,number`).
-- Destino: Na coleção, Lista de desejos, Troca, deck novo, deck existente, fichário novo ou existente.
+- Destino: Na coleção, Lista de desejos, A caminho, Troca, deck novo, deck existente, fichário novo ou existente.
 - Arquivo de fichário ou de deck com tudo: nome, bolsos, páginas e títulos, cor, capa, modelo, shield, deckbox, montado ou não. O formato está no `README.md`.
 - Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Na coleção, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
 - Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.

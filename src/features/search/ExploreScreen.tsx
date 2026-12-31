@@ -72,6 +72,7 @@ import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/fini
 import { MARKS, TERMS } from '../../ui/terms';
 import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
+import { gain } from '../collection/arrival';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -679,9 +680,8 @@ export function ExploreScreen() {
       const cur = idx.get(c.id)?.qty ?? 0;
       keepPrint(c);
       if (c.origin) useStore.getState().upsertCards([c]);
-      useStore.getState().addOwned(c.id, langOf(c) ?? defaultLang, 1);
-      const into = langOf(c) ?? defaultLang;
-      toastUndo(`${localName(c)}: ${cur + 1} na coleção${langOf(c) ? ` (${langOf(c)})` : ''}`, () => useStore.getState().addOwned(c.id, into, -1));
+      const undo = gain(c.id, langOf(c) ?? defaultLang, 1);
+      toastUndo(`${localName(c)}: ${cur + 1} na coleção${langOf(c) ? ` (${langOf(c)})` : ''}`, undo);
     } else {
       keepPrint(c);
       // The page of a finish, and the ones the arrows go on to, need the prints in the store.
@@ -1351,7 +1351,7 @@ export function ExploreScreen() {
           return (
             <View style={asList ? { width: '100%' } : undefined}>
               {asList ? (
-                <CardRow card={item} owned={have} dim={inSet && !has(item) && !have} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
+                <CardRow card={item} owned={have} dim={inSet && !has(item) && !have} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} coming={states[item.id]?.coming} inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
               ) : (
               <CardCell
                 card={item}
@@ -1361,6 +1361,7 @@ export function ExploreScreen() {
                 dim={inSet && !has(item) && !have}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
+                coming={states[item.id]?.coming}
                 cornerTaken={!!(inDeck && deckId)}
                 // Building a deck, what matters is what a ready deck already holds.
                 inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)}

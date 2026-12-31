@@ -423,8 +423,12 @@ export function HomeScreen() {
       trade += o.trade;
     }
     let want = 0;
-    for (const st of Object.values(states)) want += st.want;
-    return { total, trade, want };
+    let coming = 0;
+    for (const st of Object.values(states)) {
+      want += st.want;
+      coming += st.coming ?? 0;
+    }
+    return { total, trade, want, coming };
   }, [owned, states]);
 
   // Who already used the app is told once what changed in version 3. The saved collection
@@ -546,6 +550,21 @@ export function HomeScreen() {
             <Stat icon={MARKS.want} value={stats.want} label="na lista de desejos" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
           </View>
         </CollectionValue>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cartas a caminho"
+          onPress={() => nav.navigate('Coming')}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, borderRadius: radius.lg, padding: 12, opacity: pressed ? 0.8 : 1 })}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={MARKS.coming} size={18} color={p.link} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontWeight: '700', fontSize: 14 }}>Cartas a caminho</Body>
+            <Muted style={{ fontSize: 12 }}>{stats.coming ? `${count(stats.coming, 'cópia comprada', 'cópias compradas')}. Toque para marcar o que chegou.` : 'Marque o que comprou para não comprar de novo.'}</Muted>
+          </View>
+          <Icon name="chevron" size={18} color={p.muted} />
+        </Pressable>
         <StrayNote />
 
         {stats.total === 0 ? (

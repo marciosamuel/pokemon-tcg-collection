@@ -36,6 +36,7 @@ const PREVIEW = 12;
 const ADD: Record<string, { label: string; done: string }> = {
   have: { label: 'Adicionar à coleção', done: 'à coleção' },
   want: { label: 'Adicionar à lista de desejos', done: 'à lista de desejos' },
+  coming: { label: 'Marcar como a caminho', done: 'às cartas a caminho' },
   trade: { label: 'Adicionar para troca', done: 'para troca' },
 };
 
@@ -260,6 +261,8 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       if (target === 'have') s.addOwned(id, l, r.line.qty);
       else if (target === 'trade') s.addTrade(id, l, r.line.qty);
       else if (target === 'want') s.addWant(id, r.line.qty);
+      // Read again: the same card may be in more than one line.
+      else if (target === 'coming') s.setComing(id, (useStore.getState().states[id]?.coming ?? 0) + r.line.qty);
     }
     alert('Importação concluída', `${found.length === 1 ? '1 carta adicionada' : `${found.length} cartas diferentes adicionadas`} ${ADD[target]?.done ?? ''}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
@@ -293,6 +296,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip icon={MARKS.have} label={TERMS.have} color="green" active={target === 'have'} onPress={() => setTarget('have')} />
             <Chip icon={MARKS.want} label={TERMS.want} color="blue" active={target === 'want'} onPress={() => setTarget('want')} />
+            <Chip icon={MARKS.coming} label={TERMS.coming} color="green" active={target === 'coming'} onPress={() => setTarget('coming')} />
             <Chip icon={MARKS.trade} label="Troca" color="orange" active={target === 'trade'} onPress={() => setTarget('trade')} />
             {fromDeck ? <Chip label={`Deck ${fromDeck.name}`} color="yellow" active={target === `deck:${fromDeck.id}`} onPress={() => setTarget(`deck:${fromDeck.id}`)} /> : null}
             <Chip label="Novo deck" color="yellow" active={target === 'deck'} onPress={() => setTarget('deck')} />

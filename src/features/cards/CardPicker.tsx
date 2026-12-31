@@ -28,6 +28,7 @@ export function CardPicker({
   hint,
   sameCard,
   owned,
+  mark,
   onPick,
   onClose,
 }: {
@@ -39,6 +40,8 @@ export function CardPicker({
   sameCard?: boolean;
   /** Copies the person has of a print: shown under it, the owned prints first. With it the foil, reverse foil and stamped prints are listed too. */
   owned?: (card: Card) => number;
+  /** What the taps did to a card so far ("2 a caminho"), over its picture: a toast would be behind this window. */
+  mark?: (card: Card) => string | undefined;
   onPick: (card: Card) => void;
   onClose: () => void;
 }) {
@@ -149,8 +152,15 @@ export function CardPicker({
           renderItem={({ item }) => {
             const current = artOf?.id === item.id;
             return (
-              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={[local.name(item), cardCode(item), owned && printLabel(item)].filter(Boolean).join(' ')} style={{ width: tileW, gap: 4 }}>
-                <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
+              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={[local.name(item), cardCode(item), owned && printLabel(item), mark?.(item)].filter(Boolean).join(' ')} style={{ width: tileW, gap: 4 }}>
+                <View>
+                  <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
+                  {mark?.(item) ? (
+                    <View style={{ position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: 999, paddingVertical: 4, backgroundColor: '#3DDC97', alignItems: 'center' }}>
+                      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '800', color: '#0A0F1F' }}>{mark(item)}</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
                   {local.name(item)}
                 </Text>

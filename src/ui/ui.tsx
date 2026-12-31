@@ -507,6 +507,7 @@ export function CardTile({
   card,
   owned,
   want,
+  coming,
   trade,
   dim,
   onPress,
@@ -528,6 +529,8 @@ export function CardTile({
   note?: string;
   owned?: number;
   want?: number;
+  /** Copies bought that did not arrive yet. */
+  coming?: number;
   /** Copies offered for trade or sale. */
   trade?: number;
   /** Fade the card, to tell missing cards from owned ones at a glance. */
@@ -548,7 +551,7 @@ export function CardTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`].filter(Boolean).join(', ') : undefined}
+      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`, coming && `${TERMS.coming} ${coming}`].filter(Boolean).join(', ') : undefined}
       onPress={
         onPress
           ? (e) => {
@@ -566,6 +569,7 @@ export function CardTile({
           {endless || owned ? <Marker short={short} icon={ownedLabel ? undefined : MARKS.have} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker short={short} icon={MARKS.trade} label={TERMS.tradeShort} value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
           {want ? <Marker short={short} icon={MARKS.want} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {coming ? <Marker short={short} icon={MARKS.coming} label={TERMS.coming} value={coming} bg="#3DDC97" fg="#0A0F1F" /> : null}
           {inUse?.ready ? <Marker short={short} label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
           {inUse?.test ? <Marker short={short} label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>
