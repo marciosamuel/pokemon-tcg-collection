@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROTATING_NEXT } from '../../data/setCodes';
+import { useLocalNames } from '../../data/local';
 import { useDeckCounts, useListProgress, useOwnedIndex } from '../../hooks';
 import { cardCode, count, fmtBRL } from '../../lib/format';
 import type { StackProps } from '../../navigation';
@@ -151,6 +152,7 @@ function ValueTab({ now, mine, total, days, navigation }: { now: number; mine: M
   const picked = RANGES[range].days;
   const shown = useMemo(() => (picked ? daysFrom(days, dayOf(daysAgo(now, picked))) : days), [days, picked, now]);
   const why = useMemo(() => shift(shown), [shown]);
+  const local = useLocalNames();
   const moved = useMemo(() => movers(prices, new Set(mine.map((x) => x.card.id)), picked ? daysAgo(now, picked) : 0), [prices, mine, picked, now]);
   const share = topShare(mine.map((x) => (x.price ?? 0) * x.qty));
   const span = RANGES[range].label.toLowerCase();
@@ -195,7 +197,7 @@ function ValueTab({ now, mine, total, days, navigation }: { now: number; mine: M
           {moved.map((x, i) => {
             const c = cards[x.cardId];
             const up = x.to > x.from;
-            return <Row key={x.cardId} first={!i} title={c.name} note={cardCode(c)} value={fmtBRL(x.to)} hint={`${up ? 'subiu' : 'caiu'} ${fmtBRL(Math.abs(x.to - x.from))}`} color={up ? p.success : p.danger} onPress={() => navigation.navigate('Card', { cardId: x.cardId })} />;
+            return <Row key={x.cardId} first={!i} title={local.name(c)} note={cardCode(c)} value={fmtBRL(x.to)} hint={`${up ? 'subiu' : 'caiu'} ${fmtBRL(Math.abs(x.to - x.from))}`} color={up ? p.success : p.danger} onPress={() => navigation.navigate('Card', { cardId: x.cardId })} />;
           })}
         </Card_>
       ) : null}
@@ -210,7 +212,7 @@ function ValueTab({ now, mine, total, days, navigation }: { now: number; mine: M
         <Card_>
           <H2>{`10 cartas são ${percent(share)} do valor`}</H2>
           <Split label={`${percent(share)} do valor em 10 cartas`} parts={[{ value: share, color: m.main }, { value: 1 - share, color: m.rest }]} />
-          <Muted>{`${mine.slice(0, 3).map((x) => x.card.name).join(', ')} puxam a lista. São as que mais compensa cotar de novo.`}</Muted>
+          <Muted>{`${mine.slice(0, 3).map((x) => local.name(x.card)).join(', ')} puxam a lista. São as que mais compensa cotar de novo.`}</Muted>
         </Card_>
       ) : null}
       {!total ? <Button label="Cotar as cartas" icon="dollar" variant="accent" onPress={() => navigation.navigate('QuoteAll', { scope: 'missing' })} /> : null}

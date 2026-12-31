@@ -375,7 +375,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               total !== 60 && total > 0 ? `O deck tem ${count(total, 'carta', 'cartas')}. No Standard precisa ter exatamente 60.` : '',
               illegal.length ? `Fora do Standard: ${illegal.map((r) => local.name(r.card)).join(', ')}.` : '',
               rotating.length
-                ? `${count(rotating.reduce((a, r) => a + r.qty, 0), 'carta', 'cartas')} de marca ${ROTATING_NEXT.join('/')} ${rotating.reduce((a, r) => a + r.qty, 0) === 1 ? 'sai' : 'saem'} na próxima rotação: ${Array.from(new Set(rotating.map((r) => r.card.name))).join(', ')}.`
+                ? `${count(rotating.reduce((a, r) => a + r.qty, 0), 'carta', 'cartas')} de marca ${ROTATING_NEXT.join('/')} ${rotating.reduce((a, r) => a + r.qty, 0) === 1 ? 'sai' : 'saem'} na próxima rotação: ${Array.from(new Set(rotating.map((r) => local.name(r.card)))).join(', ')}.`
                 : '',
               shared.length
                 ? `${sharedCopies} ${sharedCopies === 1 ? 'cópia deste deck está' : 'cópias deste deck estão'} em uso em deck pronto (${sharedDecks.join(', ')}). Para ter todos montados ao mesmo tempo, ${sharedCopies === 1 ? 'falta comprar essa cópia' : 'falta comprar essas cópias'}.`

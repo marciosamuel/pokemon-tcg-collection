@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -479,7 +479,9 @@ export function CoverPicker({
     </Pressable>
   );
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      {/* As in ui/Sheet: the window reaches behind the bars, so the keyboard does not make it smaller. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: '#0008' }} onPress={onClose} />
       {picking ? (
         <View style={{ height: '86%', backgroundColor: p.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
@@ -658,6 +660,7 @@ export function CoverPicker({
         </ScrollView>
       </View>
       )}
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
