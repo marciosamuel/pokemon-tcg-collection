@@ -64,6 +64,7 @@ import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
 import { fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
+import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -751,6 +752,9 @@ export function ExploreScreen() {
   const around = cells.map((c) => c.id);
   const haveCount = ofSet.filter(has).length;
   const inSet = !!openSet && !query.trim();
+  // The cards of the list whatever their print, which is what an expansion says it has.
+  const setCards = new Set(ofSet.map((c) => baseId(c.id))).size;
+  const cellCount = cells.length === 1 ? '1 carta' : `${cells.length} ${inSet && !grouped && every.length > setCards ? 'versões' : 'cartas'}`;
   const browsing = !query.trim() && !openSet && (!active || bySet);
   const chosen = activeCardFilters(f);
   // The types are already lit in their own row.
@@ -980,7 +984,7 @@ export function ExploreScreen() {
       ) : (
         // The buttons go to a second line before they squeeze the count.
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Muted numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
+          <Muted numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>{loading ? 'Buscando…' : cellCount}</Muted>
           {everywhere ? (
             <Chip
               compact
@@ -1043,13 +1047,28 @@ export function ExploreScreen() {
       {notes}
       {!browsing ? (
         <View style={{ gap: 10 }}>
-          {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
+          {inSet && !loading && ofSet.length ? (
+            <View style={{ gap: 2 }}>
+              <ProgressBar value={haveCount} total={ofSet.length} what={ofSet.length > setCards ? 'versões' : undefined} />
+              {every.length > setCards ? (
+                <Muted style={{ fontSize: 12 }}>
+                  {[
+                    count(setCards, 'carta', 'cartas'),
+                    ofSet.length > setCards ? `${ofSet.length} versões com foil e reverse` : '',
+                    every.length > ofSet.length ? `${every.length - ofSet.length} com selo, fora desta conta` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Muted>
+              ) : null}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
             <Chip label="Não tenho" color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
             <View style={{ flex: 1 }} />
-            <Muted>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
+            <Muted>{loading ? 'Buscando…' : cellCount}</Muted>
           </View>
           {shown.length > 1 || !picker ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
