@@ -102,6 +102,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   // What the person took out of or put into each kind of list on this screen, before sending.
   // With a `saveKey` (the missing cards of a deck, or of all decks), the changed list is kept and comes back the next time.
   const saveKey = route.params.saveKey;
+  const inOrder = !!route.params.inOrder;
   const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>(() => {
     const saved = saveKey ? useStore.getState().settings.shareSaved?.[saveKey] : undefined;
     return saved ? { [route.params.kind]: saved } : {};
@@ -187,9 +188,10 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         finish: hidden.has('finish') ? undefined : rest.finish,
       });
     });
+    if (inOrder) return rows.map(({ key: _key, ...e }): Entry => e);
     // Folded keys sort without `localeCompare`, which is slow on Android.
     return rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at)).map(({ key: _key, ...e }): Entry => e);
-  }, [items, listed, kept, localNames, cardLang, hideKey]);
+  }, [items, listed, kept, localNames, cardLang, hideKey, inOrder]);
   // One card alone gets a picture that fills the image.
   const single = entries.length === 1;
 

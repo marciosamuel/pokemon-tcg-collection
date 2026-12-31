@@ -357,7 +357,9 @@ await step('09d-classic-collection', async () => {
   // Shown with the 30C numbers the cards are sold under, not the ones of the original prints.
   for (const code of ['30C CC2', '30C CC9', '30C CC16', '30C CC17']) await seen(code, false).waitFor();
   await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).fill('30C CC9');
-  await seen('1 carta').waitFor();
+  // The count alone is not enough: the trade binder on the home screen, kept under this one, also says "1 carta".
+  await seen('Buscando…').waitFor({ state: 'hidden' }).catch(() => undefined);
+  await page.waitForTimeout(800);
   await seen('Dark Tyranitar').waitFor();
   if (await page.getByText('Charizard', { exact: true }).filter({ visible: true }).count()) throw new Error('the code search should find one card');
 });
@@ -1771,6 +1773,37 @@ await step('50-deck-prints', async () => {
   const print = page.getByLabel('Umbreon DLR 063 Prize Pack 8 · Foil', { exact: true }).filter({ visible: true }).last();
   await print.waitFor({ timeout: 10000 }); await shot('50-deck-picker'); await print.click(); await seen('4x').waitFor();
   await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]); await shot('50-deck-chosen');
+});
+
+await step('51-trade-binder', async () => {
+  // The trade binder is there without being made, and fills itself with what is marked for trade or sale.
+  const open = async () => { await page.goto('http://localhost:8099/binders'); await tapSeen('Troca e venda'); await page.getByText('Fichário · Automático').filter({ visible: true }).last().waitFor(); };
+  await open();
+  await page.getByLabel('Adicionar cartas').filter({ visible: true }).last().click();
+  await seen('Pôr para troca').waitFor();
+  for (const name of ['Zoroark', 'Zorua']) {
+    await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last().fill(name);
+    await seen(name).waitFor(); await page.waitForTimeout(600);
+    const cell = await seen(name).boundingBox();
+    await page.mouse.click(cell.x + 20, cell.y - 60);
+    await page.getByText(new RegExp(`${name}: 1 para troca`)).filter({ visible: true }).last().waitFor();
+  }
+  await open();
+  const total = async () => (await page.getByText(/^\d+ cartas? · \d+ cópias?$/).filter({ visible: true }).last().textContent());
+  const before = await total();
+  await shot('51-trade-binder-open');
+  const spot = await seen('Zoroark').boundingBox();
+  await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await seen('Tirar da troca').waitFor(); await shot('51-trade-binder-menu');
+  await tapSeen('Tirar da troca'); await page.waitForTimeout(500);
+  const after = await page.getByText(/^\d+ cartas? · \d+ cópias?$/).filter({ visible: true }).last().textContent();
+  if (before === after) throw new Error('the card taken off the trade is still in the binder: ' + after);
+  await tapSeen('Desfazer'); await page.waitForTimeout(400);
+  if ((await total()) !== before) throw new Error('undo did not bring the card back');
+  await tapSeen('Enviar cartas para troca'); await seen('Para troca').waitFor();
+  // The list goes in the order of the pockets (Pokédex: Zorua first), not by name.
+  const sent = await page.locator('textarea').filter({ visible: true }).last().inputValue();
+  if (!(sent.indexOf('Zorua') >= 0 && sent.indexOf('Zorua') < sent.indexOf('Zoroark'))) throw new Error('the list is not in the order of the binder: ' + sent);
 });
 
 console.log(steps.join('\n'));
