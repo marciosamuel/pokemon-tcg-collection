@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { quoteQueue } from '../quotes/queue';
+import { unfinished, useRunner } from '../quotes/runner';
 import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
@@ -289,6 +290,8 @@ function CollectionValue({ copies }: { copies: number }) {
   const priced = mine.filter((c) => liga[c.id]);
   const pending = mine.length - priced.length;
   const pages = useQuotes((s) => s.pages);
+  // A run in course, or one that waits for the person, is what the button opens.
+  const course = useRunner((s) => (!unfinished(s) ? undefined : s.stop?.why === 'check' ? 'Verificar na Liga' : s.running ? `Cotando ${s.at + 1} de ${s.queue.length}` : undefined));
   // With every card quoted, the button turns to the quotes that got old, then to the other lists.
   const old = useMemo(
     () => (pending ? 0 : quoteQueue('old', { cards, owned: useStore.getState().owned, states: {}, liga, pages, lacking: [], now: Date.now(), alone: readsAlone }).length),
@@ -317,10 +320,10 @@ function CollectionValue({ copies }: { copies: number }) {
         {mine.length ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => nav.navigate('QuoteAll', { scope: pending || !old ? 'missing' : 'old' })}
+            onPress={() => nav.navigate('QuoteAll', course ? undefined : { scope: pending || !old ? 'missing' : 'old' })}
             style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
           >
-            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações'}</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{course ?? (pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações')}</Text>
           </Pressable>
         ) : null}
       </View>

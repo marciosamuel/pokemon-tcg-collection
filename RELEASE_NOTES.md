@@ -1,5 +1,6 @@
-Pokédeck 2.10.2: conserto na lista para o TCG Live.
+Pokédeck 2.11.0: cotação automática.
 
-- Copiar ou enviar a lista para o TCG Live põe cada carta na seção certa, também quando o deck usa uma versão trocada (Prize Pack, foil, selo)
-- A folha de trocar versão mostra os nomes no idioma do app
-- Ao abrir uma expansão, o app diz quantas são cartas, quantas são versões com foil e reverse e quantas têm selo
+- O app atualiza sozinho os preços da Liga, até 60 cartas por vez e no máximo duas vezes por dia: primeiro as sem preço, depois as antigas de maior valor
+- A cotação continua enquanto você usa outras telas, minimiza o app ou bloqueia o celular, com uma notificação que mostra o andamento
+- Quando a Liga pede a verificação, chega uma notificação; toque nela, passe pela verificação e a cotação continua
+- Para desligar: Ajustes, Cotação automática

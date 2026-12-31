@@ -208,6 +208,10 @@ export type Settings = {
   tradeBinder?: boolean;
   /** Set once the person saw where things went in version 2. */
   seenV2?: boolean;
+  /** The app updates the quotes by itself, a few cards at a time; on when unset. */
+  autoQuote?: boolean;
+  /** Set once the app said it quotes by itself. */
+  autoQuoteTold?: boolean;
 };
 
 export type Layout = 'grid' | 'list';

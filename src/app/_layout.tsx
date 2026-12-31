@@ -5,6 +5,7 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
+import { QuoteRunner } from '../features/quotes/QuoteRunner';
 import { keepHistory } from '../features/insights/store';
 import { alert, DialogHost, toast } from '../ui/Dialog';
 import { CardActionsHost } from '../features/cards/CardActions';
@@ -106,6 +107,7 @@ export default function RootLayout() {
         }} />
       </Stack>
       <CardActionsHost />
+      <QuoteRunner />
       <DialogHost />
     </ThemeProvider>
   );
