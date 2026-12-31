@@ -1601,7 +1601,7 @@ await step('45-stamps', async () => {
 await step('46-share-filters', async () => {
   // A long list of wanted cards: only one image is drawn at a time, and filters pick what goes.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await tap('Decks'); await seen('formato Standard', false).waitFor(); await tapSeen('Importar lista');
+  await page.getByRole('tab', { name: 'Decks' }).click(); await seen('formato Standard', false).waitFor(); await tapSeen('Importar lista');
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Deck: Para pedir\n2 Inkay DLR 60\n1 Ultra Ball DLR 64');
   await tap('Procurar cartas'); await page.getByText('2 de 2 encontradas').waitFor({ timeout: 10000 }); await tap('Criar deck'); await seen('Para pedir').waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
