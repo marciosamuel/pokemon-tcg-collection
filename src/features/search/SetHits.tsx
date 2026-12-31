@@ -27,7 +27,7 @@ export function SetHits({ sets, nameOf, ownedIn, onOpen }: { sets: SetBrief[]; n
                 {nameOf(set)}
               </Text>
               <Text numberOfLines={1} style={{ fontSize: 12, color: p.muted }}>
-                {total ? (owned ? `Tenho ${owned} de ${total}` : count(total, 'carta', 'cartas')) : 'Expansão'}
+                {total ? (owned ? `${owned} de ${total} na coleção` : count(total, 'carta', 'cartas')) : 'Expansão'}
               </Text>
             </View>
           </Pressable>

@@ -31,3 +31,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e o que isso 
 | [0018](0018-v2-navegacao-e-fluxos.md) | Nova organização das abas e das ações da carta | 3 e 4 |
 | [0019](0019-v2-qualidade-lint-e-testes.md) | Lint, testes automáticos e conferência no pull request | 0 |
 | [0020](0020-v2-migracao-dos-dados.md) | Migração dos dados da v1 sem perda | 2 |
+| [0021](0021-v3-visual-e-gestos.md) | Visual da v3 (cada tipo é um lugar), gestos, grade e filtros | v3 |

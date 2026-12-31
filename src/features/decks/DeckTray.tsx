@@ -9,6 +9,7 @@ import { DECK_SIZE } from './deckRules';
 import { useOwnedPrintCounts } from '../../hooks';
 import { printRows } from './deckPrints';
 import type { DeckUse } from './deckState';
+import { cardQuickMenu } from '../cards/quickMenu';
 import { ColorGradient } from '../../ui/Gradient';
 import { Icon } from '../../ui/Icon';
 import { Bump, Rise } from '../../ui/motion';
@@ -71,6 +72,7 @@ export function DeckTray({
     };
   }, []);
   // The top of the panel also follows the finger: up opens it, down closes it.
+  const hold = (card: Card) => cardQuickMenu(card, () => onOpen(card));
   const toggle = useRef(onToggle);
   toggle.current = onToggle;
   const drag = useMemo(
@@ -144,7 +146,7 @@ export function DeckTray({
               {/* Open, the tabs below already tell the split. */}
               {!open || typing || !summary ? (
                 <Text numberOfLines={1} style={{ color: fg, fontSize: 12, opacity: 0.9 }}>
-                  {summary || 'Toque numa carta da busca para pôr no deck.'}
+                  {summary || 'Toque numa carta da busca para adicionar ao deck.'}
                 </Text>
               ) : null}
               {over || missing ? (
@@ -184,9 +186,9 @@ export function DeckTray({
             renderItem={({ item }) => (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${local.name(item.card)}: ${item.qty} no deck. Toque tira 1.`}
-                onPress={() => onRemove(item.card, item.qty - 1)}
-                onLongPress={() => onOpen(item.card)}
+                accessibilityLabel={`${local.name(item.card)}: ${item.qty} no deck`}
+                onPress={() => onToggle(true)}
+                onLongPress={() => hold(item.card)}
                 delayLongPress={350}
                 style={({ pressed }) => ({ width: 46, opacity: pressed ? 0.7 : 1 })}
               >
@@ -214,8 +216,8 @@ export function DeckTray({
             keyExtractor={(r) => r.card.id}
             columnWrapperStyle={{ gap: GAP }}
             contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: insets.bottom + 16, gap: 12 }}
-            ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 20 }}>O deck ainda está vazio. Toque numa carta da busca, aqui em cima, para pôr a primeira.</Muted>}
-            renderItem={({ item }) => <TrayTile row={item} width={tileW} name={local.name(item.card)} onAdd={onAdd} onRemove={onRemove} onOpen={onOpen} />}
+            ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 20 }}>O deck ainda está vazio. Toque numa carta da busca, aqui em cima, para adicionar a primeira.</Muted>}
+            renderItem={({ item }) => <TrayTile row={item} width={tileW} name={local.name(item.card)} onAdd={onAdd} onRemove={onRemove} onOpen={onOpen} onHold={hold} />}
           />
         </Rise>
       ) : null}
@@ -224,7 +226,7 @@ export function DeckTray({
 }
 
 /** A card of the open deck: the picture opens it, and the buttons under it change its copies. */
-function TrayTile({ row, width, name, onAdd, onRemove, onOpen }: { row: Row; width: number; name: string; onAdd: (card: Card) => void; onRemove: (card: Card, left: number) => void; onOpen: (card: Card) => void }) {
+function TrayTile({ row, width, name, onAdd, onRemove, onOpen, onHold }: { row: Row; width: number; name: string; onAdd: (card: Card) => void; onRemove: (card: Card, left: number) => void; onOpen: (card: Card) => void; onHold: (card: Card) => void }) {
   const p = usePalette();
   const { card, qty, missing } = row;
   const button = (label: string, icon: 'plus' | 'minus', onPress: () => void) => (
@@ -240,7 +242,7 @@ function TrayTile({ row, width, name, onAdd, onRemove, onOpen }: { row: Row; wid
   );
   return (
     <View style={{ width, gap: 5 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${name}`} onPress={() => onOpen(card)} style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${name}`} onPress={() => onOpen(card)} onLongPress={() => onHold(card)} delayLongPress={350} style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
         <CardImage card={card} label={name} style={{ borderRadius: 6 }} />
         {missing ? (
           <View style={{ position: 'absolute', left: 3, right: 3, bottom: 3, height: 20, borderRadius: 999, backgroundColor: '#4C8DFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -249,11 +251,11 @@ function TrayTile({ row, width, name, onAdd, onRemove, onOpen }: { row: Row; wid
         ) : null}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {button(`Tirar 1 ${name}`, 'minus', () => onRemove(card, qty - 1))}
+        {button(`Remover 1 ${name}`, 'minus', () => onRemove(card, qty - 1))}
         <Text accessibilityLabel={`${name}: ${qty} no deck`} style={{ color: p.text, fontSize: 15, fontWeight: '800' }}>
           {qty}
         </Text>
-        {button(`Pôr mais 1 ${name}`, 'plus', () => onAdd(card))}
+        {button(`Adicionar mais 1 ${name}`, 'plus', () => onAdd(card))}
       </View>
     </View>
   );

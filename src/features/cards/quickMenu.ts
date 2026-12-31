@@ -43,7 +43,7 @@ export function binderMenu(list: UserList, nav: Nav) {
       : []),
     ...(list.kind === 'trade'
       ? [
-          { text: 'Pôr cartas para troca ou venda', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
+          { text: 'Adicionar cartas para troca ou venda', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
           { text: 'Importar lista para troca', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: 'trade' }) },
         ]
       : []),
@@ -69,7 +69,7 @@ export function deckMenu(deck: Deck, nav: Nav) {
     deck.name,
     [
       { text: 'Abrir', icon: 'decks', onPress: () => nav.navigate('Deck', { deckId: deck.id }) },
-      { text: deck.favorite ? 'Tirar dos favoritos' : 'Favoritar', icon: 'star', onPress: () => useStore.getState().updateDeck(deck.id, { favorite: !deck.favorite }) },
+      { text: deck.favorite ? 'Remover dos favoritos' : 'Favoritar', icon: 'star', onPress: () => useStore.getState().updateDeck(deck.id, { favorite: !deck.favorite }) },
       ...(isReady(deck)
         ? [{ text: 'Voltar para Em teste', icon: 'edit' as const, onPress: () => useStore.getState().updateDeck(deck.id, { built: false }) }]
         : [
@@ -115,7 +115,7 @@ export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; qu
   const name = localSetName(set.id, set.name) ?? set.name;
   menu(name, [
     { text: 'Ver as cartas', icon: 'search', onPress: actions.open },
-    { text: 'Marcar rápido as que tenho', icon: 'check', onPress: actions.quick },
+    { text: 'Marcar rápido o que está na coleção', icon: 'check', onPress: actions.quick },
     // A Prize Pack series is not sold in boosters of its own.
     ...(/^prizepack-/.test(set.id) ? [] : [{
       text: 'Abrir booster desta expansão',

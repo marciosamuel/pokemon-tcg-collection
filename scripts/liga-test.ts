@@ -43,19 +43,19 @@ eq('a basic energy of another set loses only the "Basic"', ligaName({ name: 'Bas
 eq('the type of a special energy is a letter', ligaName({ name: 'Bubbly Water Energy', number: '132' }, 103), 'Bubbly W Energy (132/103)');
 eq(
   'energies as the store writes them in English',
-  ['Magnetic Metal Energy', 'Spiky Energy', 'Double Colorless Energy', 'Dark Metal Energy', "Team Rocket's Energy", 'Metal Energy', 'Energy Switch'].map(ligaEnergyName),
-  ['Magnetic M Energy', 'Spike Energy', 'Double Colorless Energy', 'Dark Metal Energy', "Team Rocket's Energy", 'Metal Energy', 'Energy Switch'],
+  ['Magnetic Metal Energy', 'Voltaic Lightning Energy', 'Nitro Fire Energy', 'Spiky Energy', 'Double Colorless Energy', 'Dark Metal Energy', "Team Rocket's Energy", 'Metal Energy', 'Energy Switch'].map(ligaEnergyName),
+  ['Magnetic M Energy', 'Voltaic L Energy', 'Nitro Fire Energy', 'Spike Energy', 'Double Colorless Energy', 'Dark Metal Energy', "Team Rocket's Energy", 'Metal Energy', 'Energy Switch'],
 );
 eq(
   'energies as the store writes them in Portuguese',
-  ['Magnetic Metal Energy', 'Basic Metal Energy', 'Shadowy Darkness Energy', 'Spiky Energy', 'Energy Switch', 'Murkrow'].map((n) => energyNameIn('PT', n)),
-  ['Energia M Magnética', 'Energia de Metal', 'Energia E Sombria', 'Energia Espinhosa', undefined, undefined],
+  ['Magnetic Metal Energy', 'Basic Metal Energy', 'Shadowy Darkness Energy', 'Voltaic Lightning Energy', 'Nitro Fire Energy', 'Spiky Energy', 'Energy Switch', 'Murkrow'].map((n) => energyNameIn('PT', n)),
+  ['Energia M Magnética', 'Energia de Metal', 'Energia E Sombria', 'Energia E Voltaica', 'Energia F Nitro', 'Energia Espinhosa', undefined, undefined],
 );
 eq('another language keeps the name of the database', energyNameIn('ES', 'Magnetic Metal Energy'), undefined);
 eq(
   'names of the store back to the ones of the database',
-  ['Magnetic M Energy', 'Energia M Magnética', 'energia de raio', 'Spike Energy', 'Unit Energy LPM', 'Basic Water Energy', 'Murkrow'].map(databaseEnergyName),
-  ['Magnetic Metal Energy', 'Magnetic Metal Energy', 'Lightning Energy', 'Spiky Energy', 'Unit Energy LPM', 'Basic Water Energy', 'Murkrow'],
+  ['Magnetic M Energy', 'Energia M Magnética', 'Energia E Voltaica', 'Nitro F Energy', 'energia de raio', 'Spike Energy', 'Unit Energy LPM', 'Basic Water Energy', 'Murkrow'].map(databaseEnergyName),
+  ['Magnetic Metal Energy', 'Magnetic Metal Energy', 'Voltaic Lightning Energy', 'Nitro Fire Energy', 'Lightning Energy', 'Spiky Energy', 'Unit Energy LPM', 'Basic Water Energy', 'Murkrow'],
 );
 eq('an energy typed by its name at the store', energiesNamed('energia m magnetica').map(databaseEnergyName), ['Magnetic Metal Energy']);
 eq('the energy set by id and by name', [isEnergySet({ id: 'mee' }), isEnergySet({ id: 'x', name: 'Mega Evolution Energies' }), isEnergySet({ id: 'me01', name: 'Mega Evolution' }), isEnergySet(undefined)], [true, true, false, false]);

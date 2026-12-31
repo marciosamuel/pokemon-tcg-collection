@@ -1,4 +1,4 @@
-Pokédeck 2.11.4: energias com o nome da Liga.
+Pokédeck 3.0.1: energias com o nome da Liga.
 
 - "Cotar na Liga" abre a página certa das energias especiais: a loja escreve "Magnetic M Energy", e o app procurava "Magnetic Metal Energy"
 - A cotação automática e a Compra por Lista da Liga usam os mesmos nomes

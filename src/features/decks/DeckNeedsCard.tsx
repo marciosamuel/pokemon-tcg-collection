@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '../../navigation';
 import { useStore } from '../../store';
 import type { Deck } from '../../types';
-import { SurfaceGradient } from '../../ui/Gradient';
 import { Icon } from '../../ui/Icon';
 import { usePalette } from '../../ui/theme';
 import { Button, Muted } from '../../ui/ui';
@@ -20,7 +19,6 @@ export function DeckNeedsCard({ rows, picked }: { rows: DeckNeed[]; picked: Deck
   const { ask, proxy } = useNeedsActions(rows);
   return (
     <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 18 }}>
-      <SurfaceGradient />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Faltantes de todos os decks"

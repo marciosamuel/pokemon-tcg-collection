@@ -7,8 +7,8 @@ import { fold } from './text';
 
 const TYPE_LETTERS: Record<string, string> = { Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D', Metal: 'M', Fairy: 'Y', Colorless: 'C' };
 
-// "Double Colorless Energy" and "Dark Metal Energy" write the type in full at the store too.
-const TYPED = new RegExp(`^(?!(?:Basic|Double|Dark) )(\\S+) (${Object.keys(TYPE_LETTERS).join('|')}) Energy$`);
+// "Double Colorless Energy", "Dark Metal Energy" and "Nitro Fire Energy" write the type in full at the store too.
+const TYPED = new RegExp(`^(?!(?:Basic|Double|Dark|Nitro) )(\\S+) (${Object.keys(TYPE_LETTERS).join('|')}) Energy$`);
 
 /** The English name of an Energy card at Liga Pokémon. Any other name is given back as it came. */
 export const ligaEnergyName = (name: string): string =>
@@ -19,8 +19,8 @@ export const ligaEnergyName = (name: string): string =>
     .replace(TYPED, (_, word: string, type: string) => `${word} ${TYPE_LETTERS[type]} Energy`);
 
 /**
- * Portuguese names by the English name of the store. The letter follows the Portuguese type (A de
- * Água, E de Escuridão), except in some older cards, which the store writes in other ways.
+ * Portuguese names by the English name of the store, each one as it was seen there. No rule gives
+ * them: "E" is Escuridão in one card and Elétrico in another, so the type is never read off the letter.
  */
 const PORTUGUESE: Record<string, string> = {
   'Grass Energy': 'Energia de Grama',
@@ -38,9 +38,8 @@ const PORTUGUESE: Record<string, string> = {
   'Bubbly W Energy': 'Energia A Borbulhante',
   'Magnetic M Energy': 'Energia M Magnética',
   'Shadowy D Energy': 'Energia E Sombria',
-  // The pages of these two were not seen: the letter is the one of Fogo and of Raio.
-  'Nitro R Energy': 'Energia F Nitro',
-  'Voltaic L Energy': 'Energia R Voltaica',
+  'Nitro Fire Energy': 'Energia F Nitro',
+  'Voltaic L Energy': 'Energia E Voltaica',
   'Speed L Energy': 'Energia E Acelerada',
   'Horror P Energy': 'Energia P Horripilante',
   'Heat R Energy': 'Energia Fogo Incandescente',
@@ -81,5 +80,8 @@ const TYPE_WORDS = Object.fromEntries(Object.entries(TYPE_LETTERS).map(([word, l
 export const databaseEnergyName = (name: string): string => {
   const typed = fold(name.trim());
   const english = Object.keys(PORTUGUESE).find((key) => fold(PORTUGUESE[key]) === typed) ?? name;
-  return english.replace(/^Spike Energy$/, 'Spiky Energy').replace(/^(\S+) ([A-Z]) Energy$/, (whole, word: string, letter: string) => (TYPE_WORDS[letter] ? `${word} ${TYPE_WORDS[letter]} Energy` : whole));
+  return english.replace(/^Spike Energy$/, 'Spiky Energy')
+    // The store has prints of this one under the letter of Fogo, which in English is Fighting.
+    .replace(/^Nitro F Energy$/, 'Nitro Fire Energy')
+    .replace(/^(\S+) ([A-Z]) Energy$/, (whole, word: string, letter: string) => (TYPE_WORDS[letter] ? `${word} ${TYPE_WORDS[letter]} Energy` : whole));
 };

@@ -5,7 +5,6 @@ import { cardFromBrief, getSet, imageCandidates, type CardDb, type SetBrief } fr
 import { HEADING, usePalette } from '../../ui/theme';
 import { useLocalSetNames } from '../../data/local';
 import { count } from '../../lib/format';
-import { SurfaceGradient } from '../../ui/Gradient';
 import { ProgressBar } from '../../ui/ui';
 
 type Extra = { code?: string; year?: string; art: string[] };
@@ -24,7 +23,10 @@ export function SetTile({
   onPress,
   onLongPress,
   note,
+  row,
 }: {
+  /** Laid out as a row of a list: the logo beside the name. */
+  row?: boolean;
   /** One more line, e.g. how many cards of the set are on the screen that lists it. */
   note?: string;
   set: SetBrief;
@@ -74,10 +76,9 @@ export function SetTile({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
-      style={({ pressed }) => ({ width, backgroundColor: p.surface, borderWidth: 1, borderColor: owned ? p.link : p.border, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ width, flexDirection: row ? 'row' : 'column', backgroundColor: p.surface, borderRadius: 18, overflow: 'hidden', opacity: pressed ? 0.8 : 1 })}
     >
-      <SurfaceGradient />
-      <View style={{ height: 84, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ height: row ? undefined : 84, minHeight: 84, width: row ? 116 : undefined, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
         {!logo && art ? (
           <>
             {/* No logo: a slice of card art with the code on top keeps the list visual. */}
@@ -86,13 +87,13 @@ export function SetTile({
             <Text style={{ fontFamily: HEADING, fontSize: 24, color: '#FFFFFF' }}>{extra.code ?? set.id.toUpperCase()}</Text>
           </>
         ) : logo ? (
-          <Image source={logo} style={{ width: width - 28, height: 60 }} contentFit="contain" cachePolicy="disk" transition={150} onError={() => fail(logo)} />
+          <Image source={logo} style={{ width: row ? 96 : width - 28, height: 60 }} contentFit="contain" cachePolicy="disk" transition={150} onError={() => fail(logo)} />
         ) : (
           <Text style={{ fontFamily: HEADING, fontSize: 24, color: p.muted }}>{extra.code ?? set.id.toUpperCase()}</Text>
         )}
       </View>
-      <View style={{ padding: 12, gap: 6 }}>
-        <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, minHeight: 36 }}>
+      <View style={{ padding: 12, gap: 6, flex: row ? 1 : undefined, justifyContent: 'center' }}>
+        <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, minHeight: row ? undefined : 36 }}>
           {db === 'en' ? setName(set.id, set.name) : set.name}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>

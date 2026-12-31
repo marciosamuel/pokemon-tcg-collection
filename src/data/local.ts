@@ -49,6 +49,19 @@ const nameIn = (lang: string, names: Record<string, string> | undefined, book: R
   return own && own !== card.name ? own : (book?.[normName(card.name)] ?? own);
 };
 
+/** Gathers what arrives close together, so the screens that show names draw once and not once per set. */
+const GATHER = 150;
+let arrived: ((s: LocalState) => LocalState)[] = [];
+function gather(change: (s: LocalState) => LocalState) {
+  arrived.push(change);
+  if (arrived.length > 1) return;
+  setTimeout(() => {
+    const changes = arrived;
+    arrived = [];
+    useLocal.setState((s) => changes.reduce((next, apply) => apply(next), s));
+  }, GATHER);
+}
+
 /** Loads the names of the cards of these sets, once per set and language. */
 export function ensureLocalNames(lang: string, setIds: Iterable<string>) {
   if (lang === 'EN') return;
@@ -61,7 +74,8 @@ export function ensureLocalNames(lang: string, setIds: Iterable<string>) {
       .then((set) => {
         if (!set?.cards?.length) return;
         const add = Object.fromEntries(set.cards.filter((c) => c.name).map((c) => [c.id, c.name]));
-        useLocal.setState((s) => ({
+        gather((s) => ({
+          ...s,
           names: { ...s.names, [lang]: { ...s.names[lang], ...add } },
           sets: set.name ? { ...s.sets, [lang]: { ...s.sets[lang], [setId]: set.name } } : s.sets,
         }));

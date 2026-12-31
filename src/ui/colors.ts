@@ -19,48 +19,52 @@ export type Palette = {
   pattern: string;
   /** Two tones of a card, from its top left corner to its bottom right one. */
   card: string[];
+  /** The tab bar. */
+  bar: string;
   dark: boolean;
 };
 
 export const light: Palette = {
-  bg: '#F3F5FB',
+  bg: '#F4F6FC',
   surface: '#FFFFFF',
-  surface2: '#E9EDF7',
-  border: '#DFE4F0',
+  surface2: '#E6EBF8',
+  border: '#D9E0F1',
   text: '#0E1430',
-  muted: '#56607F',
+  muted: '#525C7C',
   primary: '#0E1430',
   onPrimary: '#FFFFFF',
   accent: '#FFD23F',
   onAccent: '#0A0F1F',
-  link: '#2650E8',
+  link: '#2447C9',
   danger: '#C22035',
   success: '#0B7A4E',
   warnBg: '#FFF0C2',
   warnText: '#6B4D00',
   pattern: 'rgba(14,20,48,0.05)',
   card: ['#FFFFFF', '#EDF1FB'],
+  bar: '#FFFFFF',
   dark: false,
 };
 
 export const dark: Palette = {
-  bg: '#0A0F1F',
-  surface: '#131A2E',
-  surface2: '#1B2440',
-  border: '#26304F',
-  text: '#F4F6FF',
-  muted: '#9AA6C7',
+  bg: '#0B1024',
+  surface: '#171E3A',
+  surface2: '#232C50',
+  border: '#2B3561',
+  text: '#F5F7FF',
+  muted: '#AAB4D6',
   primary: '#FFD23F',
   onPrimary: '#0A0F1F',
   accent: '#FFD23F',
   onAccent: '#0A0F1F',
-  link: '#8FB6FF',
-  danger: '#FF7A8A',
+  link: '#9DBBFF',
+  danger: '#FF9AA6',
   success: '#6FE0A8',
   warnBg: '#3A2E0E',
   warnText: '#FFE08A',
   pattern: 'rgba(255,255,255,0.06)',
   card: ['#1B2542', '#10172A'],
+  bar: '#11172F',
   dark: true,
 };
 

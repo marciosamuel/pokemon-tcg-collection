@@ -165,7 +165,7 @@ export function CardPicker({
                 ) : null}
                 {owned ? (
                   <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: owned(item) ? p.success : p.muted }}>
-                    {owned(item) ? `tenho ${owned(item)}` : 'não tenho'}
+                    {owned(item) ? `${owned(item)} na coleção` : 'fora da coleção'}
                   </Text>
                 ) : null}
               </Pressable>

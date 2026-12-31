@@ -181,6 +181,8 @@ export type Settings = {
   deckView?: 'grid' | 'list';
   /** Screens that can show their rows as a grid of pictures, and how each was left; each screen has its own default. */
   layouts?: Partial<Record<LayoutKey, Layout>>;
+  /** Cards in a row of every grid of cards, 2 to 4; 3 when unset. */
+  cardColumns?: number;
   /** One card for all its prints, or each print by itself, when building a deck (grouped when unset) and in the search (apart when unset). */
   groupVersions?: { deck?: boolean; search?: boolean };
   /** The collection as all its cards together or as the editions they come from; cards when unset. */
@@ -208,6 +210,8 @@ export type Settings = {
   tradeBinder?: boolean;
   /** Set once the person saw where things went in version 2. */
   seenV2?: boolean;
+  /** The same for version 3: the new look and what the gestures do. */
+  seenV3?: boolean;
   /** The app updates the quotes by itself, a few cards at a time; on when unset. */
   autoQuote?: boolean;
   /** Set once the app said it quotes by itself. */
@@ -216,7 +220,7 @@ export type Settings = {
 
 export type Layout = 'grid' | 'list';
 /** The screens with a grid and list switch of their own. */
-export type LayoutKey = 'decks' | 'binders' | 'needs' | 'series';
+export type LayoutKey = 'decks' | 'binders' | 'needs' | 'series' | 'sets' | 'collection' | 'search' | 'opening';
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';
 /** What a shared list can say about each card, besides its name and quantity. */
