@@ -106,6 +106,7 @@ Conta, servidor e sincronização entre aparelhos (ADR 0002), iOS (ADR 0001) e P
 | 1.54.0 | Fase 2: gravação adiada, `upsertCards` sem mudança não redesenha |
 | 2.0.0 | Fase 3: abas novas, Início como painel, folha única de ações da carta, Desfazer, vibração, tokens, "O que mudou de lugar" |
 | 2.1.0 | Grade reciclada com célula única na Coleção e na Buscar; capas nos cartões do Início; contagem nos filtros e Marcar rápido na Coleção; resumo com custo no deck |
+| 2.4.0 | Montar deck com busca e deck na mesma tela; busca única com expansões; um botão só de exportar e compartilhar; carta que abre da miniatura, painéis e contadores com movimento, carregamento em forma de carta; contraste AA, rótulos e áreas de toque |
 
 Mudanças de rota em relação ao plano, com o motivo:
 
@@ -115,5 +116,6 @@ Mudanças de rota em relação ao plano, com o motivo:
 - **Abas congeladas** entraram na 1.54.0 e saíram na 2.0.0: no aparelho a troca de abas ficou lenta.
 - **Escanear dentro da busca** foi retirado a pedido; escanear é um atalho do Início.
 
-Falta: movimento (carta que abre da miniatura, página que vira no Reanimated), busca única com expansões na mesma tela, montar deck com busca e deck juntos, um botão só de exportar por tela, revisão de acessibilidade e do tema claro. Esses itens esperam o retorno do uso da 2.x no aparelho.
+- **Movimento com o `Animated` do React Native**, e não com o Reanimated: roda na thread nativa do mesmo jeito para o que o app anima (posição, escala, opacidade), e a transição de elemento compartilhado do Reanimated ainda é experimental no Android. A página do fichário já virava com o dedo e ficou como estava.
 
+Os itens do plano estão entregues, menos os que esperam medição no aparelho: arquivo por domínio e catálogo em SQLite. A conferência da 2.4.0 no aparelho (fluidez, leitor de tela, animação de abrir a carta) ainda está por fazer.

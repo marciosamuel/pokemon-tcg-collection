@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { menu, toastUndo } from '../../ui/Dialog';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
@@ -13,6 +13,9 @@ import { count } from '../../lib/format';
 import { binderHeader, cardLine } from '../import/listFile';
 import { localName } from '../../data/local';
 import { useStore } from '../../store';
+import { takeOff } from '../../ui/flight';
+import { lessMotion, SkeletonGrid } from '../../ui/motion';
+import { listLiga } from '../collection/exportList';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
 import { SORT_LABELS } from '../cards/sort';
 
@@ -92,7 +95,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     const next = Math.max(0, Math.min(live.current.count - 1, i));
     pageRef.current = next;
     setPage(next);
-    if (animated) Animated.timing(pos, { toValue: next, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    if (animated && !lessMotion()) Animated.timing(pos, { toValue: next, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     else {
       pos.stopAnimation();
       pos.setValue(next);
@@ -175,6 +178,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     pressX.current = e.nativeEvent.pageX;
   };
   const isTap = (e: GestureResponderEvent) => !(Math.abs((e.nativeEvent.pageX ?? pressX.current) - pressX.current) > 8);
+
+  // The card opens from its pocket.
+  const press = (e: GestureResponderEvent, slot: Slot, index: number) => {
+    if (!isTap(e)) return;
+    const card = shownIn(slot)?.item.card;
+    if (card && !organize) takeOff(card.id, e);
+    tap(slot, index);
+  };
 
   const ids = () => slots.map((sl) => sl.id);
   // The cards in the order of the pockets, for the card page to go from one to the next.
@@ -267,6 +278,35 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     toast('Lista do fichário copiada', true);
   };
 
+  /** Every way the binder leaves the app, in one place. */
+  const send = () =>
+    menu(
+      'Exportar ou compartilhar',
+      [
+        ...(missing.length
+          ? [
+              {
+                text: 'Pedir as que faltam (WhatsApp)',
+                icon: 'share' as const,
+                onPress: () => navigation.navigate('Share', { kind: 'want', title: `Faltam no fichário ${list.name}`, items: missing.map((m) => ({ cardId: m.card.id, qty: 1 })) }),
+              },
+              {
+                text: 'Copiar as que faltam para a Liga',
+                icon: 'copy' as const,
+                onPress: async () => {
+                  await Clipboard.setStringAsync(await listLiga(missing.map((m) => ({ card: m.card, qty: 1 }))));
+                  toast('Lista copiada. Cole na Compra por Lista da Liga.', true);
+                },
+              },
+            ]
+          : []),
+        ...(missing.length && !onlyMissing ? [{ text: 'Proxy das que faltam', icon: 'printer' as const, onPress: proxyMissing }] : []),
+        // The filtered view does not have every pocket, so it cannot tell the binder whole.
+        ...(!onlyMissing ? [{ text: 'Copiar lista do fichário', icon: 'copy' as const, onPress: copyList }] : []),
+      ],
+      onlyMissing ? undefined : 'A lista do fichário pode ser editada fora e importada de volta. O proxy enche o bolso até a carta chegar.',
+    );
+
   /** Long press on a pocket: the card shortcuts plus what can be done with that pocket. */
   const hold = (slot: Slot, index: number) => {
     if (organize) {
@@ -333,13 +373,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     );
 
   const HeaderBtn = ({ icon, label, onPress }: { icon: 'image' | 'edit' | 'plus'; label: string; onPress: () => void }) => (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={20} color={fg} />
     </Pressable>
   );
 
   const PageBtn = ({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) => (
     <Pressable
+      accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
@@ -351,7 +392,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   );
 
   const BarBtn = ({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) => (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14, backgroundColor: pressed ? p.surface2 : 'transparent' })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14, backgroundColor: pressed ? p.surface2 : 'transparent' })}>
       <Icon name={icon} size={20} color={danger ? p.danger : p.text} />
       <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: danger ? p.danger : p.text }}>
         {label}
@@ -447,7 +488,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               onBlur={saveTitle}
               onSubmitEditing={saveTitle}
               returnKeyType="done"
-              style={{ height: 42, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 12, fontSize: 14 }}
+              style={{ minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 12, fontSize: 14 }}
             />
             <Muted>
               {picked === null
@@ -461,7 +502,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         {pages.length ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             <PageBtn icon="chevronLeft" label="Página anterior" disabled={page <= 0} onPress={() => goTo(page - 1)} />
-            <Pressable accessibilityLabel="Ir para a página" onPress={jump} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', minWidth: 150, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Ir para a página" onPress={jump} hitSlop={6} style={({ pressed }) => ({ alignItems: 'center', minWidth: 150, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: HEADING, fontSize: 17, color: p.text }}>
                 Página {Math.min(page + 1, pages.length)} de {pages.length}
               </Text>
@@ -497,49 +538,23 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
           ) : null}
         </View>
       ) : null}
+      {slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
       {missing.length ? (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button
-            label="Pedir as que faltam"
-            icon="share"
-            style={{ flex: 1 }}
-            onPress={() =>
-              navigation.navigate('Share', {
-                kind: 'want',
-                title: `Faltam no fichário ${list.name}`,
-                items: missing.map((m) => ({ cardId: m.card.id, qty: 1 })),
-              })
-            }
-          />
-          <Button
-            label="Faltantes → Quero"
-            icon="heart"
-            variant="secondary"
-            style={{ flex: 1 }}
-            onPress={() => {
-              const { setWant, states } = useStore.getState();
-              for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-              toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
-            }}
-          />
-        </View>
-      ) : null}
-      {missing.length && !onlyMissing ? (
-        <View style={{ gap: 4 }}>
-          <Button label="Proxy das que faltam" icon="printer" variant="secondary" onPress={proxyMissing} />
-          <Muted style={{ fontSize: 12 }}>Folhas para imprimir e pôr no bolso até a carta de verdade chegar. Dá para tirar ou trocar a arte antes de gerar.</Muted>
-        </View>
+        <Button
+          label="Faltantes → Quero"
+          icon="heart"
+          variant="secondary"
+          onPress={() => {
+            const { setWant, states } = useStore.getState();
+            for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
+            toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
+          }}
+        />
       ) : null}
       {slots.length && !onlyMissing && !master ? (
         <View style={{ gap: 4 }}>
           <Button label="Importar lista para este fichário" icon="download" variant="secondary" onPress={() => navigation.navigate('Import', { target: `list:${list.id}` })} />
           <Muted style={{ fontSize: 12 }}>Um arquivo com "# Fichário:" troca as cartas, as páginas, a capa e o nome pelos do arquivo. Uma lista simples entra depois das cartas que já estão aqui.</Muted>
-        </View>
-      ) : null}
-      {slots.length && !onlyMissing ? (
-        <View style={{ gap: 4 }}>
-          <Button label="Copiar lista do fichário" icon="copy" variant="secondary" onPress={copyList} />
-          <Muted style={{ fontSize: 12 }}>No formato de Importar lista: dá para editar fora e importar de volta, que o fichário é atualizado.</Muted>
         </View>
       ) : null}
     </View>
@@ -555,7 +570,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         ListFooterComponent={footer}
         renderItem={() =>
           loading ? (
-            <ActivityIndicator color={p.link} style={{ margin: 32 }} />
+            <View style={{ margin: 20 }}>
+              <SkeletonGrid width={pocketW} columns={cols} rows={pageRows} gap={gap} />
+            </View>
           ) : error ? (
             <Empty icon="alert" title="Não deu para carregar a expansão" text={error} />
           ) : !pages.length ? (
@@ -594,9 +611,10 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       if (!it) {
                         return (
                           <Pressable
+                            accessibilityRole="button"
                             key={index}
                             accessibilityLabel="Bolso vago"
-                            onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)}
+                            onPressIn={pressIn} onPress={(e) => press(e, slot, index)}
                             onLongPress={() => hold(slot, index)}
                             delayLongPress={350}
                             style={{
@@ -618,7 +636,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       const shown = shownIn(slot)!;
                       if (shown.temp) {
                         return (
-                          <Pressable key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                          <Pressable accessibilityRole="button" key={index} accessibilityLabel={`Carta temporária no bolso de ${localName(it.card)}`} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
                             <CardImage card={shown.item.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
                             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
                               <View style={{ backgroundColor: hold_.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: hold_.fg }}>
@@ -631,7 +649,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         );
                       }
                       return (
-                      <Pressable key={index} onPressIn={pressIn} onPress={(e) => isTap(e) && tap(slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
+                      <Pressable accessibilityRole="button" key={index} onPressIn={pressIn} onPress={(e) => press(e, slot, index)} onLongPress={() => hold(slot, index)} delayLongPress={350} style={({ pressed }) => ({ width: pocketW, opacity: pressed ? 0.8 : 1 })}>
                         <View style={{ opacity: it.owned ? 1 : 0.32 }}>
                           <CardImage card={it.card} style={{ borderRadius: 6, borderWidth: picked === index ? 3 : 0, borderColor: p.accent }} />
                         </View>
@@ -653,6 +671,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                     })}
                     {Array.from({ length: Math.max(0, pockets - pg.length) }).map((_, i) => (
                       <Pressable
+                        accessibilityRole="button"
                         key={`e${i}`}
                         accessibilityLabel="Bolso livre"
                         disabled={master || onlyMissing}

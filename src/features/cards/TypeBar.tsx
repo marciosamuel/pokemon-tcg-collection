@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { TYPE_COLORS, onColor, usePalette } from '../../ui/theme';
+import { TYPE_COLORS, inkOn, usePalette } from '../../ui/theme';
 import { mix } from '../../ui/Gradient';
 
 // Original line glyphs inspired by the energy types (not the official symbols).
@@ -38,7 +38,7 @@ export function TypeBar({ active, onToggle, counts }: { active: string[]; onTogg
         const on = active.includes(t.key);
         // On the dark theme the deep colors (Darkness) are lifted, or the glyph sinks into the button.
         const line = p.dark ? mix(t.color, '#FFFFFF', 0.3) : t.color;
-        const fg = on ? onColor(t.color) : line;
+        const fg = on ? inkOn(t.color) : line;
         const n = counts?.[t.key];
         return (
           <Pressable

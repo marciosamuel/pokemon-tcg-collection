@@ -20,7 +20,8 @@ import { deckCoverCards } from './deckCover';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
 import { useQuotes } from '../quotes/quotes';
-import { cardCode, categoryLabel, count, exportTcgLive } from '../../lib/format';
+import { cardCode, categoryLabel, count, exportTcgLive, fmtBRL } from '../../lib/format';
+import { listLiga } from '../collection/exportList';
 import { cardLine, deckHeader } from '../import/listFile';
 
 /** `owned` is what this deck can count on; `total` is every copy in the collection. */
@@ -140,6 +141,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
 
+  const copyWhole = async () => {
+    // With the "# Deck:" line the import knows which deck to update.
+    // Its look goes too (color, cover, sleeves, deck box), and each card in the print the deck lists.
+    await Clipboard.setStringAsync(`${deckHeader(deck, useStore.getState().cards).join('\n')}\n\n${exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })), cardLine)}`);
+    toast('Lista copiada. Importar de volta atualiza este deck.', true);
+  };
+
   const copyExport = async () => {
     await Clipboard.setStringAsync(exportText);
     toast('Lista copiada. Cole em Importar no TCG Live.', true);
@@ -159,6 +167,40 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       title: `Proxy ${deck.name}`,
       items: onlyMissing ? missing.map((r) => ({ cardId: r.card.id, qty: r.qty - r.owned })) : rows.map((r) => ({ cardId: r.card.id, qty: r.qty })),
     });
+
+  /** Every way the deck leaves the app, in one place. */
+  const send = () =>
+    menu('Exportar ou compartilhar', [
+      { text: 'Copiar para o TCG Live', icon: 'copy', onPress: copyExport },
+      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: () => void RNShare.share({ message: exportText }) },
+      ...(missing.length
+        ? [
+            {
+              text: `Pedir as faltantes (${total - have})`,
+              icon: 'heart' as const,
+              onPress: () =>
+                navigation.navigate('Share', {
+                  saveKey: `deck:${deck.id}`,
+                  kind: 'want',
+                  title: `Faltam para o deck ${deck.name}`,
+                  items: missing.map((r) => ({ cardId: r.card.id, qty: r.qty - r.owned })),
+                }),
+            },
+            {
+              text: 'Copiar as faltantes para a Liga',
+              icon: 'copy' as const,
+              onPress: async () => {
+                await Clipboard.setStringAsync(await listLiga(missing.map((r) => ({ card: r.card, qty: r.qty - r.owned }))));
+                toast('Lista copiada. Cole na Compra por Lista da Liga.', true);
+              },
+            },
+          ]
+        : []),
+      { text: 'Lista de torneio', icon: 'file', onPress: () => navigation.navigate('Tournament', { deckId: deck.id }) },
+      { text: 'Proxy do deck', icon: 'printer', onPress: () => proxy(false) },
+      ...(missing.length ? [{ text: 'Proxy das faltantes', icon: 'printer' as const, onPress: () => proxy(true) }] : []),
+      { text: 'Copiar com a capa e o nome do deck', icon: 'copy', onPress: copyWhole },
+    ]);
 
   // Cards bought for the deck go straight to "Tenho", without leaving the deck.
   const lang = useStore.getState().settings.defaultLang;
@@ -215,24 +257,12 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     menu(deck.name, [
       { text: 'Renomear', icon: 'edit', onPress: () => setEditing(true) },
       ...(ready ? [] : [{ text: 'Importar lista para este deck', icon: 'download' as const, onPress: importList }]),
-      { text: 'Lista de torneio', icon: 'file', onPress: () => navigation.navigate('Tournament', { deckId: deck.id }) },
       {
         text: 'Duplicar',
         icon: 'decks',
         onPress: () => {
           const id = createDeck(`${deck.name} (cópia)`, deck.cards, deck.color);
           navigation.replace('Deck', { deckId: id });
-        },
-      },
-      {
-        text: 'Copiar lista com o nome do deck',
-        icon: 'copy',
-        onPress: async () => {
-          // With the "# Deck:" line the import knows which deck to update.
-          // Its look goes too (color, cover, sleeves, deck box), and each card in the print the deck lists.
-          const cards = useStore.getState().cards;
-          await Clipboard.setStringAsync(`${deckHeader(deck, cards).join('\n')}\n\n${exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })), cardLine)}`);
-          toast('Lista copiada. Importar de volta atualiza este deck.', true);
         },
       },
       {
@@ -257,7 +287,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const fg = onColor(color);
   const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
   const HeaderBtn = ({ icon, label, onPress, on }: { icon: 'edit' | 'more' | 'image' | 'star'; label: string; onPress: () => void; /** Lit, for a mark that is set. */ on?: boolean }) => (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: on ? '#FFD23F' : soft, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: on ? '#FFD23F' : soft, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={20} color={on ? '#0A0F1F' : fg} />
     </Pressable>
   );
@@ -308,7 +338,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 value={name}
                 onChangeText={setName}
                 autoFocus
-                style={{ flex: 1, height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
+                style={{ flex: 1, minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
               />
               <Button
                 small
@@ -356,7 +386,16 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             </View>
           )}
 
+          {rows.length ? <Button label="Exportar ou compartilhar" icon="share" variant="secondary" onPress={send} /> : null}
+
           {!rows.length ? <Empty icon="decks" title="Deck vazio" text={ready ? 'Volte para Em teste para adicionar cartas.' : 'Adicione cartas pela busca ou importe uma lista.'} /> : null}
+
+          {missing.length ? (
+            <Muted>
+              {`Tenho ${have} de ${total}, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
+              {cost.brl ? ` Completar custa cerca de ${fmtBRL(cost.brl)}${cost.open ? `, fora ${count(cost.open, 'carta', 'cartas')} sem cotação` : ''}.` : ''}
+            </Muted>
+          ) : null}
 
           {plan.length ? (
             <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12, gap: 10 }}>
@@ -393,6 +432,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 ))}
               </ScrollView>
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver as figuras'}
                 onPress={() => setSettings({ deckView: view === 'grid' ? 'list' : 'grid' })}
                 style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
@@ -414,6 +454,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                     {shown(cat).map((r) => (
                       <Pressable
+                        accessibilityRole="button"
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
@@ -421,7 +462,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                       >
                         <View>
                           <CardImage card={r.card} label={local.name(r.card)} style={{ borderRadius: 6 }} />
-                          <View style={{ position: 'absolute', right: 4, top: 4, minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 999, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ position: 'absolute', right: 4, top: 4, minWidth: 26, minHeight: 26, paddingHorizontal: 6, borderRadius: 999, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
                             <Text style={{ fontSize: 13, fontWeight: '800', color: p.onPrimary }}>{r.qty}x</Text>
                           </View>
                           <PriceTag cardId={r.card.id} over />
@@ -439,6 +480,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                     const st = r.owned >= r.qty ? { ...ok, t: 'tenho' } : { ...miss, t: `falta ${r.qty - r.owned}` };
                     return (
                       <Pressable
+                        accessibilityRole="button"
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
@@ -455,7 +497,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                             {r.owned >= r.qty ? (
                               <Tag bg={st.bg} fg={st.fg} text={st.t} />
                             ) : (
-                              <Pressable onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
+                              <Pressable accessibilityRole="button" onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
                                 <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
                               </Pressable>
                             )}
@@ -476,37 +518,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             ) : null,
           )}
 
-          {rows.length ? (
+          {missing.length ? (
             <View style={{ gap: 10, marginTop: 10 }}>
-              <Button label="Copiar para o TCG Live" icon="copy" onPress={copyExport} />
-              <Button label="Enviar lista" icon="share" variant="secondary" onPress={() => RNShare.share({ message: exportText })} />
-              <Button label="Lista de torneio" icon="file" variant="secondary" onPress={() => navigation.navigate('Tournament', { deckId: deck.id })} />
-              {missing.length ? <Button label="Marcar faltantes como Tenho" icon="check" variant="secondary" onPress={markAllOwned} /> : null}
-              {missing.length ? (
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Button label="Faltantes → Quero" icon="heart" variant="secondary" style={{ flex: 1 }} onPress={missingToWant} />
-                  <Button
-                    label="Pedir faltantes"
-                    icon="share"
-                    variant="secondary"
-                    style={{ flex: 1 }}
-                    onPress={() =>
-                      navigation.navigate('Share', {
-                        saveKey: `deck:${deck.id}`,
-                        kind: 'want',
-                        title: `Faltam para o deck ${deck.name}`,
-                        items: missing.map((r) => ({ cardId: r.card.id, qty: r.qty - r.owned })),
-                      })
-                    }
-                  />
-                </View>
-              ) : null}
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button label="Proxy do deck" icon="printer" variant="secondary" style={{ flex: 1 }} onPress={() => proxy(false)} />
-                {missing.length ? (
-                  <Button label="Proxy das faltantes" icon="printer" variant="secondary" style={{ flex: 1 }} onPress={() => proxy(true)} />
-                ) : null}
-              </View>
+              <Button label="Marcar faltantes como Tenho" icon="check" variant="secondary" onPress={markAllOwned} />
+              <Button label="Faltantes → Quero" icon="heart" variant="secondary" onPress={missingToWant} />
             </View>
           ) : null}
         </View>

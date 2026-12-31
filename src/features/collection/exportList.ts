@@ -2,7 +2,8 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useStore } from '../../store';
 import type { Card, Owned } from '../../types';
-import { cardCode, fmtBRL } from '../../lib/format';
+import { listSets } from '../../data/tcgdex';
+import { cardCode, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList } from '../../lib/format';
 import { printName } from '../cards/finishes';
 
 /** What a list is exported from: the cards picked, each with the number of copies the screen shows. */
@@ -10,6 +11,17 @@ export type ExportRow = { card: Card; qty: number };
 
 /** One line per card, "2 Honchkrow DLR 068": the format Importar lista and TCG Live read. */
 export const listText = (rows: ExportRow[]) => rows.map((r) => `${r.qty} ${r.card.name} ${cardCode(r.card)}`).join('\n');
+
+/** The cards as "Compra por Lista" of Liga Pokémon takes them. */
+export async function listLiga(rows: ExportRow[]): Promise<string> {
+  const sets = new Map((await listSets().catch(() => [])).map((x) => [x.id, x]));
+  return ligaShoppingList(
+    rows.map((r) => {
+      const set = r.card.db ? undefined : sets.get(r.card.setId);
+      return { qty: r.qty, name: r.card.name, number: r.card.number, official: set?.cardCount?.official, promo: isPromoSet(set), energies: isEnergySet(set) };
+    }),
+  );
+}
 
 const copiesOf = (cardId: string): Owned[] => Object.values(useStore.getState().owned).filter((o) => o.cardId === cardId && o.qty > 0);
 

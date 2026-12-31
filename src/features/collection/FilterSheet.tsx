@@ -35,7 +35,7 @@ export function FilterSheet(props: Props) {
   );
   return (
     <Modal visible={props.visible} animationType="slide" transparent onRequestClose={props.onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008' }} onPress={props.onClose} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: '#0008' }} onPress={props.onClose} />
       <View
         style={{
           maxHeight: '80%',

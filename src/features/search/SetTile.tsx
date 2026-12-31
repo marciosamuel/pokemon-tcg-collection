@@ -70,6 +70,7 @@ export function SetTile({
   const fail = (u: string) => setFailed((f) => ({ ...f, [u]: true }));
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}

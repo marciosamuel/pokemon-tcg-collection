@@ -216,6 +216,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
           ListEmptyComponent={sets.length ? <Empty icon="search" title="Nenhuma expansão com esse nome" /> : <ActivityIndicator color={p.muted} style={{ marginTop: 30 }} />}
           renderItem={({ item: s }) => (
             <Pressable
+              accessibilityRole="button"
               onPress={() => pickSet(s)}
               accessibilityLabel={local.setName(s.id, s.name) ?? s.name}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: s.id === opening.setId ? p.accent : p.border, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 })}
@@ -298,6 +299,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
               </Card_>
             ) : (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => setDetails(true)}
                 accessibilityLabel="Mudar os detalhes da abertura"
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 })}

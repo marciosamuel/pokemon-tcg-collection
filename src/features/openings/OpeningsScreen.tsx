@@ -63,6 +63,7 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
           const badge = chip(t.balance === undefined || t.priced < t.cards ? 'gray' : t.balance >= 0 ? 'green' : 'pink', p);
           return (
             <Pressable
+              accessibilityRole="button"
               onPress={() => navigation.navigate('Opening', { openingId: o.id })}
               accessibilityLabel={`${kindLabel(o)} ${o.setName ?? ''}`.trim()}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 })}
@@ -74,7 +75,7 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
                 <Muted style={{ fontSize: 12 }}>{`${stamp(o.at)} · ${count(o.packs, 'booster', 'boosters')} · ${count(t.copies, 'carta', 'cartas')}`}</Muted>
                 <Muted style={{ fontSize: 12 }}>{`${o.cost ? `Paguei ${fmtBRL(o.cost)}` : 'Sem valor pago'} · cartas valem ${fmtBRL(t.value)}${t.priced < t.cards ? ` · ${t.cards - t.priced} sem cotação` : ''}`}</Muted>
               </View>
-              <View style={{ minWidth: 34, height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ minWidth: 34, minHeight: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: badge.fg }}>{t.balance === undefined ? '—' : `${t.balance >= 0 ? '+' : '-'}${fmtBRL(Math.abs(t.balance))}`}</Text>
               </View>
             </Pressable>

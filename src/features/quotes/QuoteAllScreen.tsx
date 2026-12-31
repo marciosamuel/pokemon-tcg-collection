@@ -237,6 +237,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
             <Muted>Toque numa para ver a página dela na Liga e escolher o preço.</Muted>
             {left.map((f) => (
               <Pressable
+                accessibilityRole="button"
                 key={f.cardId}
                 accessibilityLabel={`Abrir ${name(f.cardId)} na Liga`}
                 onPress={() => openPage(f.cardId, false)}
@@ -260,6 +261,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
               .reverse()
               .map((c) => (
                 <Pressable
+                  accessibilityRole="button"
                   key={c.id}
                   accessibilityLabel={`Abrir ${name(c.id)}`}
                   onPress={() => navigation.navigate('Card', { cardId: c.id, around: quoted.map((x) => x.id) })}

@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from './theme';
+import { Rise } from './motion';
 import { Icon, type IconName } from './Icon';
 
 /**
@@ -14,8 +15,8 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   return (
     <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.62)', justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} />
-        <View style={{ backgroundColor: p.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: p.border, paddingTop: 10, paddingHorizontal: 12, paddingBottom: insets.bottom + 12, maxHeight: '86%' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} />
+        <Rise style={{ backgroundColor: p.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: p.border, paddingTop: 10, paddingHorizontal: 12, paddingBottom: insets.bottom + 12, maxHeight: '86%' }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginBottom: 12 }} />
           <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
             {children}
@@ -27,7 +28,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
           >
             <Text style={{ color: p.text, fontWeight: '700', fontSize: 15 }}>Fechar</Text>
           </Pressable>
-        </View>
+        </Rise>
       </View>
     </Modal>
   );

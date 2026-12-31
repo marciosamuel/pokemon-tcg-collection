@@ -57,6 +57,7 @@ function Arrow({ icon, label, onPress }: { icon: 'chevron' | 'chevronLeft'; labe
   const p = usePalette();
   return (
     <Pressable
+      accessibilityRole="button"
       accessibilityLabel={label}
       disabled={!onPress}
       onPress={onPress}
@@ -157,6 +158,7 @@ export function CardPlace({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Arrow icon="chevronLeft" label="Carta anterior da expansão" onPress={at > 0 ? () => turn(-1) : undefined} />
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel={`Abrir a expansão ${name}`}
           onPress={onOpenSet}
           style={({ pressed }) => ({ flex: 1, minHeight: 40, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: pressed ? p.border : p.surface2, flexDirection: 'row', alignItems: 'center', gap: 8 })}
@@ -178,7 +180,7 @@ export function CardPlace({
             {others.map((o) => {
               const have = idx.get(o.id)?.qty ?? 0;
               return (
-                <Pressable key={o.id} accessibilityLabel={`Ir para ${o.label}`} onPress={() => goTo(o)} style={({ pressed }) => ({ width: 76, gap: 3, opacity: pressed ? 0.7 : 1 })}>
+                <Pressable accessibilityRole="button" key={o.id} accessibilityLabel={`Ir para ${o.label}`} onPress={() => goTo(o)} style={({ pressed }) => ({ width: 76, gap: 3, opacity: pressed ? 0.7 : 1 })}>
                   <CardImage card={o.card} label={o.label} />
                   <Body numberOfLines={2} style={{ fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
                     {o.label}

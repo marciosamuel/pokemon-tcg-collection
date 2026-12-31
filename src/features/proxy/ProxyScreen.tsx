@@ -160,6 +160,7 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
                   <View style={{ position: 'absolute', left: sheet.ruler.x * mm, top: sheet.ruler.y * mm, width: sheet.ruler.w * mm, height: sheet.ruler.h * mm, borderWidth: 1, borderTopWidth: 0, borderColor: '#666' }} />
                   {cells.map((c, i) => (
                     <Pressable
+                      accessibilityRole="button"
                       key={i}
                       onPress={() => onCell(c.row)}
                       accessibilityLabel={`${c.card.name} na folha`}

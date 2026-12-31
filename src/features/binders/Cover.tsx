@@ -3,7 +3,7 @@ import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimen
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
-import { EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../../ui/theme';
+import { deep, EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../../ui/theme';
 import type { Accessory, Card } from '../../types';
 import { ColorGradient } from '../../ui/Gradient';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -235,6 +235,7 @@ export function CoverTile({
   const fg = onColor(color);
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [
@@ -316,6 +317,7 @@ export function CoverHeader({
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {onBack ? (
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Voltar"
             onPress={onBack}
             style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}
@@ -346,7 +348,7 @@ export function CoverPill({ text, color, solid }: { text: string; color: string;
         backgroundColor: solid ? fg : fg === '#FFFFFF' ? 'rgba(10,15,31,0.3)' : 'rgba(255,255,255,0.45)',
       }}
     >
-      <Text style={{ fontSize: 12, fontWeight: '700', color: solid ? color : fg }}>{text}</Text>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: solid ? deep(color) : fg }}>{text}</Text>
     </View>
   );
 }
@@ -421,7 +423,7 @@ export function CoverPicker({
   const current = coverCardId ? cards[coverCardId] : undefined;
   const second = secondCardId ? cards[secondCardId] : undefined;
   const Swatch = ({ c, label }: { c: string; label?: string }) => (
-    <Pressable accessibilityLabel={label ?? c} onPress={() => onChange({ color: c })} style={{ alignItems: 'center', gap: 4, width: 58 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? c} onPress={() => onChange({ color: c })} style={{ alignItems: 'center', gap: 4, width: 58 }}>
       <View
         style={{
           width: 46,
@@ -441,12 +443,13 @@ export function CoverPicker({
   );
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008' }} onPress={onClose} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: '#0008' }} onPress={onClose} />
       {picking ? (
         <View style={{ height: '86%', backgroundColor: p.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
           <View style={{ padding: 20, paddingBottom: 12, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Voltar para a capa"
                 onPress={() => setPicking(false)}
                 hitSlop={8}
@@ -471,6 +474,7 @@ export function CoverPicker({
             ListEmptyComponent={<Body style={{ color: p.muted }}>Nenhuma carta daqui com "{query.trim()}".</Body>}
             renderItem={({ item: c }) => (
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={`${local.name(c)} ${cardCode(c)} como ${picking === 2 ? 'segunda' : 'destaque'}`}
                 onPress={() => {
                   if (picking === 2) onSecond?.(c.id);
@@ -492,7 +496,7 @@ export function CoverPicker({
           <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>CARTA EM DESTAQUE</Muted>
           {options.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <Pressable accessibilityLabel="Escolher a carta em destaque" onPress={() => setPicking(1)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Escolher a carta em destaque" onPress={() => setPicking(1)}>
                 {current ? (
                   <CardImage card={current} label={local.name(current)} style={{ width: 64, borderRadius: 6 }} />
                 ) : (
@@ -521,7 +525,7 @@ export function CoverPicker({
             <>
               <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>SEGUNDA CARTA DA CAPA</Muted>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <Pressable accessibilityLabel="Escolher a segunda carta da capa" onPress={() => setPicking(2)}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Escolher a segunda carta da capa" onPress={() => setPicking(2)}>
                   {second ?? secondAuto ? (
                     <CardImage card={(second ?? secondAuto)!} label={local.name((second ?? secondAuto)!)} style={{ width: 64, borderRadius: 6, opacity: second ? 1 : 0.6 }} />
                   ) : (
@@ -580,12 +584,13 @@ export function CoverPicker({
                   placeholder={a.placeholder}
                   placeholderTextColor={p.muted}
                   onChangeText={(t) => onAccessory?.(a.key, t ? { name: t, color: a.value?.color ?? ACCESSORY_COLORS[0] } : undefined)}
-                  style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
+                  style={{ minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
                 />
               ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {!a.placeholder ? (
                   <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel={`${a.label}: cor padrão`}
                     onPress={() => onAccessory?.(a.key, undefined)}
                     style={{ width: 36, height: 36, borderRadius: 12, borderWidth: a.value ? 1 : 3, borderStyle: a.value ? 'dashed' : 'solid', borderColor: a.value ? p.muted : p.accent, alignItems: 'center', justifyContent: 'center' }}
@@ -595,6 +600,7 @@ export function CoverPicker({
                 ) : null}
                 {ACCESSORY_COLORS.map((c) => (
                   <Pressable
+                    accessibilityRole="button"
                     key={c}
                     accessibilityLabel={`Cor ${c}`}
                     onPress={() => onAccessory?.(a.key, { name: a.value?.name ?? '', color: c })}

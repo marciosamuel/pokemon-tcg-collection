@@ -281,7 +281,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
               placeholderTextColor={p.muted}
               value={deckName}
               onChangeText={setDeckName}
-              style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
+              style={{ minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
             />
           ) : null}
           {renamed && fromList ? (
