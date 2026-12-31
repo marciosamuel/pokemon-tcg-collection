@@ -18,6 +18,7 @@ import { usePalette } from '../../ui/theme';
 import type { Card } from '../../types';
 import { cardCode, count, fmtBRL } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
+import { TERMS } from '../../ui/terms';
 
 /** Why the queue stopped by itself: the store asked for its check, or several cards in a row had no price. */
 type Stop = { cardId: string; why: 'check' | 'streak' };
@@ -27,8 +28,8 @@ const STREAK = 3;
 /** Name of this screen's hold on the display, so that letting go of it leaves any other hold alone. */
 const AWAKE = 'quote-all';
 
-const SCOPE_LABELS: Record<QuoteScope, string> = { missing: 'Tenho, sem preço', old: 'Preço com mais de 7 dias', want: 'Quero', decks: 'Faltantes dos decks' };
-const SCOPE_TITLES: Record<QuoteScope, string> = { missing: 'Cotar as que faltam', old: 'Atualizar cotações', want: 'Cotar o que quero', decks: 'Cotar faltantes dos decks' };
+const SCOPE_LABELS: Record<QuoteScope, string> = { missing: 'Na coleção, sem preço', old: 'Preço com mais de 7 dias', want: TERMS.want, decks: 'Faltantes dos decks' };
+const SCOPE_TITLES: Record<QuoteScope, string> = { missing: 'Cotar as que faltam', old: 'Atualizar cotações', want: 'Cotar a lista de desejos', decks: 'Cotar faltantes dos decks' };
 
 const queueOf = (scope: QuoteScope, lacking: string[]): Card[] => {
   const { owned, cards, states } = useStore.getState();
@@ -240,7 +241,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
                 : scope === 'old'
                   ? 'Nenhuma cotação que o app sabe reler tem mais de 7 dias. O preço que você escolheu à mão só é trocado quando o link da página ficou gravado.'
                   : scope === 'want'
-                    ? 'Nada do que você quer está sem cotação ou com cotação de mais de 7 dias.'
+                    ? 'Nenhuma carta da lista de desejos está sem cotação ou com cotação de mais de 7 dias.'
                     : 'Nenhuma carta que falta nos decks está sem cotação ou com cotação de mais de 7 dias.'}
             </Muted>
           </Card_>

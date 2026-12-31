@@ -64,6 +64,7 @@ import { isReady } from '../decks/deckState';
 import { ensureDetails, skipDetails } from '../cards/details';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
 import { plainPrint } from '../cards/stamps';
+import { TERMS } from '../../ui/terms';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -74,7 +75,7 @@ const LIST_CAP = 600;
 type Order = 'default' | 'owned' | 'name' | 'number';
 const ORDERS: [Order, string][] = [
   ['default', 'Padrão'],
-  ['owned', 'Tenho primeiro'],
+  ['owned', 'Na coleção primeiro'],
   ['name', 'Nome'],
   ['number', 'Número'],
 ];
@@ -608,7 +609,7 @@ export function ExploreScreen() {
       if (c.origin) useStore.getState().upsertCards([c]);
       useStore.getState().addOwned(c.id, langOf(c) ?? defaultLang, 1);
       const into = langOf(c) ?? defaultLang;
-      toastUndo(`${localName(c)}: tenho ${cur + 1}${langOf(c) ? ` (${langOf(c)})` : ''}`, () => useStore.getState().addOwned(c.id, into, -1));
+      toastUndo(`${localName(c)}: ${cur + 1} na coleção${langOf(c) ? ` (${langOf(c)})` : ''}`, () => useStore.getState().addOwned(c.id, into, -1));
     } else {
       keepPrint(c);
       // The page of a finish, and the ones the arrows go on to, need the prints in the store.
@@ -789,7 +790,7 @@ export function ExploreScreen() {
           <Muted style={{ fontSize: 12, flex: 1 }}>
             {reading
               ? `Lendo as cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
-              : `Não consegui ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
+              : `Não foi possível ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
           </Muted>
           {!reading ? (
             <Chip
@@ -829,7 +830,7 @@ export function ExploreScreen() {
         <>
           <TypeBar active={filters.types} onToggle={(t) => setFilters(toggleType(filters, t))} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-            <Chip compact label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+            <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
             <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
             {KINDS.map((k) => (
               <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => setFilters(toggleKind(filters, k.key))} />
@@ -839,9 +840,9 @@ export function ExploreScreen() {
       ) : null}
       {(extras.length || own === 'missing') && !browsing ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {own === 'missing' ? <Chip compact label="Não tenho  ✕" accessibilityLabel="Tirar o filtro Não tenho" onPress={() => setOwn('all')} /> : null}
+          {own === 'missing' ? <Chip compact label="Faltando  ✕" accessibilityLabel="Remover o filtro Faltando" onPress={() => setOwn('all')} /> : null}
           {extras.map((c) => (
-            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
+            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Remover o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
           ))}
         </View>
       ) : null}
@@ -888,7 +889,7 @@ export function ExploreScreen() {
         ) : null}
         <View style={{ flex: 1 }}>
           <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque adiciona 1 ao deck. Segure para os atalhos.' : 'Toque para adicionar. Segure para os atalhos.') : quick && !browsing ? 'Toque soma 1 na coleção. Segure para os atalhos.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -920,8 +921,8 @@ export function ExploreScreen() {
           {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
-            <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
-            <Chip label="Não tenho" color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
+            <Chip label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn('have')} />
+            <Chip label={TERMS.missing} color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
             <View style={{ flex: 1 }} />
             <Muted>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
           </View>
@@ -1114,7 +1115,7 @@ export function ExploreScreen() {
                   ? `A base em ${dbLabel} conhece esta expansão, mas ainda não tem as cartas dela. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${langForDb(db)}.`
                   : ask?.state === 'reading'
                     ? 'Nenhuma base tem essa numeração. Perguntando à Liga Pokémon de qual carta ela é…'
-                    : `Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas${ask ? ', e não consegui ler a resposta da Liga' : ''}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${markLang ?? 'ZH'}, com a numeração ${print} guardada para a Liga.`
+                    : `Nenhuma base tem essa numeração, nem a internacional, nem a japonesa, nem as chinesas${ask ? ', e não foi possível ler a resposta da Liga' : ''}. Digite o nome da carta, em português ou inglês: aparecem as versões internacionais, e a que você marcar entra como ${markLang ?? 'ZH'}, com a numeração ${print} guardada para a Liga.`
               }
             >
               {ask?.state === 'reading' ? <ActivityIndicator color={p.link} /> : null}
@@ -1188,14 +1189,14 @@ export function ExploreScreen() {
                 inUse={deckId ? held.get(item.id) : inUse.get(item.id)}
                 onPressCard={pressCard}
                 onHoldCard={holdCard}
-                note={mixed ? found?.[item.id]?.source : special.has(item.id) ? `Tenho em ${special.get(item.id)}` : undefined}
+                note={mixed ? found?.[item.id]?.source : special.has(item.id) ? `Você tem em ${special.get(item.id)}` : undefined}
               />
               )}
               {inDeck && deckId ? (
                 // How many copies the deck has, on a button that takes one out.
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Tirar 1 ${localName(item)} do deck`}
+                  accessibilityLabel={`Remover 1 ${localName(item)} do deck`}
                   hitSlop={6}
                   onPress={() => takeOut(item)}
                   style={({ pressed }) => ({ position: 'absolute', left: 4, top: 4, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 9, height: 28, opacity: pressed ? 0.75 : 1 })}

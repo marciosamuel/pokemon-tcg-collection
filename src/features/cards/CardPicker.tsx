@@ -153,7 +153,7 @@ export function CardPicker({
                 </Text>
                 {owned ? (
                   <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: owned(item).qty ? p.success : p.muted }}>
-                    {owned(item).qty ? `tenho ${owned(item).qty}${owned(item).special ? ` (${owned(item).special} foil ou selo)` : ''}` : 'não tenho'}
+                    {owned(item).qty ? `${owned(item).qty} na coleção${owned(item).special ? ` (${owned(item).special} foil ou selo)` : ''}` : 'fora da coleção'}
                   </Text>
                 ) : null}
               </Pressable>

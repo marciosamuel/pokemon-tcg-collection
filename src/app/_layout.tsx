@@ -7,6 +7,7 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
+import { keepHistory } from '../features/insights/store';
 import { alert, DialogHost, toast } from '../ui/Dialog';
 import { CardActionsHost } from '../features/cards/CardActions';
 import { useStore } from '../store';
@@ -40,10 +41,10 @@ export default function RootLayout() {
       if (Date.now() - last < 5 * 60 * 1000) return;
       last = Date.now();
       alert(
-        'Não consegui gravar a coleção',
+        'Não foi possível gravar a coleção',
         `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
         [
-          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não foi possível criar o backup.', true)) },
           { text: 'Fechar', style: 'cancel' },
         ],
       );
@@ -79,6 +80,7 @@ export default function RootLayout() {
     const offs = [useStore.persist.onFinishHydration(run), useQuotes.persist.onFinishHydration(run)];
     return () => offs.forEach((off) => off());
   }, []);
+  useEffect(() => keepHistory(), []);
   useEffect(() => {
     // The color behind the screens shows while one fades into the other: in the light theme it was still dark.
     void SystemUI.setBackgroundColorAsync(p.bg).catch(() => undefined);

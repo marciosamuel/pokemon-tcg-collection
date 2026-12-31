@@ -8,6 +8,7 @@ import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { CoverBack, Scene } from '../../ui/Scene';
+import { Logo, Wordmark } from '../../ui/Logo';
 import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
 import { alert, toast } from '../../ui/Dialog';
@@ -104,7 +105,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
           {total ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
               <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>
-                {missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}
+                {missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Todas na coleção'}
               </Text>
             </View>
           ) : null}
@@ -155,7 +156,7 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
           {total !== 60 ? <Text style={{ fontSize: 11, fontWeight: '600', color: chip('orange', p).fg }}>{`${total} de 60`}</Text> : null}
           {total ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Todas na coleção'}</Text>
             </View>
           ) : null}
         </View>
@@ -207,7 +208,7 @@ function DeckCard({ deck, width }: { deck: Deck; width: number }) {
   // Copies held by ready decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
   const missing = total - have;
-  const lacks = missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? 'Completo' : 'Tenho todas';
+  const lacks = missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? 'Completo' : 'Todas na coleção';
   const status = !total ? 'Sem cartas' : total === 60 ? lacks : `${lacks} · ${total} de 60`;
   return (
     <CoverCard
@@ -351,7 +352,7 @@ function StrayNote() {
     try {
       const cards = await strayCards();
       if (cards.length) nav.navigate('Card', { cardId: cards[0].id, around: cards.map((c) => c.id) });
-      else toast('Não consegui abrir essas cartas agora. Confira a internet e tente de novo.', true);
+      else toast('Não foi possível abrir essas cartas agora. Confira a internet e tente de novo.', true);
     } finally {
       setBusy(false);
     }
@@ -456,7 +457,7 @@ export function HomeScreen() {
     try {
       await downloadAndInstall(update);
     } catch (e) {
-      alert('Não deu para atualizar', (e as Error).message);
+      alert('Não foi possível atualizar', (e as Error).message);
     } finally {
       setInstalling(false);
     }
@@ -478,9 +479,10 @@ export function HomeScreen() {
         <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
           {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text accessibilityRole="header" style={{ fontFamily: DISPLAY, fontSize: 24, letterSpacing: -0.5, color: headerInk }}>
-              Pokédeck
-            </Text>
+            <View accessible accessibilityRole="header" accessibilityLabel="Pokédeck" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <Logo size={40} />
+              <Wordmark height={24} color={headerInk} />
+            </View>
             <CoverButton icon="settings" label="Ajustes" color={main?.color ?? DEFAULT_COVER} type={mainCards[0]?.types?.[0]} onPress={() => nav.navigate('Settings')} />
           </View>
           {main ? (
@@ -527,7 +529,7 @@ export function HomeScreen() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Stat value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF9AA6' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
             <Stat value={stats.trade} label="para troca" color={p.dark ? '#FFB875' : '#934708'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
-            <Stat value={stats.want} label="procuro" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
+            <Stat value={stats.want} label="na lista de desejos" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
           </View>
         </CollectionValue>
         <StrayNote />
@@ -540,7 +542,7 @@ export function HomeScreen() {
             </View>
             <Step n={1} icon="download" title="Importar um arquivo ou lista" text="Fichários, decks e coleção de uma vez só." onPress={() => nav.navigate('Import', {})} />
             <Step n={2} icon="search" title="Marcar por expansão" text="Abra a expansão, ligue o Marcar rápido e toque nas cartas." onPress={() => nav.navigate('Tabs', { screen: 'Explore' })} />
-            <Step n={3} icon="scan" title="Escanear com a câmera" text="Fotografe a carta e ela entra em Tenho." onPress={() => nav.navigate('Scan')} />
+            <Step n={3} icon="scan" title="Escanear com a câmera" text="Fotografe a carta e ela entra na coleção." onPress={() => nav.navigate('Scan')} />
           </View>
         ) : null}
 

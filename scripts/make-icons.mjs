@@ -1,31 +1,39 @@
-// Generates the app icons from the vector logo. Run: node scripts/make-icons.mjs
+// Generates the app icons from the vector mark. Run: node scripts/make-icons.mjs
+// Same shapes as src/ui/Logo.tsx, on the 108 grid of the Android adaptive icon.
 import sharp from 'sharp';
 
-const logo = (scale, dx, dy) => `
-<g transform="translate(${dx} ${dy}) scale(${scale})">
-  <rect x="12" y="18" width="38" height="54" rx="7" fill="#FF5468" transform="rotate(-14 31 45)"/>
-  <rect x="22" y="15" width="38" height="54" rx="7" fill="#4C8DFF" transform="rotate(-3 41 42)"/>
-  <g transform="rotate(8 52 39)">
-    <rect x="33" y="12" width="38" height="54" rx="7" fill="#FFD23F"/>
-    <path d="M56 22L45 41h9l-6 16 15-21h-9l5-14z" fill="#0A0F1F"/>
-  </g>
-</g>`;
-const mono = (scale, dx, dy) => `
-<g transform="translate(${dx} ${dy}) scale(${scale})" fill="#FFFFFF">
-  <rect x="12" y="18" width="38" height="54" rx="7" opacity="0.45" transform="rotate(-14 31 45)"/>
-  <rect x="22" y="15" width="38" height="54" rx="7" opacity="0.7" transform="rotate(-3 41 42)"/>
-  <rect x="33" y="12" width="38" height="54" rx="7" transform="rotate(8 52 39)"/>
-</g>`;
-const svg = (body, bg) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ''}${body}</svg>`;
+const INK = '#0B1024';
+const COLORS = { back: '#2E7BFF', middle: '#37B45A', top: '#F0384B', card: '#FFFFFF', button: '#FFCB1F', ink: INK };
+// Android tints the monochrome layer by its alpha: here black is a hole and grey is half see-through.
+const MASK = { back: '#777', middle: '#777', top: '#FFF', card: '#FFF', button: '#FFF', ink: '#000' };
 
-const out = async (name, s, size = 1024) => sharp(Buffer.from(s)).resize(size, size).png().toFile(`assets/${name}`);
+const cards = (c) => {
+  const edge = `stroke="${c.ink}" stroke-width="3"`;
+  return `<g transform="translate(8.68 6.48) scale(0.88)">
+<rect x="28" y="30" width="34" height="42" rx="6" fill="${c.back}" ${edge} transform="rotate(-20 50 60)"/>
+<rect x="31" y="31" width="33" height="46" rx="6" fill="${c.middle}" ${edge} transform="rotate(-5 52 58)"/>
+<g transform="rotate(10 57 54)">
+<rect x="38" y="28" width="38" height="52" rx="7" fill="${c.card}"/>
+<path d="M38 54V35A7 7 0 0 1 45 28H69A7 7 0 0 1 76 35V54Z" fill="${c.top}"/>
+<path d="M43 36A4 4 0 0 1 47 33H56" fill="none" stroke="#FFF" stroke-width="2.6" stroke-linecap="round" stroke-opacity=".75"/>
+<rect x="38" y="51.5" width="38" height="5" fill="${c.ink}"/>
+<circle cx="57" cy="54" r="9" fill="${c.card}" stroke="${c.ink}" stroke-width="4"/>
+<circle cx="57" cy="54" r="3.6" fill="${c.button}"/>
+<rect x="38" y="28" width="38" height="52" rx="7" fill="none" ${edge}/>
+</g></g>`;
+};
+const tile = '<rect width="108" height="108" fill="#FFCB1F"/><path d="M108 0V108H0Z" fill="#FFB800"/>';
+const mono = `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108">${cards(MASK)}</mask><rect width="108" height="108" fill="#FFF" mask="url(#m)"/>`;
 
-// Full icon: logo fills ~70% of the canvas. Adaptive foreground: ~52% (safe zone).
-await out('icon.png', svg(logo(8.6, 150, 160), '#0A0F1F'));
-await out('android-icon-foreground.png', svg(logo(6.2, 252, 262)));
-await out('android-icon-background.png', svg('', '#0A0F1F'));
-await out('android-icon-monochrome.png', svg(mono(6.2, 252, 262)));
-await out('splash-icon.png', svg(logo(8.6, 150, 160)));
-await out('favicon.png', svg(logo(8.6, 150, 160), '#0A0F1F'), 64);
+const svg = (body, box) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="${box}">${body}</svg>`;
+const LAYER = '0 0 108 108'; // Whole adaptive layer; the launcher crops it.
+const ICON = '18 18 72 72'; // The part of the layer that shows.
+const out = (name, s, size = 1024) => sharp(Buffer.from(s)).resize(size, size).png().toFile(`assets/${name}`);
+
+await out('icon.png', svg(tile + cards(COLORS), ICON));
+await out('android-icon-foreground.png', svg(cards(COLORS), LAYER));
+await out('android-icon-background.png', svg(tile, LAYER));
+await out('android-icon-monochrome.png', svg(mono, LAYER));
+await out('splash-icon.png', svg(cards(COLORS), '10 10 88 88'));
+await out('favicon.png', svg(tile + cards(COLORS), ICON), 64);
 console.log('icons written');

@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { takeOff } from './flight';
 import { chip, HEADING, usePalette } from './theme';
 import { CardImage, PriceTag } from './ui';
+import { TERMS } from './terms';
 
 type Props = {
   card: Card;
@@ -60,9 +61,9 @@ export const CardRow = React.memo(function CardRow({ card, owned, want, trade, d
             {[cardCode(card), card.regulationMark, note ?? printLabel(card)].filter(Boolean).join(' · ')}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-            {endless || owned ? tag('gray', `Tenho ${endless ? '∞' : owned}`) : null}
+            {endless || owned ? tag('gray', `${TERMS.haveShort} ${endless ? '∞' : owned}`) : null}
             {trade ? tag('orange', `Troca ${trade}`) : null}
-            {want ? tag('blue', `Quero ${want}`) : null}
+            {want ? tag('blue', `${TERMS.wantShort} ${want}`) : null}
             {inUse?.ready ? tag('pink', `Em uso ${inUse.ready}x`) : null}
             {inUse?.test ? tag('gray', `Teste ${inUse.test}x`) : null}
             <PriceTag cardId={card.id} />

@@ -41,7 +41,7 @@ export function ActiveFilters({ items, onClear }: { items: ActiveFilter[]; onCle
           <Pressable
             key={f.key}
             accessibilityRole="button"
-            accessibilityLabel={`Tirar o filtro ${f.label}`}
+            accessibilityLabel={`Remover o filtro ${f.label}`}
             onPress={f.onRemove}
             hitSlop={6}
             style={({ pressed }) => ({ minHeight: 36, borderRadius: 18, paddingLeft: 14, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: f.dot ?? p.surface2, opacity: pressed ? 0.7 : 1 })}

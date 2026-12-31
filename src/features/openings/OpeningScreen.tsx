@@ -173,7 +173,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
       ...(opening.pulls.length
         ? [
             {
-              text: 'Apagar e tirar as cartas da coleção',
+              text: 'Apagar e remover as cartas da coleção',
               style: 'destructive' as const,
               onPress: () => {
                 const { owned, addOwned } = useStore.getState();
@@ -216,8 +216,8 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <IconButton icon="back" label="Voltar" onPress={() => (opening.setId ? setPicking(false) : navigation.goBack())} />
                 <View style={{ flex: 1 }}>
-                  <Title>De qual edição?</Title>
-                  <Muted>Escolha a expansão do booster que você abriu. As mais novas vêm primeiro.</Muted>
+                  <Title>De qual expansão?</Title>
+                  <Muted>Escolha a do booster que você abriu. As mais novas vêm primeiro.</Muted>
                 </View>
               </View>
               <Input icon="search" placeholder="Nome da expansão" value={edition} onChangeText={setEdition} autoCorrect={false} />
@@ -255,7 +255,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   // Holding a card opens its shortcuts, as in every list; here they can also take it out of the opening.
   const hold = (c: Card) => {
     useStore.getState().upsertCards([c]);
-    cardQuickMenu(c, () => open(c), pulled.get(c.id) ? [{ text: 'Tirar 1 desta abertura', icon: 'minus', onPress: () => takeOne(c) }] : []);
+    cardQuickMenu(c, () => open(c), pulled.get(c.id) ? [{ text: 'Remover 1 desta abertura', icon: 'minus', onPress: () => takeOne(c) }] : []);
   };
   const priceNote = (c: Card) => {
     const price = pullPrice(c.id, liga);
@@ -348,9 +348,9 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
             )}
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Chip label="Cartas da edição" active={tab === 'set'} onPress={() => setTab('set')} />
+              <Chip label="Cartas da expansão" active={tab === 'set'} onPress={() => setTab('set')} />
               <Chip label={`Tirei · ${totals.copies}`} active={tab === 'pulls'} onPress={() => setTab('pulls')} />
-              <Chip color="blue" label={`Edição: ${opening.setName ?? '—'}`} accessibilityLabel="Trocar a edição" onPress={() => setPicking(true)} />
+              <Chip color="blue" label={`Expansão: ${opening.setName ?? '—'}`} accessibilityLabel="Trocar a expansão" onPress={() => setPicking(true)} />
             </View>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
@@ -360,14 +360,14 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
               <ViewOptions layout={layout} onLayout={setLayout} />
             </View>
             <ActiveFilters items={activeCardFilters(filters).map((a) => ({ key: a.key, label: a.label, dot: a.dot, onRemove: () => setFilters(a.without) }))} onClear={() => setFilters(noCardFilters)} />
-            <Muted>{tab === 'set' ? 'Toque na carta que saiu: soma 1 nesta abertura e em Tenho. O botão − tira 1. Combo com boosters de outra edição: troque a edição e continue marcando. O preço de cada carta fica em "Tirei".' : 'Toque abre a carta, para cotar. O botão − tira 1.'}</Muted>
+            <Muted>{tab === 'set' ? 'Toque na carta que saiu: soma 1 nesta abertura e na coleção. O botão − remove 1. Combo com boosters de outra expansão: troque a expansão e continue marcando. O preço de cada carta fica em "Tirei".' : 'Toque abre a carta, para cotar. O botão − remove 1.'}</Muted>
           </View>
         }
         ListEmptyComponent={
           tab === 'pulls' ? (
-            <Empty icon="package" title={q ? 'Nenhuma carta com esse número ou nome' : 'Nenhuma carta marcada ainda'} text={q ? undefined : 'Volte para "Cartas da edição" e toque nas que saíram.'} />
+            <Empty icon="package" title={q ? 'Nenhuma carta com esse número ou nome' : 'Nenhuma carta marcada ainda'} text={q ? undefined : 'Volte para "Cartas da expansão" e toque nas que saíram.'} />
           ) : error ? (
-            <Empty icon="alert" title="Não consegui abrir a expansão" text={error} />
+            <Empty icon="alert" title="Não foi possível abrir a expansão" text={error} />
           ) : setCards === null ? (
             <ActivityIndicator color={p.muted} style={{ marginTop: 30 }} />
           ) : (
@@ -390,7 +390,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
               {n ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Tirar 1 ${local.name(c)}`}
+                  accessibilityLabel={`Remover 1 ${local.name(c)}`}
                   hitSlop={6}
                   onPress={() => takeOne(c)}
                   style={({ pressed }) => [{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, list ? null : { position: 'absolute', left: 4, top: 4 }]}
