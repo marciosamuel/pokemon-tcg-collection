@@ -207,6 +207,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const asked = Array.from(offers?.values() ?? []).reduce((a, o) => ({ copies: a.copies + o.qty, total: a.total + o.total, unpriced: a.unpriced + (o.unpriced ? 1 : 0) }), { copies: 0, total: 0, unpriced: 0 });
   const owned = items.filter((i) => i.owned > 0).length;
   const missing = items.filter((i) => !i.owned);
+  // Bought and on the way: not here yet, and not to be bought again.
+  const toBuy = missing.filter((i) => !i.coming);
+  const coming = missing.length - toBuy.length;
   const pct = items.length ? owned / items.length : 0;
   const sort = list.sort ?? (master ? 'number' : 'pokedex');
   const ok = chip('green', p);
@@ -368,18 +371,18 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     menu(
       'Exportar ou compartilhar',
       [
-        ...(missing.length
+        ...(toBuy.length
           ? [
               {
                 text: 'Pedir as que faltam (WhatsApp)',
                 icon: 'share' as const,
-                onPress: () => navigation.navigate('Share', { kind: 'want', title: `Faltam no fichário ${list.name}`, items: missing.map((m) => ({ cardId: m.card.id, qty: 1 })) }),
+                onPress: () => navigation.navigate('Share', { kind: 'want', title: `Faltam no fichário ${list.name}`, items: toBuy.map((m) => ({ cardId: m.card.id, qty: 1 })) }),
               },
               {
                 text: 'Copiar as que faltam para a Liga',
                 icon: 'copy' as const,
                 onPress: async () => {
-                  await Clipboard.setStringAsync(await listLiga(missing.map((m) => ({ card: m.card, qty: 1 }))));
+                  await Clipboard.setStringAsync(await listLiga(toBuy.map((m) => ({ card: m.card, qty: 1 }))));
                   toast('Lista copiada. Cole na Compra por Lista da Liga.', true);
                 },
               },
@@ -627,7 +630,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         <View style={{ flexDirection: 'row' }}>
           <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: missing.length ? miss.bg : ok.bg }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: missing.length ? miss.fg : ok.fg }}>
-              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) : '✓ Completo'}
+              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) + (coming ? `, ${coming} a caminho` : '') : '✓ Completo'}
             </Text>
           </View>
           {standing ? (
@@ -650,15 +653,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         </>
       ) : null}
       {!trade && slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
-      {missing.length ? (
+      {toBuy.length ? (
         <Button
           label="Faltantes para a lista de desejos"
           icon="heart"
           variant="secondary"
           onPress={() => {
             const { setWant, states } = useStore.getState();
-            for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-            toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
+            for (const m of toBuy) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
+            toast(`${count(toBuy.length, 'carta', 'cartas')} na lista de desejos`);
           }}
         />
       ) : null}
@@ -780,7 +783,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
                             <View style={{ backgroundColor: p.dark ? '#0A0F1F' : '#FFFFFF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: p.border }}>
                               <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: '700', color: p.text }}>
-                                FALTA
+                                {it.coming ? 'A CAMINHO' : 'FALTA'}
                               </Text>
                             </View>
                           </View>

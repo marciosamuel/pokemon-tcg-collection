@@ -6,7 +6,7 @@ import { samePrints } from './data/samePrints';
 import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, type SetBrief } from './data/tcgdex';
 import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
-import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
+import { coverWithComing, coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
 import { isTradeBinder } from './features/binders/tradeBinder';
 import { energyNameIn } from './lib/energyNames';
 import { count } from './lib/format';
@@ -67,6 +67,24 @@ export function usePlayPool() {
   return playPool(idx, cards);
 }
 
+/** Copies bought and on their way, by print and by the card each print plays as. */
+const comingOf = once((states: Record<string, CardState>, cards: Record<string, Card>) => {
+  const byPrint = new Map<string, number>();
+  const byCard = new Map<string, number>();
+  for (const [id, st] of Object.entries(states)) {
+    if (!st.coming) continue;
+    byPrint.set(id, st.coming);
+    const base = cards[id]?.origin ?? id;
+    byCard.set(base, (byCard.get(base) ?? 0) + st.coming);
+  }
+  return { byPrint, byCard };
+});
+
+export function useComing() {
+  const states = useStore((s) => s.states);
+  return comingOf(states, useStore((s) => s.cards));
+}
+
 const printsOf = once(ownedPrints);
 /** Copies the person has of each card by print, to show the copies of a deck as they are. */
 export function useOwnedPrintCounts() {
@@ -93,21 +111,20 @@ export function useDeckUsage() {
 }
 
 /**
- * For each of the cards given, the other prints of it that the person has (a foil or stamped copy
- * counts as the card it is a print of). Empty until the cards were compared.
+ * For each of the cards given, the other prints of it that the person has or bought (a foil or
+ * stamped copy counts as the card it is a print of). Empty until the cards were compared.
  */
 export function useOwnedPrints(list: Card[]): Record<string, Card[]> {
   const pool = usePlayPool();
+  const coming = useComing().byCard;
   const [alts, setAlts] = useState<Record<string, Card[]>>({});
   const listKey = list.map((c) => `${c.id}:${c.category ?? ''}`).join(',');
   const ownedKey = useMemo(
     () =>
-      Array.from(pool)
-        .filter(([, o]) => o.qty > 0)
-        .map(([id]) => id)
+      Array.from(new Set([...Array.from(pool).flatMap(([id, o]) => (o.qty > 0 ? [id] : [])), ...coming.keys()]))
         .sort()
         .join(','),
-    [pool],
+    [pool, coming],
   );
   useEffect(() => {
     let alive = true;
@@ -145,11 +162,15 @@ export function useDeckNeeds(): { rows: DeckNeed[]; picked: Deck[] } {
   const off = useStore((s) => s.settings.needDecksOff);
   const cards = useStore((s) => s.cards);
   const pool = usePlayPool();
+  const coming = useComing().byCard;
   const picked = useMemo(() => decks.filter((d) => !off?.includes(d.id)), [decks, off]);
   const plain = useMemo(() => deckNeeds(picked, pool, (id) => isBasicEnergy(cards[id])), [picked, pool, cards]);
   const lacking = useMemo(() => plain.filter((r) => r.missing > 0).map((r) => cards[r.cardId]).filter((c): c is Card => !!c), [plain, cards]);
   const alts = useOwnedPrints(lacking);
-  const rows = useMemo(() => coverWithOtherPrints(plain, Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])), pool), [plain, alts, pool]);
+  const rows = useMemo(() => {
+    const same = Object.fromEntries(Object.entries(alts).map(([id, prints]) => [id, prints.map((c) => c.id)]));
+    return coverWithComing(coverWithOtherPrints(plain, same, pool), coming, same);
+  }, [plain, alts, pool, coming]);
   return { rows, picked };
 }
 
@@ -161,7 +182,7 @@ export type Filters = CardFilters & {
 
 export const emptyFilters: Filters = { ...noCardFilters, langs: [], sets: [], marks: [] };
 
-export type ViewItem = { card: Card; owned: number; trade: number; want: number; langs: string[] };
+export type ViewItem = { card: Card; owned: number; trade: number; want: number; coming: number; langs: string[] };
 
 /** Every card with a copy, a wish or a list, in order: sorted once per change of the collection and shared by every view. */
 const collectionItems = once((cards: Record<string, Card>, states: Record<string, CardState>, idx: ReturnType<typeof ownedIndex>): ViewItem[] => {
@@ -170,7 +191,7 @@ const collectionItems = once((cards: Record<string, Card>, states: Record<string
     const card = cards[id];
     if (!card) continue;
     const o = idx.get(id);
-    items.push({ card, owned: o?.qty ?? 0, trade: o?.trade ?? 0, want: states[id]?.want ?? 0, langs: o ? Array.from(o.langs) : [] });
+    items.push({ card, owned: o?.qty ?? 0, trade: o?.trade ?? 0, want: states[id]?.want ?? 0, coming: states[id]?.coming ?? 0, langs: o ? Array.from(o.langs) : [] });
   }
   return items.sort((a, b) => byText(a.card.name, b.card.name) || byText(a.card.setCode, b.card.setCode));
 });
@@ -200,7 +221,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
       if (view === 'want' && !item.want) continue;
       if (view === 'trade' && !item.trade) continue;
       if (view.startsWith('list:') && !st?.lists.includes(view.slice(5))) continue;
-      if (view === 'all' && !item.owned && !item.want && !st?.lists.length) continue;
+      if (view === 'all' && !item.owned && !item.want && !item.coming && !st?.lists.length) continue;
       if (filters.langs.length && !item.langs.some((l) => filters.langs.includes(l))) continue;
       if (filters.sets.length && !filters.sets.includes(card.setCode)) continue;
       // A card whose details were not read yet waits outside the list until they are.
@@ -269,7 +290,7 @@ export function useSetProgress(): Map<string, number> {
 }
 
 /** `owned`: in the trade binder, the copies offered. */
-export type BinderItem = { card: Card; owned: number; want: number };
+export type BinderItem = { card: Card; owned: number; want: number; coming?: number };
 
 /** Cards of a collection (custom list or master set), sorted as configured. */
 export function useBinderItems(list: UserList | undefined): { items: BinderItem[]; loading: boolean; error?: string } {
@@ -315,7 +336,7 @@ export function useBinderItems(list: UserList | undefined): { items: BinderItem[
     for (const id of ids) {
       const card = cards[id];
       if (!card) continue;
-      out.push({ card, owned: (trade ? idx.get(id)?.trade : idx.get(id)?.qty) ?? 0, want: states[id]?.want ?? 0 });
+      out.push({ card, owned: (trade ? idx.get(id)?.trade : idx.get(id)?.qty) ?? 0, want: states[id]?.want ?? 0, coming: states[id]?.coming });
     }
     return sortCards(out, sort, order, list.order);
   }, [list, master, setCardIds, states, cards, idx, sort, order]);

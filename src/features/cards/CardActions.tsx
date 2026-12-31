@@ -17,6 +17,7 @@ import { useOwnedPrintCounts } from '../../hooks';
 import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
+import { arrive } from '../collection/arrival';
 import { isBasicEnergy } from './cardFilters';
 import { FOIL_LABELS, printLabel } from './finishes';
 import { MARKS, TERMS } from '../../ui/terms';
@@ -85,6 +86,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const lang = request.lang ?? langForDb(card.db) ?? defaultLang;
   const owned = useStore((s) => s.owned);
   const want = useStore((s) => s.states[card.id]?.want ?? 0);
+  const coming = useStore((s) => s.states[card.id]?.coming ?? 0);
   const decks = useStore((s) => s.decks);
   const printCounts = useOwnedPrintCounts();
   const lists = useStore((s) => s.lists);
@@ -121,6 +123,11 @@ function Content({ request, close }: { request: Request; close: () => void }) {
     tick();
     store().upsertCards([card]);
     store().setWant(card.id, next);
+  };
+  const setComing = (next: number) => {
+    tick();
+    store().upsertCards([card]);
+    store().setComing(card.id, next);
   };
   const setTrade = (next: number) => {
     if (next > trade) {
@@ -206,6 +213,17 @@ function Content({ request, close }: { request: Request; close: () => void }) {
           <Row icon={MARKS.have} title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
         )}
         <Row icon={MARKS.want} title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
+        {endless ? null : <Row icon={MARKS.coming} title={TERMS.coming} hint={coming ? undefined : 'Comprei e ainda não chegou'} value={coming} onChange={setComing} label="a caminho" />}
+        {coming ? (
+          <SheetAction
+            icon="check"
+            text={coming === 1 ? 'Chegou: pôr na coleção' : `Chegaram as ${coming}: pôr na coleção`}
+            onPress={() => {
+              tick();
+              arrive([card], lang);
+            }}
+          />
+        ) : null}
         <Row icon={MARKS.trade} title={TERMS.trade} hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
       </View>
 

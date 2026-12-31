@@ -34,6 +34,7 @@ import { listCsv, listDetailed, listLiga, listText, shareCsv, type ExportRow } f
 import { count } from '../../lib/format';
 import { needsDetail, sortCards } from '../cards/sort';
 import { MARKS, TERMS } from '../../ui/terms';
+import { gain } from './arrival';
 
 /** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
 type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
@@ -57,8 +58,12 @@ export function CollectionScreen() {
       if (o.trade > 0) trade.add(o.cardId);
     }
     let want = 0;
-    for (const st of Object.values(statesAll)) if (st.want > 0) want++;
-    return { have: have.size, want, trade: trade.size };
+    let coming = 0;
+    for (const st of Object.values(statesAll)) {
+      if (st.want > 0) want++;
+      if (st.coming) coming++;
+    }
+    return { have: have.size, want, coming, trade: trade.size };
   }, [ownedAll, statesAll]);
   // Quick marking: a tap adds one copy, so a pile of cards is checked off without opening each one.
   const [quick, setQuick] = useState(false);
@@ -242,9 +247,9 @@ export function CollectionScreen() {
     if (!quick) return nav.navigate('Card', { cardId: card.id, around });
     const lang = langForDb(card.db) ?? useStore.getState().settings.defaultLang;
     const had = Object.values(useStore.getState().owned).reduce((a, o) => a + (o.cardId === card.id ? o.qty : 0), 0);
-    useStore.getState().addOwned(card.id, lang, 1);
+    const undo = gain(card.id, lang, 1);
     tick();
-    toastUndo(`${localName(card)}: ${had + 1} na coleção`, () => useStore.getState().addOwned(card.id, lang, -1));
+    toastUndo(`${localName(card)}: ${had + 1} na coleção`, undo);
   });
   const holdCard = useStable((card: Card) => (picked ? toggle(card.id) : cardQuickMenu(card, () => nav.navigate('Card', { cardId: card.id, around }))));
   const tile = (it: ViewItem) => {
@@ -252,9 +257,9 @@ export function CollectionScreen() {
     return (
       <View key={it.card.id} style={layout === 'list' ? { width: '100%' } : undefined}>
         {layout === 'list' ? (
-          <CardRow card={it.card} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
+          <CardRow card={it.card} owned={it.owned} trade={it.trade} want={it.want} coming={it.coming} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
         ) : (
-        <CardCell card={it.card} width={w} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
+        <CardCell card={it.card} width={w} owned={it.owned} trade={it.trade} want={it.want} coming={it.coming} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
         )}
         {on ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -302,6 +307,8 @@ export function CollectionScreen() {
         <Chip bare icon={MARKS.have} label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
         <Chip bare icon={MARKS.want} label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
         <Chip bare icon={MARKS.trade} label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
+        {/* What was bought has a screen of its own, where each card is marked as it arrives. */}
+        <Chip bare icon={MARKS.coming} label="Cartas a caminho" count={counts.coming} onPress={() => nav.navigate('Coming')} />
         {/* The trade binder is the "Troca e venda" view itself. */}
         {lists.filter((l) => l.kind !== 'trade').map((l) => (
           <Chip

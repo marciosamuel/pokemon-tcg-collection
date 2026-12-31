@@ -35,3 +35,23 @@ export function planSwaps(missing: { id: string; need: number }[], alts: Record<
   }
   return out;
 }
+
+/**
+ * How many copies of each missing card were bought and did not arrive. A bought copy first covers
+ * the very card it is of, then a card in `alts` that plays the same, and each one counts once.
+ */
+export function planComing(missing: { id: string; need: number }[], coming: Map<string, number>, alts: Record<string, string[]>): Map<string, number> {
+  const covered = new Map<string, number>();
+  if (!coming.size) return covered;
+  const left = new Map(coming);
+  const cover = (options: (id: string) => string[]) => {
+    const open = missing.map((m) => ({ id: m.id, need: m.need - (covered.get(m.id) ?? 0) })).filter((m) => m.need > 0);
+    for (const s of planSwaps(open, Object.fromEntries(open.map((m) => [m.id, options(m.id)])), (id) => left.get(id) ?? 0)) {
+      covered.set(s.from, (covered.get(s.from) ?? 0) + s.qty);
+      left.set(s.to, (left.get(s.to) ?? 0) - s.qty);
+    }
+  };
+  cover((id) => [id]);
+  cover((id) => alts[id] ?? []);
+  return covered;
+}

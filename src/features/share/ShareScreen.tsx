@@ -383,6 +383,22 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Compra por Lista da Liga.', true);
   };
 
+  // The cards of this list were bought: they leave the wishes and this list, and wait to arrive.
+  const bought = () =>
+    alert('Marcar como a caminho?', `${count(copies, 'cópia sai', 'cópias saem')} da lista de desejos e do que falta nos decks até chegar.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Já comprei',
+        onPress: () => {
+          for (const e of entries) {
+            const s = useStore.getState();
+            s.setComing(e.card.id, (s.states[e.card.id]?.coming ?? 0) + e.qty);
+          }
+          navigation.replace('Coming');
+        },
+      },
+    ]);
+
   const setQty = (at: number, qty: number) => setItems(items.map((it, i) => (i === at ? { ...it, qty } : it)).filter((it) => it.qty > 0));
   const onTile = useStable((e: Entry) =>
     menu(local.name(e.card), [
@@ -615,6 +631,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 <H2>Comprar na Liga Pokémon</H2>
                 <Muted>Copia uma carta por linha, como "1 Honchkrow (068/217) [qualidade=nm][idioma=pten]". É só colar na Compra por Lista da Liga.</Muted>
                 <Button label="Copiar para a Compra por Lista da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
+                <Button label="Já comprei estas cartas" icon={MARKS.coming} variant="secondary" onPress={bought} />
               </Card_>
             ) : null}
             {single ? (

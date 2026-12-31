@@ -16,7 +16,8 @@ import { ColorGradient } from '../../ui/Gradient';
 import { Scene } from '../../ui/Scene';
 import { CoverStatusBar, useCoverScroll } from '../../ui/CoverStatusBar';
 import { sceneOf } from '../../ui/scenes';
-import { alert, menu, toast } from '../../ui/Dialog';
+import { alert, menu, toast, toastUndo } from '../../ui/Dialog';
+import { arrive } from '../collection/arrival';
 import { haptic } from './quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../../ui/ui';
 import type { ShareKind, StackProps } from '../../navigation';
@@ -178,7 +179,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const decks = useStore((s) => s.decks);
   const printCounts = useOwnedPrintCounts();
   const defaultLang = useStore((s) => s.settings.defaultLang);
-  const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
+  const { addOwned, addTrade, setOffer, setWant, setComing, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
   const [loading, setLoading] = useState(true);
   const [extra, setExtra] = useState<{ detail?: CardDetail }>({});
@@ -425,7 +426,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     addOwned(cardId, from?.lang ?? mainLang, d);
     // A copy gained takes one from Quero: say so, as the number changes without a tap on it.
     const want = st?.want ?? 0;
-    toast(d > 0 && want > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, want - d)} na lista de desejos` : `${totalOwned + d} na coleção`);
+    const coming = st?.coming ?? 0;
+    // One that was on its way answers no wish: it left the list when it was bought.
+    toast(d > 0 && coming > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, coming - d)} a caminho` : d > 0 && want > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, want - d)} na lista de desejos` : `${totalOwned + d} na coleção`);
   };
   const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
   const bumpStamped = (print: Card, d: number) => {
@@ -610,6 +613,27 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             </Muted>
           ) : null}
         </View>
+
+      {endless ? null : (
+        <Card_>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <H2 icon={MARKS.coming}>{TERMS.coming}</H2>
+            <Stepper label={TERMS.coming} value={st?.coming ?? 0} onChange={(v) => setComing(cardId, v)} />
+          </View>
+          {st?.coming ? (
+            <Button
+              label={st.coming === 1 ? 'Chegou' : `Chegaram as ${st.coming}`}
+              icon="check"
+              onPress={() => {
+                const n = st.coming ?? 0;
+                toastUndo(`${n === 1 ? '1 cópia foi' : `${n} cópias foram`} para a coleção`, arrive([card], mainLang));
+              }}
+            />
+          ) : (
+            <Muted style={{ fontSize: 12 }}>Comprou e ainda não chegou? Marque aqui: ela sai da lista de desejos e do que falta nos decks.</Muted>
+          )}
+        </Card_>
+      )}
 
       <Card_>
         <H2 icon={MARKS.have}>{TERMS.have}</H2>

@@ -15,6 +15,8 @@ type Props = {
   card: Card;
   owned?: number;
   want?: number;
+  /** Copies bought that did not arrive yet. */
+  coming?: number;
   trade?: number;
   dim?: boolean;
   /** Copies in the decks: held by ready ones, and the most a deck being tested asks for. */
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** A card as a row of a list: the same facts and the same gestures as its tile in a grid. */
-export const CardRow = React.memo(function CardRow({ card, owned, want, trade, dim, inUse, note, onPressCard, onHoldCard }: Props) {
+export const CardRow = React.memo(function CardRow({ card, owned, want, coming, trade, dim, inUse, note, onPressCard, onHoldCard }: Props) {
   const p = usePalette();
   const name = useLocalName(card);
   const endless = isBasicEnergy(card);
@@ -45,6 +47,7 @@ export const CardRow = React.memo(function CardRow({ card, owned, want, trade, d
     endless || owned ? `${TERMS.haveShort} ${endless ? '∞' : owned}` : '',
     trade ? `${TERMS.tradeShort} ${trade}` : '',
     want ? `${TERMS.wantShort} ${want}` : '',
+    coming ? `${TERMS.coming} ${coming}` : '',
     inUse?.ready ? `Em uso ${inUse.ready}x` : '',
     inUse?.test ? `Teste ${inUse.test}x` : '',
   ].filter(Boolean).join(', ');
@@ -74,6 +77,7 @@ export const CardRow = React.memo(function CardRow({ card, owned, want, trade, d
             {endless || owned ? tag('gray', endless ? '∞' : `${owned}`, MARKS.have, `${TERMS.haveShort} ${endless ? '∞' : owned}`) : null}
             {trade ? tag('orange', `${trade}`, MARKS.trade, `${TERMS.tradeShort} ${trade}`) : null}
             {want ? tag('blue', `${want}`, MARKS.want, `${TERMS.wantShort} ${want}`) : null}
+            {coming ? tag('green', `${coming}`, MARKS.coming, `${TERMS.coming} ${coming}`) : null}
             {inUse?.ready ? tag('pink', `Em uso ${inUse.ready}x`) : null}
             {inUse?.test ? tag('gray', `Teste ${inUse.test}x`) : null}
             <PriceTag cardId={card.id} />

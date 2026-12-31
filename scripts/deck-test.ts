@@ -3,10 +3,10 @@
 import type { Deck } from '../src/types';
 import type { Card } from '../src/types';
 import { copiesOfName, deckTotal, fitsCopyLimit } from '../src/features/decks/deckRules';
-import { coverWithOtherPrints, deckNeeds, needTotals } from '../src/features/decks/deckNeeds';
+import { coverWithComing, coverWithOtherPrints, deckNeeds, needTotals } from '../src/features/decks/deckNeeds';
 import { deckImportSummary, mergeDeckImport } from '../src/features/decks/deckImport';
 import { deckCounts, deckUsage, isReady, sortDecks } from '../src/features/decks/deckState';
-import { freeCopies, planSwaps } from '../src/features/decks/deckSwap';
+import { freeCopies, planComing, planSwaps } from '../src/features/decks/deckSwap';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -75,7 +75,12 @@ eq('another print the person has covers what is missing', pick(covered, 'ball-dl
 eq('and each of its copies is used once', pick(covered, 'boss'), [1, 0, 0, 1]);
 const both = deckNeeds([deck('a', [['ball-dlr', 4]]), deck('b', [['ball-meg', 4]])], have);
 eq('a print the decks ask for themselves covers nothing else', pick(coverWithOtherPrints(both, { 'ball-dlr': ['ball-meg'], 'ball-meg': ['ball-dlr'] }, have), 'ball-dlr'), [4, 2, 0, 2]);
-eq('totals leave basic Energy out', needTotals(covered), { need: 12, have: 8, missing: 4, cards: 3 });
+eq('totals leave basic Energy out', needTotals(covered), { need: 12, have: 8, missing: 4, coming: 0, cards: 3 });
+const bought = coverWithComing(covered, new Map([['zorua-dlr', 1], ['zorua-meg', 5]]), { 'zorua-dlr': ['zorua-meg'] });
+const zorua = bought.find((r) => r.cardId === 'zorua-dlr')!;
+eq('what was bought is not missing, in this print or another', [zorua.coming, zorua.missing], [2, 0]);
+eq('bought copies are neither missing nor in the collection', needTotals(bought), { need: 12, have: 8, missing: 2, coming: 2, cards: 2 });
+eq('a bought copy covers its own card before another print', Array.from(planComing([{ id: 'a', need: 1 }, { id: 'b', need: 1 }], new Map([['b', 1]]), { a: ['b'] })), [['b', 1]]);
 
 // A list imported into a deck that has cards.
 const cur = [{ cardId: 'inkay', qty: 4 }, { cardId: 'ball', qty: 2 }];

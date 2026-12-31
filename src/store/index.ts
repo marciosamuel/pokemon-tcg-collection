@@ -9,7 +9,7 @@ import { isAutomatic, withTradeBinder } from '../features/binders/tradeBinder';
 import { baseId, foldPrints, ownedPrints, swapPrints, withPrintQty } from '../features/decks/deckPrints';
 import { plainPrint } from '../features/cards/stamps';
 import { isReady } from '../features/decks/deckState';
-import { wantAfterGain } from '../features/collection/want';
+import { afterGain, savedAfterBuying, wantAfterGain } from '../features/collection/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
 
 export const DEFAULT_WANT_TEMPLATE =
@@ -35,11 +35,16 @@ export type PersistedData = {
 
 type Actions = {
   upsertCards: (cards: Card[]) => void;
-  addOwned: (cardId: string, lang: Lang, delta: number) => void;
+  /** `pulled`: the copy came out of a booster, so it is not one of those bought and on their way. */
+  addOwned: (cardId: string, lang: Lang, delta: number, pulled?: boolean) => void;
   addTrade: (cardId: string, lang: Lang, delta: number) => void;
   setOffer: (cardId: string, lang: Lang, patch: { condition?: Condition; finish?: Finish; price?: number }) => void;
   setWant: (cardId: string, want: number) => void;
   addWant: (cardId: string, delta: number) => void;
+  /** Copies bought and not here yet. Buying one takes it from the wanted count. */
+  setComing: (cardId: string, coming: number) => void;
+  /** Puts the wanted and bought counts of cards back as they were, to undo a copy that changed them. */
+  putCounts: (counts: Record<string, Pick<CardState, 'want' | 'coming'>>) => void;
   toggleList: (cardId: string, listId: string, on?: boolean) => void;
   /** Puts many cards in a binder in one step: a list of hundreds must not write the collection once per card. */
   addManyToList: (listId: string, cardIds: string[]) => void;
@@ -101,7 +106,7 @@ const store = createStore<Store>()(
           return next ? { cards: next } : s;
         }),
 
-      addOwned: (cardId, lang, delta) =>
+      addOwned: (cardId, lang, delta, pulled) =>
         set((s) => {
           const key = ownedKey(cardId, lang);
           const prev = s.owned[key] ?? { cardId, lang, qty: 0, trade: 0 };
@@ -109,8 +114,8 @@ const store = createStore<Store>()(
           const owned = { ...s.owned };
           if (qty === 0 && prev.trade === 0) delete owned[key];
           else owned[key] = { ...prev, qty, trade: Math.min(prev.trade, qty) };
-          // Each copy gained takes one from the wanted count.
-          const states = wantAfterGain({ ...s.states, [cardId]: ensureState(s.states, cardId) }, s.cards, cardId, qty - prev.qty);
+          // Each copy gained is one that was on its way, or takes one from the wanted count.
+          const states = (pulled ? wantAfterGain : afterGain)({ ...s.states, [cardId]: ensureState(s.states, cardId) }, s.cards, cardId, qty - prev.qty);
           return { owned, states };
         }),
 
@@ -146,6 +151,23 @@ const store = createStore<Store>()(
         const cur = get().states[cardId]?.want ?? 0;
         get().setWant(cardId, cur + delta);
       },
+
+      setComing: (cardId, coming) =>
+        set((s) => {
+          const st = ensureState(s.states, cardId);
+          const next = Math.max(0, coming);
+          const bought = next - (st.coming ?? 0);
+          const states = wantAfterGain({ ...s.states, [cardId]: { ...st, coming: next } }, s.cards, cardId, bought);
+          const shareSaved = savedAfterBuying(s.settings.shareSaved, cardId, bought);
+          return { states, ...(shareSaved === s.settings.shareSaved ? null : { settings: { ...s.settings, shareSaved } }) };
+        }),
+
+      putCounts: (counts) =>
+        set((s) => {
+          const states = { ...s.states };
+          for (const [id, { want, coming }] of Object.entries(counts)) states[id] = { ...ensureState(states, id), want, coming };
+          return { states };
+        }),
 
       toggleList: (cardId, listId, on) =>
         set((s) => {

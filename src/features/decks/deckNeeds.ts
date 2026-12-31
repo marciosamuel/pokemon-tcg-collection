@@ -1,5 +1,5 @@
 import type { Deck } from '../../types';
-import { planSwaps } from './deckSwap';
+import { planComing, planSwaps } from './deckSwap';
 
 /** One card of the decks added up: what they ask for together, against what the collection has. */
 export type DeckNeed = {
@@ -12,6 +12,8 @@ export type DeckNeed = {
   trade: number;
   /** Copies covered by another print of the same card that no deck here asks for. */
   other: number;
+  /** Copies bought that did not arrive yet, of this card or of another print of it. */
+  coming: number;
   /** Copies still to get. */
   missing: number;
   decks: { id: string; name: string; qty: number }[];
@@ -33,7 +35,7 @@ export function deckNeeds(decks: Deck[], pool: Map<string, { qty: number; trade:
       if (!row) {
         const o = pool.get(c.cardId);
         const trade = o?.trade ?? 0;
-        row = { cardId: c.cardId, need: 0, have: Math.max(0, (o?.qty ?? 0) - trade), trade, other: 0, missing: 0, decks: [], endless: endless(c.cardId) || undefined };
+        row = { cardId: c.cardId, need: 0, have: Math.max(0, (o?.qty ?? 0) - trade), trade, other: 0, coming: 0, missing: 0, decks: [], endless: endless(c.cardId) || undefined };
         rows.set(c.cardId, row);
       }
       row.need += c.qty;
@@ -67,10 +69,21 @@ export function coverWithOtherPrints(rows: DeckNeed[], alts: Record<string, stri
   });
 }
 
-/** The three numbers of the summary; basic Energy stays out of all of them. */
-export function needTotals(rows: DeckNeed[]): { need: number; have: number; missing: number; cards: number } {
+/** Takes out of what is missing the copies already bought, so they are not asked for again. */
+export function coverWithComing(rows: DeckNeed[], coming: Map<string, number>, alts: Record<string, string[]>): DeckNeed[] {
+  const covered = planComing(rows.filter((r) => r.missing > 0).map((r) => ({ id: r.cardId, need: r.missing })), coming, alts);
+  if (!covered.size) return rows;
+  return rows.map((r) => {
+    const n = covered.get(r.cardId) ?? 0;
+    return n ? { ...r, coming: n, missing: r.missing - n } : r;
+  });
+}
+
+/** The numbers of the summary; basic Energy stays out of all of them. */
+export function needTotals(rows: DeckNeed[]): { need: number; have: number; missing: number; coming: number; cards: number } {
   const counted = rows.filter((r) => !r.endless);
   const need = counted.reduce((a, r) => a + r.need, 0);
   const missing = counted.reduce((a, r) => a + r.missing, 0);
-  return { need, have: need - missing, missing, cards: counted.filter((r) => r.missing > 0).length };
+  const coming = counted.reduce((a, r) => a + r.coming, 0);
+  return { need, have: need - missing - coming, missing, coming, cards: counted.filter((r) => r.missing > 0).length };
 }

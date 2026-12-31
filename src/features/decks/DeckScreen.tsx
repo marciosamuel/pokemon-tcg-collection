@@ -11,7 +11,7 @@ import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { useCoverScroll } from '../../ui/CoverStatusBar';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
-import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
+import { useComing, useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
 import type { StackProps } from '../../navigation';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -23,7 +23,7 @@ import { deckCoverCards } from './deckCover';
 import { copiedNote, readDeckLines } from './deckLines';
 import { linesOf, printRows } from './deckPrints';
 import { isReady } from './deckState';
-import { freeCopies, planSwaps, type Swap } from './deckSwap';
+import { freeCopies, planComing, planSwaps, type Swap } from './deckSwap';
 import { cardQuickMenu } from '../cards/quickMenu';
 import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { useQuotes } from '../quotes/quotes';
@@ -56,6 +56,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const idx = useOwnedIndex();
   // Foil, reverse foil and stamped copies count for the card they are a print of.
   const pool = usePlayPool();
+  const coming = useComing();
   const printCounts = useOwnedPrintCounts();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
   const { gap: tileGap, width: tileW } = useCardColumns();
@@ -101,6 +102,25 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const total = rows.reduce((a, r) => a + r.qty, 0);
   const have = rows.reduce((a, r) => a + Math.min(r.qty, r.owned), 0);
   const missing = rows.filter((r) => r.owned < r.qty);
+  // What was bought covers the print it is of first, then a plain card by any print that plays the same.
+  const comingFor = planComing(
+    missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
+    coming.byPrint,
+    Object.fromEntries(
+      missing.map((r) => {
+        const same = new Set([r.line, ...(alts[r.line] ?? []).map((c) => c.id)]);
+        return [r.card.id, r.card.origin ? [] : Array.from(coming.byPrint.keys()).filter((id) => same.has(cards[id]?.origin ?? id))];
+      }),
+    ),
+  );
+  const onWay = (r: Row) => comingFor.get(r.card.id) ?? 0;
+  const toBuy = missing.map((r) => ({ card: r.card, qty: r.qty - r.owned - onWay(r) })).filter((r) => r.qty > 0);
+  const buying = toBuy.reduce((a, r) => a + r.qty, 0);
+  const onWayCopies = missing.reduce((a, r) => a + onWay(r), 0);
+  const lack = (r: Row) => {
+    const n = r.qty - r.owned - onWay(r);
+    return [n ? `falta ${n}` : '', onWay(r) ? `${onWay(r)} a caminho` : ''].filter(Boolean).join(' · ');
+  };
   // A ready deck is put together: it holds its cards and its list does not change.
   const ready = isReady(deck);
   // Copies the collection has but a ready deck holds.
@@ -108,7 +128,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const sharedCopies = shared.reduce((a, r) => a + Math.min(r.qty - r.owned, r.taken), 0);
   const sharedDecks = Array.from(new Set(shared.flatMap((r) => r.others.map((o) => o.name))));
   // What the missing copies cost by the quotes kept from Liga, and how many cards of them have none.
-  const cost = missing.reduce((a, r) => (liga[r.card.id] ? { ...a, brl: a.brl + liga[r.card.id].brl * (r.qty - r.owned) } : { ...a, open: a.open + 1 }), { brl: 0, open: 0 });
+  const cost = toBuy.reduce((a, r) => (liga[r.card.id] ? { ...a, brl: a.brl + liga[r.card.id].brl * r.qty } : { ...a, open: a.open + 1 }), { brl: 0, open: 0 });
   // Copies this deck would use but that are offered for trade or sale.
   const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
@@ -174,12 +194,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   };
 
   const missingToWant = () => {
-    for (const r of missing) {
+    for (const r of toBuy) {
       const cur = useStore.getState().states[r.card.id]?.want ?? 0;
-      const need = r.qty - r.owned;
-      if (cur < need) addWant(r.card.id, need - cur);
+      if (cur < r.qty) addWant(r.card.id, r.qty - cur);
     }
-    toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
+    toast(`${count(toBuy.length, 'carta', 'cartas')} na lista de desejos`);
   };
 
   const proxy = (onlyMissing: boolean) =>
@@ -193,24 +212,24 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     menu('Exportar ou compartilhar', [
       { text: 'Copiar para o TCG Live', icon: 'copy', onPress: copyExport },
       { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: async () => void RNShare.share({ message: exportTcgLive((await readDeckLines(deck)).lines) }) },
-      ...(missing.length
+      ...(toBuy.length
         ? [
             {
-              text: `Pedir as faltantes (${total - have})`,
+              text: `Pedir as faltantes (${buying})`,
               icon: 'heart' as const,
               onPress: () =>
                 navigation.navigate('Share', {
                   saveKey: `deck:${deck.id}`,
                   kind: 'want',
                   title: `Faltam para o deck ${deck.name}`,
-                  items: missing.map((r) => ({ cardId: r.card.id, qty: r.qty - r.owned })),
+                  items: toBuy.map((r) => ({ cardId: r.card.id, qty: r.qty })),
                 }),
             },
             {
               text: 'Copiar as faltantes para a Liga',
               icon: 'copy' as const,
               onPress: async () => {
-                await Clipboard.setStringAsync(await listLiga(missing.map((r) => ({ card: r.card, qty: r.qty - r.owned }))));
+                await Clipboard.setStringAsync(await listLiga(toBuy));
                 toast('Lista copiada. Cole na Compra por Lista da Liga.', true);
               },
             },
@@ -228,6 +247,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     addOwned(r.card.id, lang, copies);
     toast(`${localName(r.card)}: ${r.total + copies} na coleção`);
   };
+  // Bought for the deck: it stops being asked for, and waits to arrive.
+  const markBought = (r: Row) => {
+    const more = r.qty - r.owned - onWay(r);
+    const s = useStore.getState();
+    s.setComing(r.card.id, (s.states[r.card.id]?.coming ?? 0) + more);
+    toast(`${localName(r.card)}: ${more} a caminho`);
+  };
   // "2 em uso em Mega Malamar": why a card the collection has still counts as missing here.
   const inUse = (r: Row) =>
     [
@@ -243,12 +269,14 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       [
         ...(need > 1 ? [{ text: 'Adicionar 1 à coleção', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
         { text: need > 1 ? `Adicionar as ${need} que faltam à coleção` : 'Adicionar à coleção', icon: 'check' as const, onPress: () => markOwned(r, need) },
+        ...(need > onWay(r) ? [{ text: 'Já comprei, está a caminho', icon: 'truck' as const, onPress: () => markBought(r) }] : []),
         {
           text: 'Adicionar à lista de desejos',
           icon: 'heart' as const,
           onPress: () => {
             const cur = useStore.getState().states[r.card.id]?.want ?? 0;
-            if (cur < need) addWant(r.card.id, need - cur);
+            const open = need - onWay(r);
+            if (cur < open) addWant(r.card.id, open - cur);
             toast(`${localName(r.card)} na lista de desejos`);
           },
         },
@@ -411,7 +439,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {missing.length ? (
             <Muted>
-              {`${have} de ${total} na coleção, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
+              {`${have} de ${total} na coleção, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}${onWayCopies ? ` (${onWayCopies} a caminho)` : ''}.`}
               {cost.brl ? ` Completar custa cerca de ${fmtBRL(cost.brl)}${cost.open ? `, fora ${count(cost.open, 'carta', 'cartas')} sem cotação` : ''}.` : ''}
             </Muted>
           ) : null}
@@ -483,7 +511,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
                           {printLabel(r.card) ? <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: p.link }}>{printLabel(r.card)}</Text> : null}
-                          {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={`falta ${r.qty - r.owned}`} /> : null}
+                          {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={lack(r)} /> : null}
                           {r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${r.card.regulationMark}`} /> : null}
                         </View>
                       </Pressable>
@@ -492,7 +520,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 ) : (
                   shown(cat).map((r) => {
                     const mark = r.card.regulationMark;
-                    const st = r.owned >= r.qty ? { ...ok, t: TERMS.have.toLowerCase() } : { ...miss, t: `falta ${r.qty - r.owned}` };
+                    const st = r.owned >= r.qty ? { ...ok, t: TERMS.have.toLowerCase() } : { ...miss, t: lack(r) };
                     return (
                       <Pressable
                         accessibilityRole="button"
@@ -538,7 +566,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           {missing.length ? (
             <View style={{ gap: 10, marginTop: 10 }}>
               <Button label="Adicionar faltantes à coleção" icon="check" variant="secondary" onPress={markAllOwned} />
-              <Button label="Faltantes para a lista de desejos" icon="heart" variant="secondary" onPress={missingToWant} />
+              {toBuy.length ? <Button label="Faltantes para a lista de desejos" icon="heart" variant="secondary" onPress={missingToWant} /> : null}
             </View>
           ) : null}
         </View>
@@ -555,7 +583,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 </Text>
                 <Muted style={{ fontSize: 13 }}>{[printName(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text={TERMS.have.toLowerCase()} /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
+                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text={TERMS.have.toLowerCase()} /> : <Tag bg={miss.bg} fg={miss.fg} text={lack(openRow)} />}
                   {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
                   <PriceTag cardId={openRow.card.id} />
                 </View>
@@ -602,12 +630,22 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                     markOwned(openRow, openRow.qty - openRow.owned);
                   }}
                 />
+                {openRow.qty - openRow.owned > onWay(openRow) ? (
+                  <SheetAction
+                    icon="truck"
+                    text="Já comprei, está a caminho"
+                    onPress={() => {
+                      setOpen(null);
+                      markBought(openRow);
+                    }}
+                  />
+                ) : null}
                 <SheetAction
                   icon="heart"
                   text="Adicionar à lista de desejos"
                   onPress={() => {
                     setOpen(null);
-                    const need = openRow.qty - openRow.owned;
+                    const need = openRow.qty - openRow.owned - onWay(openRow);
                     const cur = useStore.getState().states[openRow.card.id]?.want ?? 0;
                     if (cur < need) addWant(openRow.card.id, need - cur);
                     toast(`${localName(openRow.card)} na lista de desejos`);
