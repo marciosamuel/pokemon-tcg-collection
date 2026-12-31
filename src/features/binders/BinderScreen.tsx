@@ -259,7 +259,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     const { sort: oldSort, order: oldOrder } = list;
     saveOrder(movePocket(ids(), from, to, mode));
     setPicked(null);
-    toastUndo(mode === 'swap' ? 'Bolsos trocados de lugar' : 'Bolso movido', () => useStore.getState().updateList(list.id, { sort: oldSort, order: oldOrder }));
+    // It stays longer than other notes: the person first looks at where the cards ended up.
+    toastUndo(mode === 'swap' ? 'Bolsos trocados de lugar' : 'Bolso movido', () => useStore.getState().updateList(list.id, { sort: oldSort, order: oldOrder }), undefined, 8000);
   }
 
   const addBlank = (at: number) => {
