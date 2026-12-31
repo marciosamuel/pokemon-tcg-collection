@@ -63,8 +63,10 @@ export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, cards, more, face, !!printsOf]);
   const counted = useMemo(() => new Set(version.prints.map((c) => c.id)), [version]);
-  const rest = prints.filter((c) => !counted.has(c.id)).length;
-  const shown = all ? prints : prints.filter((c) => counted.has(c.id));
+  // A print the person has is never one of the hidden ones.
+  const inSight = (c: Card) => counted.has(c.id) || owned(c) > 0;
+  const rest = prints.filter((c) => !inSight(c)).length;
+  const shown = all ? prints : prints.filter(inSight);
   return (
     <Sheet visible onClose={onClose}>
       <View style={{ gap: 12, paddingHorizontal: 2, paddingBottom: 8 }}>

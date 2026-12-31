@@ -180,7 +180,7 @@ export function ExploreScreen() {
   // The cards of an Asian database are checked one by one, by the mark each one has.
   const standardOnly = !!deckId && filters.standard;
   const asianStandard = standardOnly && db !== 'en';
-  const standard = useStandard(standardOnly, idx, !loading);
+  const standard = useStandard(standardOnly, idx, !loading, results);
   // A filter picked among the expansions asks for the cards it is about.
   const narrow = (next: CardFilters) => {
     setFilters(next);

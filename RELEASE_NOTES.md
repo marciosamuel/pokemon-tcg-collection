@@ -1,5 +1,5 @@
-Pokédeck 2.9.0: a versão exata de cada carta no deck.
+Pokédeck 2.9.1: a versão que você tem, ao montar deck.
 
-- O deck mostra cada cópia como ela é: Prize Pack, foil, reverse, selo de 30 anos ou normal, na grade, na lista e ao montar
-- Sem escolher nada, aparecem as versões que você tem. Para trocar, toque na carta e em "Trocar por outra versão", ou escolha direto na busca do deck
-- O limite de 4 cópias, as faltantes e a lista para o TCG Live continuam contando pela carta
+- Montar deck mostra logo a impressão antiga que você tem, como a Ultra Bola SVI 196, com a sua quantidade, em vez da edição mais nova
+- A folha de versões nunca esconde uma versão que você tem atrás de "Ver mais de outras edições"
+- Uma carta que você só tem em foil ou com selo também conta como sua
