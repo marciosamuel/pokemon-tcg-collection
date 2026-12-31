@@ -336,6 +336,10 @@ function CollectionValue({ copies, children }: { copies: number; /** The counts 
         ) : null}
       </View>
       {children}
+      <Pressable accessibilityRole="button" onPress={() => nav.navigate('Insights')} style={({ pressed }) => ({ minHeight: 44, marginBottom: -8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}>
+        <Text style={{ color: p.link, fontWeight: '600', fontSize: 14 }}>Gráficos, gastos e torneios</Text>
+        <Icon name="chevron" size={18} color={p.link} />
+      </Pressable>
     </View>
   );
 }
