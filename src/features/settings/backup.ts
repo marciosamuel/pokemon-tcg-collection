@@ -48,8 +48,8 @@ export async function exportBackupZip(): Promise<void> {
   // Prices typed from Liga Pokémon are the person's own data; the ones read from MYP Cards are fetched again.
   const { liga: ligaQuotes, prints: ligaPrints, pages: ligaPages } = useQuotes.getState();
   const { openings } = useOpenings.getState();
-  const { prices, days, moved, fixed } = useHistory.getState();
-  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, ligaPages, openings, history: { prices, days, moved, fixed } }));
+  const history = useHistory.getState();
+  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, ligaPages, openings, history }));
   zip.file('colecao.csv', collectionCsv(data));
   const decks = zip.folder('decks')!;
   for (const d of data.decks) {

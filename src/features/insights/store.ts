@@ -27,6 +27,8 @@ function copiesOf(cardId: string): number {
   return n;
 }
 
+const addedAt = (cardId: string): number => useStore.getState().states[cardId]?.addedAt ?? 0;
+
 /** Writes down what the collection is worth today. */
 function keepDay() {
   const { liga } = useQuotes.getState();
@@ -45,7 +47,7 @@ export function keepHistory(): () => void {
     if (started || !stores.every((s) => s.persist.hasHydrated())) return;
     started = true;
     // The quotes there already are the first price of their cards.
-    change((h) => withQuotes(h, Object.entries(useQuotes.getState().liga).map(([id, q]) => [id, reading(q)]), copiesOf));
+    change((h) => withQuotes(h, Object.entries(useQuotes.getState().liga).map(([id, q]) => [id, reading(q)]), copiesOf, addedAt));
     keepDay();
     offs.push(
       useQuotes.subscribe((s, before) => {
@@ -55,7 +57,7 @@ export function keepHistory(): () => void {
           // The same reading priced for another condition keeps its time: the market did not move.
           if (q !== before.liga[id] && q.at !== before.liga[id]?.at) read.push([id, reading(q)]);
         }
-        if (read.length) change((h) => withQuotes(h, read, copiesOf));
+        if (read.length) change((h) => withQuotes(h, read, copiesOf, addedAt));
       }),
     );
     const sub = AppState.addEventListener('change', (state) => {
