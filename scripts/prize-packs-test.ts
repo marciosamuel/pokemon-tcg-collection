@@ -1,6 +1,8 @@
 // Checks of the rows of a Prize Pack list, with a numbering typed wrong as the wiki has it.
 // Run: npx tsx scripts/prize-packs-test.ts
-import { isRowOf } from '../src/data/prizePacks';
+import type { Card } from '../src/types';
+import { withPrints } from '../src/features/cards/finishes';
+import { isRowOf, prizeFinderOf } from '../src/data/prizePacks';
 import { setListEntries } from '../src/data/wiki';
 
 let failed = 0;
@@ -26,4 +28,9 @@ eq('Shadowy Energy has only its own prints', of('Shadowy Darkness Energy', '083'
 eq('Voltaic Energy has its two prints', of('Voltaic Lightning Energy', '084'), ['Voltaic L Energy', 'Voltaic L Energy foil']);
 eq('the same number of another expansion is not it', rows.filter((r) => isRowOf(r, { name: 'Buneary', number: '083' }, { name: 'Phantasmal Flames', official: 94 })).length, 0);
 eq('a row without expansion goes by the numbering and the name', isRowOf({ n: '018', t: '084', name: 'Absol' }, { name: 'Absol', number: '18' }, set), true);
+const find = prizeFinderOf([{ n: 10, entries: rows }], [{ id: 'me05', name: 'Pitch Black', cardCount: { total: 120, official: 84 } }]);
+const voltaic = { id: 'me05-084', name: 'Voltaic Lightning Energy', setId: 'me05', setCode: 'PBL', number: '084', rarity: 'Rare', category: 'Energy' } as Card;
+eq('a list has the Prize Pack prints beside the card', withPrints([voltaic], find).map((c) => c.id), ['me05-084', 'me05-084~reverse', 'me05-084~30anosr', 'me05-084~pp10', 'me05-084~pp10f']);
+eq('a print is not reprinted again', withPrints(find(voltaic), find).length, 2);
+eq('a card out of the series has none', find({ ...voltaic, number: '012' }), []);
 if (failed) process.exit(1);

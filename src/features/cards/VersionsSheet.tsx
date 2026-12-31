@@ -9,13 +9,12 @@ import { Body, CardTile, H2, Muted } from '../../ui/ui';
 import { Sheet } from '../../ui/Sheet';
 import { usePalette } from '../../ui/theme';
 import { ensureDetails } from './details';
-import { withPrints } from './finishes';
 import { groupVersions, playKey, type Version } from './versions';
 
 type Props = {
   version: Version;
-  /** Shows foil, reverse foil and stamped prints too, which a deck counts as the card they are prints of. */
-  foils: boolean;
+  /** The foil, reverse foil and stamped prints of a card. Not given for a deck, which counts them as that card. */
+  printsOf?: (card: Card) => Card[];
   hint: string;
   owned: (card: Card) => number;
   inDeck?: (card: Card) => number;
@@ -24,7 +23,7 @@ type Props = {
 };
 
 /** Every print of one card, to pick the one to use. The database is asked for the ones the list did not have. */
-export function VersionsSheet({ version, foils, hint, owned, inDeck, onPick, onClose }: Props) {
+export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, onClose }: Props) {
   const p = usePalette();
   const name = useLocalName(version.face);
   const width = useGridWidth(3, 14, 12);
@@ -55,11 +54,12 @@ export function VersionsSheet({ version, foils, hint, owned, inDeck, onPick, onC
     const ids = new Set(listed.map((c) => c.id));
     const others = more.map((id) => cards[id]).filter((c) => c && !ids.has(c.id) && key && playKey(c) === key);
     const all = [...listed, ...others];
-    const wide = foils ? [...all, ...withPrints(all.filter((c) => !c.origin))] : all;
+    const wide = printsOf ? [...all, ...all.filter((c) => !c.origin).flatMap(printsOf)] : all;
     const once = [...new Map(wide.map((c) => [c.id, c])).values()];
     // Until they were read, the prints of the list may turn out to be another card.
     return key ? groupVersions(once, (_, g) => g[0]).find((g) => g.prints.some((c) => c.id === face.id))?.prints ?? once : once;
-  }, [version, cards, more, face, foils]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, cards, more, face, !!printsOf]);
   return (
     <Sheet visible onClose={onClose}>
       <View style={{ gap: 12, paddingHorizontal: 2, paddingBottom: 8 }}>
