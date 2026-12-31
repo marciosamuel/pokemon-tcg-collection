@@ -12,6 +12,9 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 /** The Pikachu "30" printed on the cards of the 30th Celebration decks. */
 export const ANNIVERSARY = '30 anos';
 
+/** The logo of organized play, faded behind the text of the cards given out at the leagues. */
+export const LEAGUE = 'Play! Pokémon';
+
 /** The stamps lists name in more than one way, under the one name the app keeps. */
 export const stampName = (series: string): string => (/^(pok[eé]mon )?(30 anos|30th( (anniversary|celebration|stamp(ed)?))?)$/i.test(series.trim()) ? ANNIVERSARY : series.trim());
 

@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
-import { LEGAL_MARKS, ROTATING_NEXT } from '../../data/setCodes';
+import { useOutOfStandard } from './legality';
+import { ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
 import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
@@ -76,6 +77,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   const alts = useOwnedPrints(useMemo(() => rows.map((r) => r.card), [rows]));
 
+  // An old print is legal while the same card has a print of the format.
+  const { ids: outOfStandard } = useOutOfStandard(useMemo(() => rows.map((r) => r.card), [rows]));
+
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
   const color = deck.color || DEFAULT_COVER;
@@ -94,7 +98,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Copies this deck would use but that are offered for trade or sale.
   const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
-  const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
+  const illegal = rows.filter((r) => outOfStandard.has(r.card.id));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
   for (const r of rows) groups[r.card.category ?? 'Pokemon'].push(r);
   const CATS: Category[] = ['Pokemon', 'Trainer', 'Energy'];
