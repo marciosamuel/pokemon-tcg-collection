@@ -1,6 +1,7 @@
 import { cacheGet, cacheSet } from './cache';
 import type { Card, Category, Lang } from '../types';
 import { CLASSIC_30C, CODE_NAMES, normalizeCode } from './setCodes';
+import { databaseEnergyName, energiesNamed } from '../lib/energyNames';
 import { accentedForms, englishAccents } from '../lib/text';
 
 const API = 'https://api.tcgdex.net/v2';
@@ -850,7 +851,10 @@ export async function searchByLocalName(query: string, lang: string, limit = 60)
     if (en && set) out.push(await cardFromBrief(en, set.name));
   }
   // The other prints of the same cards, in sets that were not put into the language.
-  for (const name of Array.from(new Set(out.map((c) => c.name))).slice(0, 4)) {
+  const names = Array.from(new Set(out.map((c) => c.name))).slice(0, 4);
+  // An Energy typed by its name at the store ("Energia M Magnética"), which the database does not know.
+  if (!names.length && lang === 'PT') names.push(...energiesNamed(q).slice(0, 4).map(databaseEnergyName));
+  for (const name of names) {
     for (const b of await searchByName(name, 60).catch(() => [] as CardBrief[])) {
       if (normName(b.name) === normName(name) && !out.some((c) => c.id === b.id)) out.push(await cardFromBrief(b));
     }

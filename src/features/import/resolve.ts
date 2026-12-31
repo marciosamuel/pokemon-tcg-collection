@@ -7,6 +7,7 @@ import {
   setIdFromCardId,
   setsWithOfficialCount,
 } from '../../data/tcgdex';
+import { databaseEnergyName } from '../../lib/energyNames';
 import type { Card } from '../../types';
 import { foilCard, isPatternStamp, onlyFoil, patternReverse, secondReverse } from '../cards/finishes';
 import type { ParsedLine } from './parseList';
@@ -18,9 +19,9 @@ const BASIC_ENERGY: Record<string, string> = {
   G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy',
 };
 
-/** "Basic {D} Energy" -> "Basic Darkness Energy" */
+/** "Basic {D} Energy" -> "Basic Darkness Energy", and an Energy named as at Liga Pokémon -> its name in the database. */
 function cleanName(name: string): string {
-  return name.replace(/\{([GRWLPFDMY])\}/g, (_, t: string) => BASIC_ENERGY[t] ?? t).trim();
+  return databaseEnergyName(name.replace(/\{([GRWLPFDMY])\}/g, (_, t: string) => BASIC_ENERGY[t] ?? t).trim());
 }
 
 /**

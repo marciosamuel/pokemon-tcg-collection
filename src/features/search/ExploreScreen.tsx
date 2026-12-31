@@ -62,6 +62,7 @@ import { useVersions } from '../cards/useVersions';
 import type { Version } from '../cards/versions';
 import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
+import { databaseEnergyName } from '../../lib/energyNames';
 import { fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
 import { count } from '../../lib/format';
@@ -588,8 +589,8 @@ export function ExploreScreen() {
     const my = seq.current;
     const hits: PrintHit[] = [];
     for (const raw of names.slice(0, 3)) {
-      // The store writes "Mew-VMAX"; the database, "Mew VMAX".
-      const name = raw.replace(/-(V|VMAX|VSTAR|GX|EX)$/, ' $1');
+      // The store writes "Mew-VMAX" and "Magnetic M Energy"; the database, "Mew VMAX" and "Magnetic Metal Energy".
+      const name = databaseEnergyName(raw.replace(/-(V|VMAX|VSTAR|GX|EX)$/, ' $1'));
       let cards = (await cardsNamed(name, 24).catch(() => [] as Card[])).filter((c) => normName(c.name) === normName(name));
       if (!cards.length) cards = (await searchByLocalName(name, 'PT').catch(() => [] as Card[])).slice(0, 12);
       for (const card of cards) {

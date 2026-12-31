@@ -1,6 +1,6 @@
-Pokédeck 2.11.0: cotação automática.
+Pokédeck 2.11.1: energias com o nome da Liga.
 
-- O app atualiza sozinho os preços da Liga, até 60 cartas por vez e no máximo duas vezes por dia: primeiro as sem preço, depois as antigas de maior valor
-- A cotação continua enquanto você usa outras telas, minimiza o app ou bloqueia o celular, com uma notificação que mostra o andamento
-- Quando a Liga pede a verificação, chega uma notificação; toque nela, passe pela verificação e a cotação continua
-- Para desligar: Ajustes, Cotação automática
+- As energias básicas e especiais aparecem em português como na Liga: "Energia M Magnética", "Energia G Crescente", "Energia de Raio"
+- O link, a cotação e a Compra por Lista da Liga usam o nome que a loja dá às energias especiais ("Magnetic M Energy", "Spike Energy")
+- A busca encontra as energias por esses nomes
+- Ao importar uma lista, as energias escritas com o nome da Liga, em português ou em inglês, são reconhecidas

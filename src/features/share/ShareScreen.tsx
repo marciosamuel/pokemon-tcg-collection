@@ -22,6 +22,7 @@ import { readsCards } from '../cards/cardFilters';
 import { countShareFilter, noShareFilter, shareChoices, shareTest, type ShareFilter } from './shareFilter';
 import { ShareFilterSheet } from './ShareFilterSheet';
 import { SharePage, type Entry, type Settled } from './SharePage';
+import { energyNameIn } from '../../lib/energyNames';
 import { fold } from '../../lib/text';
 import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, plainList, simpleList } from '../../lib/format';
 
@@ -172,7 +173,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   const entries = useMemo(() => {
     const hidden = new Set(hideKey.split(','));
     // Sorted by the name that is shown, which may be the one in the language of the screen.
-    const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? localNames?.[c.origin ?? c.id] : undefined) ?? c.name;
+    const shown = (c: Card) => (cardLang !== 'EN' && !c.db ? (energyNameIn(cardLang, c.name) ?? localNames?.[c.origin ?? c.id]) : undefined) ?? c.name;
     const rows: (Entry & { key: string })[] = [];
     items.forEach(({ cardId, ...rest }, at) => {
       const card = listed[at];

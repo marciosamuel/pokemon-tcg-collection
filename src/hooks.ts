@@ -8,6 +8,7 @@ import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
 import { isTradeBinder } from './features/binders/tradeBinder';
+import { energyNameIn } from './lib/energyNames';
 import { count } from './lib/format';
 import { ownedPrints } from './features/decks/deckPrints';
 import { deckCounts, deckUsage } from './features/decks/deckState';
@@ -174,7 +175,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
   return useMemo(() => {
     const q = fold(query.trim());
     // Without accents and capitals: "pocao" finds "Poção", and "pokemon" finds "Pokémon".
-    const named = (card: Card) => fold(card.name).includes(q) || hasText(local?.[card.id], q) || hasText(book?.[normName(card.name)], q);
+    const named = (card: Card) => fold(card.name).includes(q) || hasText(local?.[card.id], q) || hasText(book?.[normName(card.name)], q) || hasText(energyNameIn(lang, card.name), q);
     const codeQ = q.match(/^([a-z0-9-]{2,6})\s+0*(\w+)$/i);
     const items: ViewItem[] = [];
     const ids = new Set<string>([...Object.keys(states), ...idx.keys()]);
@@ -212,7 +213,7 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
     }
     items.sort((a, b) => a.card.name.localeCompare(b.card.name) || a.card.setCode.localeCompare(b.card.setCode));
     return items;
-  }, [cards, states, idx, view, query, filters, local, book]);
+  }, [cards, states, idx, view, query, filters, lang, local, book]);
 }
 
 let cachedOrder: Map<string, number> | null = null;
