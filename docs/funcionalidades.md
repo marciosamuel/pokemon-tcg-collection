@@ -151,6 +151,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).
+- A normal, a foil e a reverse têm cada uma a sua faixa e os seus anúncios, com estado e idioma, lidos da lista que a própria página traz. Preço que a página mostra em imagem não é lido.
+- Quando a Liga tem duas cartas com o mesmo nome e número, o app abre a da coleção certa.
 - Uma visita à página vale para a normal, a foil e a reverse da carta; página de outra carta é recusada. O preço é sempre de NM, salvo outro estado escolhido na carta; "≈" marca o que não veio de um anúncio nesse estado. Prize Pack é lido na edição própria dele (`ed=PPPSn`) (2.5.0).
 
 ## 13. Abrir booster (`OpeningsScreen`, `OpeningScreen`)

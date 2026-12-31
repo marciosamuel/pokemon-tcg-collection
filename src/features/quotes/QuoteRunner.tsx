@@ -226,5 +226,5 @@ export function QuoteRunner() {
   };
 
   if (!page || !card || !working || !able) return null;
-  return <LigaAuto away key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={ligaFinish(card)} lang={copyLang(card.id)} label={page.label} prizePack={!!ligaEdition(card)} />;
+  return <LigaAuto away key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={ligaFinish(card)} lang={copyLang(card.id)} label={page.label} edition={{ name: card.setName, code: card.setCode }} prizePack={!!ligaEdition(card)} />;
 }

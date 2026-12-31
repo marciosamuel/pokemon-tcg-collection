@@ -1,105 +1,24 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { HiddenPage } from '../../native/hiddenPage';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
 import type { Lang } from '../../types';
 import type { LigaFinish } from '../../lib/format';
-import { ligaSummary, otherCard, type LigaSummary } from './ligaPage';
+import { READ_PAGE } from './pageScripts';
+import { isHumanCheck, ligaSummary, listedPage, otherCard, type Edition, type LigaSummary, type PageData, type PageLink } from './ligaPage';
 import type { LigaReading } from './keepReading';
-
-/**
- * Sends the text of the page to the app, more than once because the offers arrive after the page.
- * The language of an offer is a flag, not text, so with the text goes one entry per offer (each ends
- * at its "Comprar") with what its row carries besides text: titles, picture names, flag styles.
- */
-export const READ_PAGE = `(function () {
-  function offers() {
-    var out = [], cur = [], all = document.body.getElementsByTagName('*');
-    var attrs = ['title', 'alt', 'aria-label', 'data-original-title', 'data-tooltip', 'data-lang', 'data-idioma', 'data-language'];
-    for (var i = 0; i < all.length && out.length < 80; i++) {
-      var el = all[i];
-      if (!el.children.length) {
-        var t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
-        if (/^Lojas Vendendo$/i.test(t)) { out = []; cur = []; continue; }
-        if (t === 'Comprar' && el.getClientRects().length) { out.push(cur.join(' | ').slice(0, 400)); cur = []; continue; }
-      }
-      for (var j = 0; j < attrs.length; j++) {
-        var v = el.getAttribute(attrs[j]);
-        if (v) cur.push(v);
-      }
-      if (el.tagName === 'IMG') {
-        var src = el.getAttribute('src') || el.getAttribute('data-src') || '';
-        if (src && src.indexOf('data:') !== 0) cur.push('img:' + src.split('?')[0].slice(-60));
-      }
-      var c = typeof el.className === 'string' ? el.className : '';
-      if (/flag|idioma|lang|bandeira/i.test(c)) cur.push('class:' + c);
-    }
-    return out;
-  }
-  function send() {
-    try {
-      var text = document.body ? document.body.innerText : '';
-      var rows = [];
-      try { rows = offers(); } catch (e) {}
-      window.ReactNativeWebView.postMessage(JSON.stringify({ text: text.slice(0, 60000), url: location.href, offers: rows }));
-    } catch (e) {}
-  }
-  send();
-  setTimeout(send, 1500);
-  setTimeout(send, 4000);
-  setTimeout(send, 7000);
-})();
-true;`;
 
 /** The text of a page with what its offers carry besides text, for a report of a reading that failed. */
 export const pageReport = (text: string, offers?: string[]) =>
   `${text.slice(0, 7000)}${offers?.length ? `\n\nAnúncios (o que cada um traz além do texto):\n${offers.map((o, i) => `${i + 1}. ${o}`).join('\n').slice(0, 5000)}` : ''}`;
 
-/**
- * What the reading still does not know of the page: the lists of offers its scripts carry, two rows of
- * offers and the filters, as they are written. Only asked for by "Copiar o texto da página", for the
- * person to paste in a report.
- */
-export const READ_STRUCTURE = `(function () {
-  var out = [];
-  function add(name, value) { out.push('## ' + name + '\\n' + String(value).replace(/\\s+/g, ' ')); }
-  try {
-    var seen = {}, scripts = document.scripts;
-    for (var i = 0; i < scripts.length && out.length < 12; i++) {
-      var re = /(?:var|let|const)\\s+(\\w*(?:card|stock|estoque|preco|price|idioma|lang|quali|extra|edic|edit)\\w*)\\s*=\\s*([\\[{][\\s\\S]{0,900})/gi, m;
-      while ((m = re.exec(scripts[i].textContent || '')) && out.length < 12) {
-        if (seen[m[1]]) continue;
-        seen[m[1]] = 1;
-        add('script ' + m[1], m[2]);
-      }
-    }
-    var leaves = document.body.getElementsByTagName('*'), rows = 0, filters = {};
-    for (var j = 0; j < leaves.length; j++) {
-      var el = leaves[j];
-      if (el.children.length) continue;
-      var t = (el.textContent || '').trim();
-      if (t === 'Comprar' && rows < 2 && el.getClientRects().length) {
-        var row = el;
-        while (row.parentElement && !/#\\S+/.test(row.textContent || '')) row = row.parentElement;
-        rows++;
-        add('anuncio ' + rows, row.outerHTML.slice(0, 2500));
-      }
-      if (/^(Extras|Qualidades|Idiomas)$/.test(t) && !filters[t] && el.parentElement) {
-        filters[t] = 1;
-        var box = el.parentElement.parentElement || el.parentElement;
-        add('filtro ' + t, box.outerHTML.slice(0, 1500));
-      }
-      if (/^ver mais$/i.test(t) && !filters.more && rows) { filters.more = 1; add('ver mais', (el.parentElement || el).outerHTML.slice(0, 600)); }
-    }
-  } catch (e) { add('erro', e); }
-  window.ReactNativeWebView.postMessage(JSON.stringify({ structure: out.join('\\n').slice(0, 16000) }));
-})();
-true;`;
-
 export { ligaSummary, type LigaSummary } from './ligaPage';
 
 /** What the last page read on its own said, to report a card whose price was not found. */
 export let lastLigaText = '';
+
+/** How much longer a page that last showed the check of the store gets before the run stops for it. */
+const CHECK_WAIT = 12000;
 
 /**
  * Reads the price of a card at Liga Pokémon without showing the page: the page loads in a browser
@@ -107,7 +26,7 @@ export let lastLigaText = '';
  * tells the language of each), or null after `timeout` ms without them. With `label` ("Bronzong (064/084)"),
  * a page of another card is refused. The page as it was read comes last, for the other finishes on it.
  */
-export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal', lang, label, prizePack = false, away = false }: { uri: string; /** The page has to load with the app out of sight too. */ away?: boolean; label?: string; /** The print asked for is the one of a Prize Pack. */ prizePack?: boolean; onDone: (found: LigaSummary | null, pageText: string, reading?: LigaReading) => void; timeout?: number; finish?: LigaFinish; /** Language of the copy to price. */ lang?: Lang }) {
+export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal', lang, label, edition, prizePack = false, away = false }: { uri: string; /** Tells the card apart when the store lists more than one under the same name and numbering. */ edition?: Edition; /** The page has to load with the app out of sight too. */ away?: boolean; label?: string; /** The print asked for is the one of a Prize Pack. */ prizePack?: boolean; onDone: (found: LigaSummary | null, pageText: string, reading?: LigaReading) => void; timeout?: number; finish?: LigaFinish; /** Language of the copy to price. */ lang?: Lang }) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const done = useRef(false);
   // What this page last showed, handed over with the result: it tells a page without a price from a check of the store.
@@ -116,6 +35,9 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
   // A range without the list of stores: kept while the list may still arrive.
   const range = useRef<LigaSummary | null>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The page of the card, when the address asked for opened a list with it.
+  const [listed, setListed] = useState<{ from: string; to: string } | null>(null);
+  const at = listed?.from === uri ? listed.to : uri;
   const finish = (found: LigaSummary | null) => {
     if (done.current) return;
     done.current = true;
@@ -127,26 +49,35 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
     seen.current = '';
     reading.current = undefined;
     lastLigaText = '';
-    const t = setTimeout(() => finish(range.current), timeout);
+    let t = setTimeout(() => {
+      // The check may be over with the page of the card still on its way, which says nothing until it
+      // is there. A check that is still up after this stays the answer, and is for the person.
+      if (away && isHumanCheck(seen.current)) t = setTimeout(() => finish(range.current), CHECK_WAIT);
+      else finish(range.current);
+    }, timeout);
     return () => {
       clearTimeout(t);
       clearTimeout(wait.current);
       done.current = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uri, timeout]);
+  }, [at, timeout, away]);
 
   const onData = (data: string) => {
     try {
-      const { text, offers } = JSON.parse(data) as { text?: string; offers?: string[] };
-      if (!text) return;
+      const { text, offers, data: facts, links } = JSON.parse(data) as { text?: string; offers?: string[]; data?: PageData; links?: PageLink[] };
+      if (!text || done.current) return;
       lastLigaText = seen.current = pageReport(text, offers);
-      reading.current = { text, offers };
+      reading.current = { text, offers, data: facts };
+      const next = at === uri ? listedPage(text, links, uri, label, edition) : undefined;
+      if (next) return setListed({ from: uri, to: next });
       if (otherCard(text, label)) return finish(null);
-      const found = ligaSummary(text, kind, { lang, offers, prizePack });
+      // The code of the card is not always the one of the store: another edition that opened by it is no answer.
+      if (at !== uri && facts?.code && edition?.code && at === `${uri}&ed=${encodeURIComponent(edition.code)}` && facts.code !== edition.code) return finish(null);
+      const found = ligaSummary(text, kind, { lang, offers, data: facts, prizePack });
       if (!found) return;
       // The offers, which say the condition of each copy, come a little after the rest of the page.
-      if (Object.keys(found.byCond).length) return finish(found);
+      if (Object.keys(found.byCond).length || facts) return finish(found);
       if (!range.current) wait.current = setTimeout(() => finish(range.current), 6000);
       range.current = found;
     } catch {
@@ -154,13 +85,13 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
     }
   };
 
-  if (away) return <HiddenPage uri={uri} script={READ_PAGE} onMessage={onData} />;
+  if (away) return <HiddenPage uri={at} script={READ_PAGE} onMessage={onData} />;
   return (
     // Zero height hides the page; the browser inside keeps a real size so the page lays out as usual.
     <View style={{ height: 0, overflow: 'hidden' }} pointerEvents="none">
       <WebView
         ref={web as never}
-        source={{ uri }}
+        source={{ uri: at }}
         style={{ width: 360, height: 640 }}
         injectedJavaScript={READ_PAGE}
         onLoadEnd={() => web.current?.injectJavaScript(READ_PAGE)}

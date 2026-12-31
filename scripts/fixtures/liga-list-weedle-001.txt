@@ -1,0 +1,22 @@
+Pokemon Marketplace
+Ordenar por: Nome Português [A-Z]
+Ordenar por: Nome Português [Z-A]
+Ordenar por: Nome Inglês [A-Z]
+Ordenar por: Nome Inglês [Z-A]
+Ordenar por: Menor Preço [0-9]
+Ordenar por: Menor Preço [9-0]
+Ordenar por: Preço Médio [0-9]
+Ordenar por: Preço Médio [9-0]
+Ordenar por: Maior Preço [0-9]
+Ordenar por: Maior Preço [9-0]
+Itens encontrados
+Weedle
+(001/086)
+Holon Research Tower
+R$ 5,95  R$ 7,00  R$ 5,95
+LISTA DE COMPRAS
+Weedle
+(001/086)
+Chaos Rising
+R$ 0,10  R$ 1,06  R$ 4,75
+LISTA DE COMPRAS
