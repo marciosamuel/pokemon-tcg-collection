@@ -31,6 +31,7 @@ import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, 
 import { useOwnedPrintCounts } from '../../hooks';
 import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
+import { energyNameIn } from '../../lib/energyNames';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
 import { knownStamps } from './knownStamps';
@@ -529,7 +530,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <View style={{ padding: 20, gap: 16 }}>
         <View style={{ gap: 6 }}>
-          <Title style={{ fontSize: 26 }}>{localText?.name ?? local.name(card)}</Title>
+          <Title style={{ fontSize: 26 }}>{(international ? energyNameIn(local.lang, card.name) : undefined) ?? localText?.name ?? local.name(card)}</Title>
           <Muted>
             {local.setName(card.setId, card.setName) ?? card.setId} · {cardCode(card)}
           </Muted>
