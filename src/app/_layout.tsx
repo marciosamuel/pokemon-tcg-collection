@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
+import { keepHistory } from '../features/insights/store';
 import { alert, DialogHost, toast } from '../ui/Dialog';
 import { CardActionsHost } from '../features/cards/CardActions';
 import { useStore } from '../store';
@@ -78,6 +79,7 @@ export default function RootLayout() {
     const offs = [useStore.persist.onFinishHydration(run), useQuotes.persist.onFinishHydration(run)];
     return () => offs.forEach((off) => off());
   }, []);
+  useEffect(() => keepHistory(), []);
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
