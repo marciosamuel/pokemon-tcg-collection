@@ -116,6 +116,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Arquivo de fichário ou de deck com tudo: nome, bolsos, páginas e títulos, cor, capa, modelo, shield, deckbox, montado ou não. O formato está no `README.md`.
 - Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Tenho, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
 - Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.
+- Falha de internet não conta como carta que não existe: a linha é procurada de novo duas vezes e, se continuar sem resposta, aparece à parte com "Tentar de novo" (`NoAnswerError` em `tcgdex.ts`).
 - Em fichário existente: substituir pelo arquivo ou acrescentar no fim.
 
 ## 10. Compartilhar (`ShareScreen`)
