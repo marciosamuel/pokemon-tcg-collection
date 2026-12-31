@@ -106,7 +106,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Ordem: Pokédex, tipo, expansão, raridade, número, nome ou manual.
 - Capa por tipo, cor ou carta favorita; modelo do fichário e shield com cor.
 - Páginas que viram com o dedo, setas, pulo para uma página, título por página.
-- Organizar: mover, trocar de lugar, tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, trocar a carta do bolso.
+- Organizar: segurar um bolso e arrastar até outro, na mesma página ou em outra (na borda da tela a página vira; `usePocketDrag.ts` e `pockets.ts`), ou tocar nos dois. Mover empurra os outros, trocar de lugar não, e os dois têm Desfazer.
+- Também em Organizar: tirar (deixando vago ou puxando as seguintes), bolso vago antes ou depois, trocar a carta do bolso.
 - Carta temporária: outra carta ocupa o bolso até a oficial chegar; a temporária pode virar a oficial.
 - Tocar em bolso vago abre a busca para aquele bolso.
 - Só as que faltam, faltantes para a lista de desejos, pedir as que faltam, proxy das que faltam.
@@ -161,14 +162,24 @@ Ordem de importância para quem usa o app, que guia a v2:
 - "Valeu a pena?": valor das cartas pela cotação contra o gasto. Botão para cotar as que saíram.
 - Apagar a abertura, com opção de tirar as cartas da coleção.
 
-## 14. Ajustes, backup e atualização (`SettingsScreen`, `backup.ts`, `updater.ts`)
+## 14. Gráficos (`features/insights`)
+
+- Aberta pelo cartão de valor do Início, com quatro abas (3.2.0).
+- Valor: quanto a coleção vale por dia, por que mudou (preço, cartas que entraram ou saíram, preços acertados), cartas que mais mexeram e cópias que sobram, que vão para troca de uma vez, com Desfazer.
+- Gastos: registrar gasto ou venda, com o frete junto; gasto por mês e por tipo. Aberturas de booster e inscrições de torneio entram sozinhas.
+- Resultado = vendido + quanto a coleção cresceu desde que o histórico começou − gasto. Achar o preço de uma carta que já era sua não conta como lucro.
+- Torneios: deck, inscrição e cada rodada (oponente e V, E ou D); vitórias por deck e contra cada oponente.
+- Cartas: o que sai na próxima rotação em cada deck, cópias por tipo e quanto falta nos fichários.
+- Planilha: exporta tudo em um arquivo .xlsx.
+
+## 15. Ajustes, backup e atualização (`SettingsScreen`, `backup.ts`, `updater.ts`)
 
 - Idioma em que as cartas aparecem e idioma padrão das cópias.
 - Mensagens do WhatsApp para procurar, trocar e vender.
 - Backup em ZIP (exportar e restaurar), com a hora da última gravação.
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
-## 15. Regras que valem em todo o app
+## 16. Regras que valem em todo o app
 
 - Tirar uma carta de um deck ou de um fichário mostra "Desfazer" por alguns segundos (2.0.0).
 - Vibração leve ao marcar pela folha de ações e ao segurar uma carta (2.0.0).

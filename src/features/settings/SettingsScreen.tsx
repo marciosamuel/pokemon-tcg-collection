@@ -41,7 +41,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
   };
 
   const doImport = () =>
-    alert('Restaurar backup?', 'Isso substitui toda a coleção, fichários e decks que estão no app agora.', [
+    alert('Restaurar backup?', 'Isso substitui o que está no app agora: coleção, fichários, decks, cotações, gastos e torneios.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Escolher arquivo',
@@ -171,7 +171,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
 
         <Card_>
           <H2>Backup</H2>
-          <Muted>O ZIP leva coleção, fichários, decks e ajustes, mais um CSV e os decks em texto para abrir em qualquer lugar.</Muted>
+          <Muted>O ZIP leva coleção, fichários, decks, cotações, gastos, torneios e ajustes, mais um CSV e os decks em texto para abrir em qualquer lugar.</Muted>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Exportar ZIP" icon="upload" style={{ flex: 1 }} loading={busy === 'export'} onPress={doExport} />
             <Button label="Restaurar" icon="download" variant="secondary" style={{ flex: 1 }} loading={busy === 'import'} onPress={doImport} />

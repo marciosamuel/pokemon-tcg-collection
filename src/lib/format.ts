@@ -231,6 +231,12 @@ export const fmtMoney = (v: number | undefined, unit: string) =>
 /** "1 carta" / "3 cartas": a count with the right singular or plural word. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The day and time for the name of a file, by the clock of the phone: "2026-12-31-11-47". */
+export function fileTime(at = Date.now()): string {
+  const d = new Date(at);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
 /** "hoje às 21:58", "ontem às 09:10", "03/12/2026 às 18:00": the day and time something happened. */
 export function stamp(at: number): string {
   const d = new Date(at);
