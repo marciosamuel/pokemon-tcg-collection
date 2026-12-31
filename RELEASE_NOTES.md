@@ -1,5 +1,6 @@
-Pokédeck 2.5.3: Prize Pack sem foil que aparecia como foil.
+Pokédeck 2.6.0: selo e brilho na própria carta.
 
-- O Reshiram PFL 017 do Prize Pack 9 agora aparece sem foil, como a carta é de verdade
-- Vale para qualquer série em que a lista traga uma observação sobre foil ao lado da carta
-- Junto vem o que entrou na 2.5.2: Prize Pack ao lado da carta na Buscar e nos fichários
+- O selo do Prize Pack e o de 30 anos aparecem como o símbolo de verdade, no lugar em que vêm na carta, em vez da etiqueta
+- Foil brilha na ilustração, reverse foil brilha em volta dela, e o foil do Prize Pack tem pontinhos na carta toda
+- Promos de Liga Pokémon com o logo atrás do texto: Colress's Tenacity SFA 057 e Pidgey 151 já aparecem ao lado da carta normal; as outras você marca em "+ Marcar uma com selo", Play! Pokémon
+- As cartas do Prize Pack 9 usam a imagem oficial da Pokémon, em português quando houver

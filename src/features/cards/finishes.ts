@@ -1,6 +1,6 @@
 import type { Card, Owned } from '../../types';
 import type { LigaFinish } from '../../lib/format';
-import { anniversaryPrint } from './anniversary';
+import { knownStamps } from './knownStamps';
 import { stampShort } from './stamps';
 
 /**
@@ -129,12 +129,9 @@ export function withFoils(cards: Card[]): Card[] {
   return cards.flatMap((c) => [c, ...extraPrints(c)]);
 }
 
-/** Every print of the expansion and, after them, the stamped ones, which never come in a booster: 30 years, from a deck, and Prize Pack, from the finder. */
+/** Every print of the expansion and, after them, the stamped ones, which never come in a booster: those of decks and leagues, and Prize Pack, from the finder. */
 export function withPrints(cards: Card[], prizes?: (card: Card) => Card[]): Card[] {
-  return cards.flatMap((c) => {
-    const stamped = anniversaryPrint(c);
-    return [c, ...extraPrints(c), ...(stamped ? [stamped] : []), ...(prizes && !c.origin && !c.db ? prizes(c) : [])];
-  });
+  return cards.flatMap((c) => [c, ...extraPrints(c), ...knownStamps(c), ...(prizes && !c.origin && !c.db ? prizes(c) : [])]);
 }
 
 /** "Reverse Friend Ball" -> "Reverse foil · Friend Ball"; the general names say what the pattern is. */
