@@ -1951,6 +1951,72 @@ await step('55-share-whole-collection', async () => {
   if (await seen('So Desejo').count()) throw new Error('a card on the wish list is offered');
 });
 
+await step('60-binder-drag', async () => {
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Arrastar\n# Bolsos: 2x2\n1 Inkay DLR 60\n1 Sableye DLR 62\n1 Umbreon DLR 63\n1 Murkrow DLR 67\n1 Absol DLR 69\n1 Zorua DLR 70');
+  await tap('Procurar cartas'); await page.getByText('6 de 6 encontradas').waitFor({ timeout: 10000 });
+  await tap('Criar o fichário'); await tap('Abrir fichário'); await seen('Página 1 de 2').waitFor({ timeout: 8000 });
+  await tap('Organizar'); await page.waitForTimeout(300);
+  const center = async (name) => { const b = await seen(name).boundingBox(); return { x: b.x + b.width / 2, y: b.y + 60 }; };
+  const lift = async (name) => { const at = await center(name); await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.waitForTimeout(450); await page.getByTestId('held-pocket').waitFor(); return at; };
+  const drop = async (toast) => { await page.mouse.up(); await seen(toast).waitFor(); await page.getByTestId('held-pocket').waitFor({ state: 'detached' }); };
+  const order = async (want) => {
+    await page.waitForTimeout(300); await send('Copiar lista do fichário'); await page.waitForTimeout(300);
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    const got = text.split('\n').filter((l) => /^(\[|\(vago)/.test(l)).map((l) => (l.startsWith('(') ? '_' : l.split(' ').slice(-3)[0])).join(' ');
+    if (got !== want) throw new Error(`pockets: ${got}, expected ${want}`);
+    await page.getByText('Pedir as que faltam (WhatsApp)').waitFor({ state: 'detached' });
+  };
+  // Within the page, straight down: the screen must not scroll away with the finger.
+  const down = await center('Umbreon'); await lift('Inkay');
+  await page.mouse.move(down.x, down.y, { steps: 8 }); await shot('60-dragging'); await drop('Bolso movido');
+  // Taken back, while the note is there.
+  await tapSeen('Desfazer'); await order('Inkay Sableye Umbreon Murkrow Absol Zorua');
+  // To the next page: the card waits at the side, the page turns, and it goes into the pocket it is left on.
+  const left = await center('Inkay'); await lift('Sableye');
+  await page.mouse.move(384, left.y, { steps: 8 }); await seen('Página 2 de 2').waitFor();
+  await page.mouse.move(left.x, left.y, { steps: 8 }); await page.waitForTimeout(400); await shot('60-other-page'); await drop('Bolso movido');
+  await order('Inkay Umbreon Murkrow Absol Sableye Zorua');
+  // Changing places, and a free pocket past the last card. The last pocket of the page is the free one.
+  await tapSeen('Trocar de lugar');
+  const from = await lift('Zorua'); await page.mouse.move(from.x, from.y + 240, { steps: 8 }); await drop('Bolsos trocados de lugar');
+  await order('Inkay Umbreon Murkrow Absol Sableye _ _ Zorua');
+  // Back to the first page.
+  await lift('Sableye'); await page.mouse.move(6, left.y, { steps: 8 }); await seen('Página 1 de 2').waitFor();
+  await page.mouse.move(left.x, left.y, { steps: 8 }); await drop('Bolsos trocados de lugar');
+  await order('Sableye Umbreon Murkrow Absol Inkay _ _ Zorua');
+  // Held and let go without moving only picks the pocket.
+  await lift('Sableye'); await page.mouse.up(); await seen('Sableye · bolso 1').waitFor();
+  await page.getByText('Concluir organização').filter({ visible: true }).click();
+  // Outside the organize mode, holding still opens the shortcuts.
+  const at = await center('Umbreon'); await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.waitForTimeout(450); await page.mouse.up();
+  await seen('Organizar a partir deste bolso').waitFor();
+});
+
+await step('61-binder-drag-far', async () => {
+  // A low screen and many pages: the card goes past pages that are not drawn yet, and the screen scrolls to the last row.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  const cards = ['Inkay DLR 60', 'Sableye DLR 62', 'Umbreon DLR 63', 'Murkrow DLR 67', 'Absol DLR 69', 'Zorua DLR 70', 'Zoroark DLR 71', 'Deino DLR 72', 'Hydreigon DLR 73', 'Honchkrow DLR 68'];
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('# Fichário: Longe\n# Bolsos: 1x2\n' + cards.map((c) => `1 ${c}`).join('\n'));
+  await tap('Procurar cartas'); await page.getByText('10 de 10 encontradas').waitFor({ timeout: 10000 });
+  await tap('Criar o fichário'); await tap('Abrir fichário'); await seen('Página 1 de 5').waitFor({ timeout: 8000 });
+  await tap('Organizar'); await page.waitForTimeout(300);
+  const box = await seen('Inkay').boundingBox();
+  const x = box.x + box.width / 2; const y = box.y + 20;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(450);
+  await page.mouse.move(386, y, { steps: 6 }); await seen('Página 5 de 5').waitFor();
+  if (!(await page.locator('[data-testid="held-pocket"]').count())) throw new Error('the card was let go on the way');
+  // Waiting at the bottom of the screen brings the second pocket of the page up to the card.
+  await page.mouse.move(x, 838, { steps: 6 }); await page.waitForTimeout(1500); await shot('61-scrolled');
+  await page.mouse.up(); await seen('Bolso movido').waitFor(); await page.waitForTimeout(300);
+  await send('Copiar lista do fichário'); await page.waitForTimeout(300);
+  const lines = (await page.evaluate(() => navigator.clipboard.readText())).split('\n').filter((l) => l.startsWith('['));
+  if (!lines[9].includes('Inkay') || !lines[0].includes('Sableye')) throw new Error('order: ' + lines.join(' / '));
+});
+
+
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();
 server.close();

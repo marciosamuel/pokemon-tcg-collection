@@ -17,7 +17,7 @@ export type DialogAction = {
 };
 
 type DialogState = { title: string; message?: string; actions: DialogAction[]; menu: boolean };
-type ToastState = { id: number; message: string; long: boolean; undo?: () => void; bottom?: number };
+type ToastState = { id: number; message: string; long: boolean; undo?: () => void; bottom?: number; stay?: number };
 
 let setDialog: ((d: DialogState | null) => void) | null = null;
 let setToast: ((t: ToastState | null) => void) | null = null;
@@ -38,9 +38,9 @@ export function toast(message: string, long = false, bottom?: number) {
   setToast?.({ id: ++toastId, message, long, bottom });
 }
 
-/** A note of something that was just done, with "Desfazer" beside it for a few seconds. */
-export function toastUndo(message: string, undo: () => void, bottom?: number) {
-  setToast?.({ id: ++toastId, message, long: true, undo, bottom });
+/** A note of something that was just done, with "Desfazer" beside it for a few seconds (`stay`, in ms, 5 s when unset). */
+export function toastUndo(message: string, undo: () => void, bottom?: number, stay?: number) {
+  setToast?.({ id: ++toastId, message, long: true, undo, bottom, stay });
 }
 
 function ToastView({ state }: { state: ToastState | null }) {
@@ -55,7 +55,7 @@ function ToastView({ state }: { state: ToastState | null }) {
     opacity.setValue(0);
     const anim = Animated.sequence([
       Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-      Animated.delay(state.undo ? 5000 : state.long ? 3400 : 1700),
+      Animated.delay(state.undo ? state.stay ?? 5000 : state.long ? 3400 : 1700),
       Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
     ]);
     anim.start(({ finished }) => finished && setShown(null));

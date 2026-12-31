@@ -23,6 +23,7 @@ Também foi pedido: rever tocar, segurar e deslizar, ver em grade e em lista, es
 | --- | --- |
 | Tocar | Abre. Nas telas feitas para marcar (Marcar rápido, montar deck, Abrir booster) soma 1 |
 | Segurar | Abre os atalhos do que foi segurado (carta, deck, fichário, expansão) |
+| Segurar e arrastar, com Organizar ligado no fichário | Leva o bolso para outro lugar |
 | Deslizar para os lados | Vai para a carta ou a página ao lado |
 | Deslizar a bandeja do deck | Abre e fecha |
 
