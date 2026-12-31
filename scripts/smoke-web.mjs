@@ -1951,6 +1951,34 @@ await step('55-share-whole-collection', async () => {
   if (await seen('So Desejo').count()) throw new Error('a card on the wish list is offered');
 });
 
+await step('56-insights', async () => {
+  // Money and matches are written down in two sheets, and the charts and the account follow them.
+  await page.goto('http://localhost:8099/insights'); await seen('Valor ao longo do tempo').waitFor(); await shot('56-value');
+  const records = () => page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-records-v1')).state);
+  const tab = (name) => page.getByRole('tab', { name, exact: true }).filter({ visible: true }).last().click();
+  await tab('Gastos'); await seen('Registrar gasto ou venda').click();
+  await tapSeen('Salvar'); await seen('Escreva o valor, como 24,90.').waitFor();
+  await page.getByLabel('Quanto, em reais').fill('100,50'); await page.getByLabel('Frete junto').fill('20'); await tapSeen('Salvar');
+  await seen('Para onde foi o dinheiro').waitFor(); await shot('56-money');
+  const money = (await records()).money.map((m) => [m.kind, m.amount]);
+  if (JSON.stringify(money) !== '[["cards",100.5],["shipping",20]]') throw new Error(JSON.stringify(money));
+  await tab('Torneios'); await seen('Registrar torneio').click();
+  await page.getByLabel('Oponente: Dragapult ex').click(); await page.getByLabel('Rodada 1: Vitória').click();
+  // Without a deck of their own the name is asked for, next to the button.
+  await seen('Outro').click(); await tapSeen('Salvar torneio'); await seen('Falta o deck, no começo do painel.').waitFor();
+  await page.getByLabel('Nome do deck').fill('Emprestado'); await tapSeen('Salvar torneio');
+  await seen('Você venceu 100%').waitFor(); await shot('56-tournaments');
+  const [t] = (await records()).tournaments;
+  if (t.rounds.length !== 1 || t.rounds[0].foe !== 'Dragapult ex' || t.rounds[0].result !== 'win') throw new Error(JSON.stringify(t));
+  // What is erased can be taken back for a few seconds.
+  await seen('Emprestado').click(); await tapSeen('Apagar'); await seen('Torneio apagado').waitFor();
+  if ((await records()).tournaments.length) throw new Error('the tournament was not erased');
+  await tapSeen('Desfazer'); await seen('Você venceu 100%').waitFor();
+  if (JSON.stringify((await records()).tournaments) !== JSON.stringify([t])) throw new Error('the tournament did not come back as it was');
+  await tab('Cartas'); await page.waitForTimeout(300); await shot('56-cards');
+});
+
+
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();
 server.close();
