@@ -1,4 +1,3 @@
-Pokédeck 2.11.2: dois ajustes nas cartas com selo.
+Pokédeck 2.11.5: conserto na cotação automática.
 
-- As cartas da Celebração de 30 Anos não ganham mais um segundo selo por cima do que a figura já traz
-- Com uma expansão aberta, as cartas de Prize Pack não aparecem mais; elas continuam nas expansões Prize Pack e na busca por nome ou número
+- O preço da última carta de uma rodada com o app minimizado podia se perder, e ela era cotada de novo na abertura seguinte. Agora ele é gravado antes de a cotação terminar

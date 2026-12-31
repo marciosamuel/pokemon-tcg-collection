@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { allowNotices, clearNotice, hold, letGo, notice, onNoticeTap, quotesAlone, tell } from '../../native/behind';
 import { navigation } from '../../navigation';
 import { useStore } from '../../store';
+import { flushStorage } from '../../store/storage';
 import { alert, toast } from '../../ui/Dialog';
 import { cardCode } from '../../lib/format';
 import { ligaFinish } from '../cards/finishes';
@@ -100,7 +101,7 @@ export function QuoteRunner() {
       alive = false;
       lost();
       setHeld(false);
-      letGo();
+      void letGo(flushStorage);
       deactivateKeepAwake(AWAKE).catch(() => {});
     };
   }, [working, auto]);
