@@ -1,7 +1,5 @@
-Pokédeck 2.10.0: fichário de troca e venda que se enche sozinho.
+Pokédeck 2.10.2: conserto na lista para o TCG Live.
 
-- O fichário "Troca e venda", verde e 4x3, já aparece pronto nos seus fichários
-- Toda carta com cópia em "Para troca ou venda" entra nele, e sai quando a cópia sai da troca
-- Cada bolso mostra o preço e quantas cópias há; o topo soma o que você está pedindo
-- Segure um bolso para "Troquei ou vendi 1", que tira a cópia da coleção, ou "Tirar da troca"
-- Botões para enviar a lista de troca ou de venda, na ordem do fichário, e para preencher os preços vazios com a cotação
+- Copiar ou enviar a lista para o TCG Live põe cada carta na seção certa, também quando o deck usa uma versão trocada (Prize Pack, foil, selo)
+- A folha de trocar versão mostra os nomes no idioma do app
+- Ao abrir uma expansão, o app diz quantas são cartas, quantas são versões com foil e reverse e quantas têm selo

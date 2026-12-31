@@ -4,6 +4,7 @@ import { useStore } from '../../store';
 import type { Card } from '../../types';
 import { filterParams, inStandard, noCardFilters } from '../cards/cardFilters';
 import { ensureDetails } from '../cards/details';
+import { plainPrint } from '../cards/stamps';
 import { playKey, playName } from '../cards/versions';
 import { baseId } from './deckPrints';
 
@@ -62,7 +63,11 @@ async function hasLegalReprint(card: Card): Promise<boolean> {
   const { names } = await standardIndex();
   const twins = names.get(playName(card)) ?? names.get(normName(card.name)) ?? [];
   let ok = false;
-  if (twins.length) {
+  const cards = useStore.getState().cards;
+  // No Pokémon has the name of a Trainer or an Energy: any print that was read tells it for all.
+  const kind = card.category ?? twins.map((t) => cards[t]?.category).find(Boolean);
+  if (twins.length && kind && kind !== 'Pokemon') ok = true;
+  else if (twins.length) {
     const mine = card.category && playKey(card) ? card : await read(id);
     if (mine.category !== 'Pokemon') ok = !!mine.category;
     else for (const t of twins) if ((ok = playKey(await read(t)) === playKey(mine))) break;
@@ -109,9 +114,9 @@ export function useOutOfStandard(cards: Card[]): { ids: Set<string>; checked: bo
 
 /**
  * For the deck builder: the expansions with a card of the format, and the old prints the person has
- * that are still legal. Those are looked for once the screen has its list (`idle`).
+ * that are still legal. Those are looked for once the screen has its list (`idle`), starting with the prints of the cards in it (`listed`).
  */
-export function useStandard(on: boolean, owned: Map<string, { qty: number }>, idle: boolean): { sets: Set<string> | null; old: Card[] } {
+export function useStandard(on: boolean, owned: Map<string, { qty: number }>, idle: boolean, listed: Card[]): { sets: Set<string> | null; old: Card[] } {
   const [sets, setSets] = useState<Set<string> | null>(null);
   const [old, setOld] = useState<Card[]>([]);
   useEffect(() => {
@@ -122,17 +127,37 @@ export function useStandard(on: boolean, owned: Map<string, { qty: number }>, id
       if (alive) setSets(legal);
       const cards = useStore.getState().cards;
       // A copy that only exists as a foil or stamped print is a copy of its card.
-      const mine = [...new Set([...owned].filter(([, o]) => o.qty > 0).map(([id]) => baseId(id)))].map((id) => cards[id]);
+      const base = new Map<string, Card | undefined>();
+      for (const [id, o] of owned) {
+        // With only such a print in the collection, the card itself may never have been kept: it is made from the print.
+        if (o.qty > 0 && !base.get(baseId(id))) base.set(baseId(id), cards[baseId(id)] ?? (cards[id] && plainPrint(cards[id])));
+      }
+      const mine = [...base.values()];
       // A card not read yet is told by its id: the prints with a mark of the format are in the answer.
       const maybe = mine.filter((c): c is Card => !!c && !c.db && !c.origin && !inStandard(c) && !!names.get(playName(c)) && !names.get(playName(c))!.includes(c.id));
-      const ok = await few(maybe, (c) => (alive ? hasLegalReprint(c).catch(() => false) : Promise.resolve(false)));
-      const legalOld = maybe.filter((_, i) => ok[i]);
-      ensureDetails(legalOld, undefined, true);
-      if (alive) setOld(legalOld);
+      // The ones with a card on the screen are told first, and the others join in as they are known:
+      // a big collection has hundreds of old cards, and each may have to be read.
+      const inSight = new Set(listed.map((c) => playName(c)));
+      const near = maybe.filter((c) => inSight.has(playName(c)));
+      const far = maybe.filter((c) => !inSight.has(playName(c)));
+      const found: Card[] = [];
+      const steps = [near];
+      for (let i = 0; i < far.length; i += 60) steps.push(far.slice(i, i + 60));
+      for (const step of steps) {
+        const ok = await few(step, (c) => (alive ? hasLegalReprint(c).catch(() => false) : Promise.resolve(false)));
+        if (!alive) return;
+        const more = step.filter((_, i) => ok[i]);
+        if (!more.length) continue;
+        found.push(...more);
+        ensureDetails(more, undefined, true);
+        const now = [...found];
+        // What an earlier list already found stays while this one is gone through.
+        setOld((was) => [...now, ...was.filter((c) => base.has(c.id) && !now.some((x) => x.id === c.id))]);
+      }
     })().catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [on, owned, idle]);
+  }, [on, owned, idle, listed]);
   return { sets: on ? sets : null, old };
 }
