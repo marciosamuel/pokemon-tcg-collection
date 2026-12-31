@@ -47,7 +47,7 @@ import { SetHits } from './SetHits';
 import { matchSets } from './matchSets';
 import { Body, Button, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
 import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
-import { useDeckCounts, useDeckUsage, usePlayPool, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
+import { useDeckCounts, useDeckUsage, useOwnedPrintCounts, usePlayPool, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
 import type { RootStackParamList } from '../../navigation';
 import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -64,7 +64,7 @@ import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
 import { fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
-import { plainPrint } from '../cards/stamps';
+import { baseId, deckPrints, printQty } from '../decks/deckPrints';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -161,10 +161,10 @@ export function ExploreScreen() {
   // True while `asLang` was chosen by the app, for a numbering no database had; it leaves with that search.
   const autoLang = useRef(false);
   const markLang = asLang ?? langForDb(db);
-  const ownIdx = useOwnedIndex();
-  const pool = usePlayPool();
+  const idx = useOwnedIndex();
   // To play, a foil or stamped copy counts for the card it is a print of.
-  const idx = deckId ? pool : ownIdx;
+  const pool = usePlayPool();
+  const printCounts = useOwnedPrintCounts();
   const states = useStore((s) => s.states);
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const w = useGridWidth(3);
@@ -339,7 +339,7 @@ export function ExploreScreen() {
         let direct = false;
         if (!q && !openSet) {
           // What can be told from a line of the list is told before the cut, so the cut keeps the right cards.
-          const mine = (id: string) => (idx.get(id)?.qty ?? 0) > 0;
+          const mine = (id: string) => (pool.get(id)?.qty ?? 0) > 0;
           // Owning only a foil or stamped print of a card is enough for it to be listed.
           const minePrint = new Set([...idx].filter(([id, o]) => o.qty > 0 && id.includes('~')).map(([id]) => id.split('~')[0]));
           const briefs = (await searchByFilters(filterParams(f))).filter((b) => (!f.mega || isMega(b.name)) && (!f.ex || isEx(b.name)) && (own === 'all' || (own === 'have' ? mine(b.id) || minePrint.has(b.id) : !mine(b.id))));
@@ -354,8 +354,6 @@ export function ExploreScreen() {
         } else if (!q && openSet && prizeNumber(openSet.id)) {
           // A Prize Pack: its cards come from the list of the wiki, as stamped prints of the cards they reproduce.
           cards = (await prizePackCards(prizeNumber(openSet.id)!)).cards;
-          // A deck lists the card itself, whatever print of it is played.
-          if (deckId) cards = [...new Map(cards.map((c) => [c.id.split('~')[0], plainPrint(c)])).values()];
           how = active ? 'client' : null;
           if (my === seq.current) {
             setFromJa(false);
@@ -504,11 +502,10 @@ export function ExploreScreen() {
   }, [query, openSet, db, cardLang, fKey, bySet, standardOnly, everywhere ? own : '']);
 
   // The details arrive in the store as they are read: the list is judged with what is known now.
-  // Outside a deck the finishes of each card are shown too, and they are known once the card was read.
-  const foils = !deckId;
-  const known = useStore((s) => (narrowed || foils || grouped ? s.cards : null));
+  // The finishes of each card are shown too, and they are known once the card was read.
+  const known = useStore((s) => s.cards);
   const { listed: judged, unread } = useMemo(() => {
-    if (!narrowed || !known) return { listed: known ? results.map((r) => (known[r.id]?.variants ? known[r.id] : r)) : results, unread: [] as Card[] };
+    if (!narrowed) return { listed: results.map((r) => (known[r.id]?.variants ? known[r.id] : r)), unread: [] as Card[] };
     const ok: Card[] = [];
     const wait: Card[] = [];
     // What the database already narrowed is trusted until the card says otherwise. What it cannot
@@ -555,13 +552,13 @@ export function ExploreScreen() {
   // Which finishes each card came in is in its details: the cards in sight are read once.
   const foilsAsked = useRef(new Set<string>());
   useEffect(() => {
-    if (!foils || loading) return;
+    if (loading) return;
     const need = listed.filter((c) => !c.db && !c.origin && !c.variants && !foilsAsked.current.has(c.id));
     if (!need.length) return;
     for (const c of need) foilsAsked.current.add(c.id);
     ensureDetails(need);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [foils, loading, listed.map((c) => c.id).join(',')]);
+  }, [loading, listed.map((c) => c.id).join(',')]);
 
   // Language a copy of this card gets: the one chosen here, or the one of the database it came from.
   const langOf = (c: Card): Lang | undefined => {
@@ -619,11 +616,11 @@ export function ExploreScreen() {
     tick();
     taking.current = null;
     useStore.getState().upsertCards([c]);
-    useStore.getState().setDeckQty(now.id, c.id, (now.cards.find((x) => x.cardId === c.id)?.qty ?? 0) + 1);
+    useStore.getState().setDeckQty(now.id, c.id, printQty(now, c.id, printCounts) + 1);
   };
   const takeOut = (c: Card) => {
     const now = useStore.getState().decks.find((d) => d.id === deckId);
-    const cur = now?.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
+    const cur = now ? printQty(now, c.id, printCounts) : 0;
     if (!now || !cur) return;
     if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.', false, overTray);
     tick();
@@ -688,24 +685,12 @@ export function ExploreScreen() {
   // The stamped prints were never made in Chinese, Japanese or Korean, so marking in those shows only the finishes.
   const printsOf = (c: Card) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], prizes));
   const every = useMemo(
-    () => (foils ? listed.flatMap(printsOf) : listed),
+    () => listed.flatMap(printsOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [foils, listed, prizes, asLang, db, found],
+    [listed, prizes, asLang, db, found],
   );
   // The stamped prints sit beside their card, but an expansion is complete without them.
   const ofSet = every.filter((c) => !c.origin || !c.stamp || isPatternStamp(c.stamp) || !!prizeNumber(openSet?.id ?? ''));
-  // A deck lists each card once, with the special prints of it the person has written under it.
-  const special = useMemo(() => {
-    const out = new Map<string, string>();
-    if (!deckId) return out;
-    const cards = useStore.getState().cards;
-    for (const [id, o] of ownIdx) {
-      const c = o.qty > 0 ? cards[id] : undefined;
-      const label = c?.origin ? printLabel(c) : undefined;
-      if (label) out.set(c!.origin!, [out.get(c!.origin!), label].filter(Boolean).join(', '));
-    }
-    return out;
-  }, [deckId, ownIdx]);
   const passed = own === 'all' ? every : every.filter((c) => (own === 'have' ? has(c) : !has(c)));
   const passedIds = passed.map((c) => c.id).join(',');
   const kept = useMemo(() => {
@@ -726,8 +711,9 @@ export function ExploreScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kept, order, idx]);
   // Prints of the same card under one of them: the one picked, the one in the deck, or the one there are more copies of.
-  const inDeckQty = (id: string) => deck?.cards.find((x) => x.cardId === id)?.qty ?? 0;
-  const { cells, versionOf } = useVersions(shown, grouped, faces, deck?.cards, idx);
+  const inDeckPrints = useMemo(() => (deck ? deckPrints(deck, printCounts) : undefined), [deck, printCounts]);
+  const inDeckQty = (id: string) => inDeckPrints?.find((x) => x.cardId === id)?.qty ?? 0;
+  const { cells, versionOf } = useVersions(shown, grouped, faces, inDeckPrints, idx);
   const toggleGrouped = () => {
     const s = useStore.getState();
     s.setSettings({ groupVersions: { ...s.settings.groupVersions, [groupKey]: !grouped } });
@@ -836,7 +822,7 @@ export function ExploreScreen() {
   const versionsSheet = openVersion ? (
     <VersionsSheet
       version={openVersion}
-      printsOf={foils ? printsOf : undefined}
+      printsOf={printsOf}
       hint={deckId ? 'Toque na que você quer usar. As cópias já no deck trocam junto.' : quick ? 'Toque soma 1 em Tenho.' : listId ? 'Toque na que você quer.' : 'Toque abre a carta.'}
       owned={(c) => idx.get(c.id)?.qty ?? 0}
       inDeck={deckId ? (c) => inDeckQty(c.id) : undefined}
@@ -1116,7 +1102,7 @@ export function ExploreScreen() {
   const held = useMemo(() => new Map([...inUse].filter(([, n]) => n.ready).map(([id, n]) => [id, { ready: n.ready, test: 0 }])), [inUse]);
   const pressCard = useStable(onTile);
   const holdCard = useStable(onHold);
-  const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet, versionOf, special }), [idx, states, deck, inUse, found, mixed, inSet, versionOf, special]);
+  const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet, versionOf }), [idx, states, deck, inUse, found, mixed, inSet, versionOf]);
   // The search field lives outside the lists: swapping the list must not remount it, or the keyboard closes.
   const pad = { paddingHorizontal: 20, paddingBottom: 40 };
 
@@ -1325,10 +1311,10 @@ export function ExploreScreen() {
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
                 // Building a deck, what matters is what a ready deck already holds.
-                inUse={deckId ? held.get(item.id) : inUse.get(item.id)}
+                inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)}
                 onPressCard={pressCard}
                 onHoldCard={holdCard}
-                note={mixed ? found?.[item.id]?.source : special.has(item.id) ? `Tenho em ${special.get(item.id)}` : undefined}
+                note={mixed ? found?.[item.id]?.source : undefined}
               />
               {prints.length > 1 ? <VersionsButton name={localName(item)} count={prints.length} width={w} onPress={() => setOpenVersion(versionOf.get(item.id)!)} /> : null}
               {inDeck && deckId ? (

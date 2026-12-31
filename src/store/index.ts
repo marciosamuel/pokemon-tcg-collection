@@ -5,6 +5,8 @@ import { once } from '../lib/once';
 import { useOnScreen } from './onScreen';
 import { lazyStorage } from './storage';
 import { addsNothing } from './cardMerge';
+import { baseId, foldPrints, ownedPrints, swapPrints, withPrintQty } from '../features/decks/deckPrints';
+import { plainPrint } from '../features/cards/stamps';
 import { isReady } from '../features/decks/deckState';
 import { wantAfterGain } from '../features/collection/want';
 import type { Card, CardState, Condition, Deck, DeckCard, Finish, Lang, Owned, Settings, UserList } from '../types';
@@ -223,56 +225,48 @@ const store = createStore<Store>()(
       createDeck: (name, cards = [], color) => {
         const id = uid();
         const now = Date.now();
-        set((s) => ({ decks: [...s.decks, { id, name, cards, color, createdAt: now, updatedAt: now }] }));
+        set((s) => ({ ...withBases(s.cards, cards), decks: [...s.decks, { id, name, cards: foldPrints(cards), color, createdAt: now, updatedAt: now }] }));
         return id;
       },
 
       updateDeck: (id, patch) =>
         set((s) => ({
+          ...withBases(s.cards, patch.cards),
           decks: s.decks.map((d) => {
             if (d.id !== id) return d;
             // The list of a ready deck is locked: it only changes once the deck is back in testing.
             const { cards, ...rest } = patch;
             const locked = isReady(d) && patch.built !== false;
-            return { ...d, ...(cards && !locked ? { cards } : null), ...rest, updatedAt: Date.now() };
+            return { ...d, ...(cards && !locked ? { cards: foldPrints(cards) } : null), ...rest, updatedAt: Date.now() };
           }),
         })),
 
       deleteDeck: (id) => set((s) => ({ decks: s.decks.filter((d) => d.id !== id) })),
 
       setDeckQty: (deckId, cardId, qty) =>
-        set((s) => ({
-          decks: s.decks.map((d) => {
-            if (d.id !== deckId || isReady(d)) return d;
-            const exists = d.cards.some((c) => c.cardId === cardId);
-            let cards = exists
-              ? d.cards.map((c) => (c.cardId === cardId ? { ...c, qty } : c))
-              : [...d.cards, { cardId, qty }];
-            cards = cards.filter((c) => c.qty > 0);
-            return { ...d, cards, updatedAt: Date.now() };
-          }),
-        })),
+        set((s) => {
+          const owned = printsOwned(s);
+          return {
+            ...withBases(s.cards, [{ cardId, qty }]),
+            decks: s.decks.map((d) => (d.id !== deckId || isReady(d) ? d : { ...d, cards: withPrintQty(d.cards, cardId, qty, owned), updatedAt: Date.now() })),
+          };
+        }),
 
       swapInDeck: (deckId, from, to, qty) =>
-        set((s) => ({
-          decks: s.decks.map((d) => {
-            const source = d.cards.find((c) => c.cardId === from);
-            if (d.id !== deckId || isReady(d) || !source || from === to || qty <= 0) return d;
-            const moved = Math.min(qty, source.qty);
-            const listed = d.cards.some((c) => c.cardId === to);
-            const cards: DeckCard[] = [];
-            for (const c of d.cards) {
-              if (c.cardId === from) {
-                if (c.qty > moved) cards.push({ ...c, qty: c.qty - moved });
-                // The new print takes the place of the one it stands in for.
-                if (!listed) cards.push({ cardId: to, qty: moved });
-              } else if (c.cardId === to) cards.push({ ...c, qty: c.qty + moved });
-              else cards.push(c);
-            }
-            const gone = source.qty === moved;
-            return { ...d, cards, coverCardId: gone && d.coverCardId === from ? to : d.coverCardId, coverCardId2: gone && d.coverCardId2 === from ? to : d.coverCardId2, updatedAt: Date.now() };
-          }),
-        })),
+        set((s) => {
+          const owned = printsOwned(s);
+          return {
+            ...withBases(s.cards, [{ cardId: to, qty }]),
+            decks: s.decks.map((d) => {
+              if (d.id !== deckId || isReady(d)) return d;
+              const cards = swapPrints(d.cards, from, to, qty, owned);
+              if (cards === d.cards) return d;
+              const [was, now] = [baseId(from), baseId(to)];
+              const gone = !cards.some((c) => c.cardId === was);
+              return { ...d, cards, coverCardId: gone && d.coverCardId === was ? now : d.coverCardId, coverCardId2: gone && d.coverCardId2 === was ? now : d.coverCardId2, updatedAt: Date.now() };
+            }),
+          };
+        }),
 
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
@@ -306,7 +300,7 @@ export function keptCards(s: PersistedData): Record<string, Card> {
   const ids = new Set<string>(Object.keys(s.states));
   for (const o of Object.values(s.owned)) ids.add(o.cardId);
   for (const d of s.decks) {
-    for (const c of d.cards) ids.add(c.cardId);
+    for (const c of d.cards) for (const id of [c.cardId, ...Object.keys(c.prints ?? {})]) ids.add(id);
     if (d.coverCardId) ids.add(d.coverCardId);
     if (d.coverCardId2) ids.add(d.coverCardId2);
   }
@@ -326,6 +320,14 @@ export function keptCards(s: PersistedData): Record<string, Card> {
   }
   return out;
 }
+
+/** A line of a deck is the card itself, so a print put in one brings the card it is of when that is not known yet. */
+function withBases(cards: Record<string, Card>, lines: DeckCard[] = []): { cards: Record<string, Card> } {
+  const more = lines.flatMap((l) => (cards[l.cardId]?.origin && !cards[baseId(l.cardId)] ? [plainPrint(cards[l.cardId])] : []));
+  return { cards: more.length ? { ...cards, ...Object.fromEntries(more.map((c) => [c.id, c])) } : cards };
+}
+
+const printsOwned = (s: Pick<PersistedData, 'owned' | 'cards'>) => ownedPrints(Object.values(s.owned).map((o) => [o.cardId, o]), s.cards);
 
 function withoutKey<T>(o: Record<string, T>, key: string): Record<string, T> {
   const out = { ...o };

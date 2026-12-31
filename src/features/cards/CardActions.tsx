@@ -13,6 +13,8 @@ import { Sheet, SheetAction } from '../../ui/Sheet';
 import { HEADING, TYPE_COLORS, usePalette } from '../../ui/theme';
 import { radius, space, type as text } from '../../ui/tokens';
 import { CardImage, Stepper } from '../../ui/ui';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
 import { isBasicEnergy } from './cardFilters';
@@ -82,6 +84,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const owned = useStore((s) => s.owned);
   const want = useStore((s) => s.states[card.id]?.want ?? 0);
   const decks = useStore((s) => s.decks);
+  const printCounts = useOwnedPrintCounts();
   const lists = useStore((s) => s.lists);
   const inLists = useStore((s) => s.states[card.id]?.lists);
   const brl = useQuotes((s) => s.liga[card.id]?.brl);
@@ -90,7 +93,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const have = mine.reduce((a, o) => a + o.qty, 0);
   const trade = mine.reduce((a, o) => a + o.trade, 0);
   const endless = isBasicEnergy(card);
-  const inDecks = decks.filter((d) => d.cards.some((c) => c.cardId === card.id)).length;
+  const inDecks = decks.filter((d) => printQty(d, card.id, printCounts) > 0).length;
   const open = decks.filter((d) => !isReady(d));
   const binders = lists.filter((l) => (l.kind ?? 'custom') === 'custom');
   const typeName = TYPE_COLORS.find((t) => t.key === card.types?.[0])?.label;
@@ -143,7 +146,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
         text: d.name,
         icon: 'decks' as const,
         onPress: () => {
-          const cur = d.cards.find((c) => c.cardId === card.id)?.qty ?? 0;
+          const cur = printQty(d, card.id, printCounts);
           store().upsertCards([card]);
           store().setDeckQty(d.id, card.id, cur + 1);
           tick();

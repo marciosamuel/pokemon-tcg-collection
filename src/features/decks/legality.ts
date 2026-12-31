@@ -5,6 +5,7 @@ import type { Card } from '../../types';
 import { filterParams, inStandard, noCardFilters } from '../cards/cardFilters';
 import { ensureDetails } from '../cards/details';
 import { playKey, playName } from '../cards/versions';
+import { baseId } from './deckPrints';
 
 /**
  * What can be played in Standard. A card is legal by its regulation mark, and an old print is legal
@@ -96,7 +97,8 @@ export function useStandard(on: boolean, owned: Map<string, { qty: number }>): {
       const { names, sets: legal } = await standardIndex();
       if (alive) setSets(legal);
       const cards = useStore.getState().cards;
-      const mine = [...owned].filter(([, o]) => o.qty > 0).map(([id]) => cards[id]);
+      // A copy that only exists as a foil or stamped print is a copy of its card.
+      const mine = [...new Set([...owned].filter(([, o]) => o.qty > 0).map(([id]) => baseId(id)))].map((id) => cards[id]);
       // A card not read yet is told by its id: the prints with a mark of the format are in the answer.
       const maybe = mine.filter((c): c is Card => !!c && !c.db && !c.origin && !inStandard(c) && !!names.get(playName(c)) && !names.get(playName(c))!.includes(c.id));
       const ok = await Promise.all(maybe.map((c) => hasLegalReprint(c).catch(() => false)));
