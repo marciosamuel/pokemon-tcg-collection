@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
+import { quoteQueue } from '../quotes/queue';
+import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { ColorGradient, Gradient, SurfaceGradient } from '../../ui/Gradient';
@@ -285,11 +287,17 @@ function CollectionValue({ copies }: { copies: number }) {
   const liga = useQuotes((s) => s.liga);
   const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
   const priced = mine.filter((c) => liga[c.id]);
+  const pending = mine.length - priced.length;
+  const pages = useQuotes((s) => s.pages);
+  // With every card quoted, the button turns to the quotes that got old, then to the other lists.
+  const old = useMemo(
+    () => (pending ? 0 : quoteQueue('old', { cards, owned: useStore.getState().owned, states: {}, liga, pages, lacking: [], now: Date.now(), alone: readsAlone }).length),
+    [pending, cards, liga, pages],
+  );
   if (!mine.length) return null;
   const total = priced.reduce((a, c) => a + liga[c.id].brl * (idx.get(c.id)?.qty ?? 0), 0);
   // The newest quote among the cards counted tells how fresh the total is.
   const latest = Math.max(0, ...priced.map((c) => liga[c.id].at));
-  const pending = mine.length - priced.length;
   return (
     <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: p.dark ? '#33427A' : p.border, backgroundColor: p.surface, overflow: 'hidden', padding: space.lg, gap: 10 }}>
       <Gradient colors={p.dark ? HERO_DARK : HERO_LIGHT} />
@@ -306,13 +314,13 @@ function CollectionValue({ copies }: { copies: number }) {
             <Muted style={{ fontSize: text.caption }}>{`Pelas suas cotações da Liga: ${priced.length} de ${count(mine.length, 'carta cotada', 'cartas cotadas')}. Última atualização: ${stamp(latest)}.`}</Muted>
           ) : null}
         </View>
-        {pending ? (
+        {mine.length ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => nav.navigate('QuoteAll')}
+            onPress={() => nav.navigate('QuoteAll', { scope: pending || !old ? 'missing' : 'old' })}
             style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
           >
-            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : `Cotar as ${pending}`}</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações'}</Text>
           </Pressable>
         ) : null}
       </View>
