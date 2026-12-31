@@ -152,8 +152,12 @@ export function ligaShoppingList(rows: { qty: number; name: string; number: stri
 
 /** The finish an offer is of: "normal" when its row names none. */
 export type PageFinish = 'normal' | 'holo' | 'reverse';
-/** The finish a card is looked up by at Liga: one of the page's, "foil", any foil copy and the foil price, or "only", for a card of one finish: whichever the page has. */
-export type LigaFinish = PageFinish | 'foil' | 'only';
+/**
+ * The finish a card is looked up by at Liga: one of the page's; "foil", the second print of a card with
+ * two, which is its reverse foil, or "foil-holo" when it is a plain foil; or "only", for a card of one
+ * finish: whichever the page has.
+ */
+export type LigaFinish = PageFinish | 'foil' | 'foil-holo' | 'only';
 /**
  * `lang`: the language of the copy offered, when the page told it. `about`: the offer shows its price
  * as a picture, and `value` is the next price written in a list sorted from the lowest (so at most that).

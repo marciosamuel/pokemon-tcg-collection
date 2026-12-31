@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ligaPageToKeep, sameLigaPage, useQuotes } from './quotes';
-import { READ_PAGE, READ_STRUCTURE, ligaPrintSearch, pageReport } from './LigaAuto';
+import { ligaPrintSearch, pageReport } from './LigaAuto';
+import { READ_PAGE, READ_STRUCTURE } from './pageScripts';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
 import { ligaEdition, useLigaPrint } from './liga';
 import { checkPassed } from './runner';
@@ -16,7 +17,9 @@ import { usePalette } from '../../ui/theme';
 import type { Condition } from '../../types';
 import { ligaFinish } from '../cards/finishes';
 import { cardCode, fmtBRL, ligaUrl, type PagePrice } from '../../lib/format';
-import { isHumanCheck, pricesFor } from './ligaPage';
+import { isHumanCheck, pricesFor, type PageData } from './ligaPage';
+
+const FINISH_NAMES = { normal: 'normal', holo: 'foil', reverse: 'reverse' } as const;
 
 /**
  * Liga Pokémon does not let an app read its prices, so the person reads them: the page of the card
@@ -54,7 +57,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const { text: page, url, offers, structure: shape } = JSON.parse(e.nativeEvent.data) as { structure?: string; text?: string; url?: string; offers?: string[] };
+      const { text: page, url, offers, data, structure: shape } = JSON.parse(e.nativeEvent.data) as { data?: PageData; structure?: string; text?: string; url?: string; offers?: string[] };
       if (shape !== undefined) {
         structure.current = shape;
         return;
@@ -64,9 +67,9 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
       if (page && page.length > 80 && !isHumanCheck(page)) checkPassed();
       if (page) pageText.current = pageReport(page, offers);
       // Only the prices of this finish: a foil and a normal copy are priced apart.
-      const prices = pricesFor(page ?? '', card.stamp && !ligaEdition(card) ? undefined : ligaFinish(card), offers);
+      const prices = pricesFor(page ?? '', card.stamp && !ligaEdition(card) ? undefined : ligaFinish(card), offers, data);
       // From the cheapest up. An offer that tells its condition stands for the same value without one.
-      const list = prices.filter((x) => x.cond || x.label || !prices.some((o) => o !== x && o.value === x.value));
+      const list = prices.filter((x) => x.cond || x.label || !prices.some((o) => o !== x && o.value === x.value && o.finish === x.finish));
       if (prices.length) setFound(list.sort((a, b) => a.value - b.value).slice(0, 30));
     } catch {
       // Not a message of ours.
@@ -88,6 +91,9 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
     navigation.goBack();
   };
 
+  // A card with more than one foil shows the prices of all: each one then says which print it is of.
+  const mixed = new Set(found.map((f) => f.finish).filter(Boolean)).size > 1;
+
   return (
     <Screen>
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 12, gap: 10 }}>
@@ -106,7 +112,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
             <Muted style={{ fontSize: 12 }}>Preços da página, do menor para o maior, com o estado de cada anúncio. Toque no que vale para a sua carta:</Muted>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
               {found.map((f, i) => (
-                <Chip key={`${f.value}-${i}`} color={f.cond && f.cond === wanted ? 'yellow' : 'green'} label={`${f.label ?? [f.cond, f.lang].filter(Boolean).join(' ')} ${fmtBRL(f.value)}`.trim()} onPress={() => save(f.value, f.cond)} />
+                <Chip key={`${f.value}-${i}`} color={f.cond && f.cond === wanted ? 'yellow' : 'green'} label={[f.label, f.cond, f.lang, mixed && f.finish ? FINISH_NAMES[f.finish] : undefined, fmtBRL(f.value)].filter(Boolean).join(' ')} onPress={() => save(f.value, f.cond)} />
               ))}
             </ScrollView>
           </>

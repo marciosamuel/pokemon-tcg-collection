@@ -53,7 +53,7 @@ export const variantsOf = (card: Card): Variants | undefined => byRarity(card) ?
  */
 export function ligaFinish(card: Card): LigaFinish | undefined {
   // A Prize Pack is an edition of its own at the store, with a plain and a foil print at most.
-  if (card.stamp) return card.foil ? 'foil' : onlyFoil({ ...card, origin: undefined }) ? 'only' : 'normal';
+  if (card.stamp) return card.foil ? 'foil-holo' : onlyFoil({ ...card, origin: undefined }) ? 'only' : 'normal';
   const v = variantsOf(card);
   const kind = card.foil ?? (v && !v.normal && v.holo ? 'holo' : 'normal');
   if (!v) return kind;
@@ -61,7 +61,7 @@ export function ligaFinish(card: Card): LigaFinish | undefined {
   if (printed.length === 3) return kind === 'normal' ? kind : undefined;
   if (printed.length === 1 && printed[0] === kind) return 'only';
   const slot = printed.indexOf(kind);
-  return slot === 1 ? 'foil' : 'normal';
+  return slot === 1 ? (kind === 'holo' ? 'foil-holo' : 'foil') : 'normal';
 }
 
 /** A card printed only in foil: its own id is the foil print. */

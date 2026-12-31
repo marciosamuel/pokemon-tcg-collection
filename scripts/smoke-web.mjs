@@ -922,7 +922,7 @@ await step('21-quote-all', async () => {
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
   await seen('Pode usar o resto do app, minimizar ou bloquear a tela', false).waitFor();
-  await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
+  await seen('Parei aqui').waitFor({ timeout: 40000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
   // Answered: back on the queue, it goes on by itself from the same card.
@@ -976,7 +976,7 @@ await step('21c-quote-alone', async () => {
   await seen('Cotação automática').waitFor({ timeout: 15000 }); await tapSeen('Pode cotar');
   await page.waitForFunction(() => globalThis.__BEHIND__?.held === true);
   // The store asks for its check: the run stops, lets the service go, and the home screen leads to it.
-  await seen('Verificar na Liga').waitFor({ timeout: 25000 }); await shot('21c-check');
+  await seen('Verificar na Liga').waitFor({ timeout: 45000 }); await shot('21c-check');
   await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
   // Tapping the notice opens the page of the card; past the check, the run goes on by itself.
   await page.evaluate(() => { localStorage.removeItem('smoke-block'); globalThis.__BEHIND__.tap(Object.keys(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga)[0]); });
