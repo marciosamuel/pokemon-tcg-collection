@@ -39,3 +39,12 @@ Nenhum gesto é o único caminho: há três pontos nas linhas e nas capas, setas
 - As imagens somam cerca de 0,2 MB ao app.
 - A página do fichário continua com os bolsos do fichário de verdade: não tem lista nem número de colunas próprio, e o filtro dela é "Só as que faltam", porque outro filtro tiraria as cartas dos seus bolsos.
 - Quem segurava a carta para tirar uma cópia encontra um botão. A 3.0.0 abre uma vez com "O que mudou".
+
+## Palavras na tela
+
+- "Tenho" passou a "Na coleção" e "Quero" a "Lista de desejos". Sobre a carta, onde não cabe, são "Coleção" e "Desejos". "Não tenho" passou a "Faltando".
+- As palavras ficam em `src/ui/terms.ts`; tela nova usa `TERMS`.
+- Conjunto de cartas é sempre "expansão". "Edição" fica só para outra impressão da mesma carta e para a página da Liga, que usa essa palavra.
+- Botões usam "Adicionar" e "Remover", e as falhas começam com "Não foi possível".
+- Mensagem e imagem enviadas a outra pessoa continuam na voz de quem envia ("Procuro esta carta", "Tenho estas cartas").
+- Chaves de armazenamento, backup, planilha e a leitura de arquivos antigos não mudaram.

@@ -40,10 +40,10 @@ export default function RootLayout() {
       if (Date.now() - last < 5 * 60 * 1000) return;
       last = Date.now();
       alert(
-        'Não consegui gravar a coleção',
+        'Não foi possível gravar a coleção',
         `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
         [
-          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não foi possível criar o backup.', true)) },
           { text: 'Fechar', style: 'cancel' },
         ],
       );

@@ -6,3 +6,5 @@ Pokédeck 3.0.0: visual novo.
 - Filtros iguais nessas telas (no deck continuam as abas), com o que está ligado à vista e um botão para limpar
 - Tocar abre e segurar mostra os atalhos em todo lugar. Os três pontos fazem o mesmo que segurar
 - Tirar uma cópia na página da carta e no Abrir booster agora é um botão −, no lugar de segurar
+- Palavras mais claras: Tenho agora é Na coleção, Quero é Lista de desejos, e os textos do app foram revistos
+- Logo e ícone novos

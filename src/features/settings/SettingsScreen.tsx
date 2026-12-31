@@ -31,7 +31,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
     try {
       await exportBackupZip();
     } catch (e) {
-      alert('Não deu para exportar', (e as Error).message);
+      alert('Não foi possível exportar', (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -48,7 +48,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
             const msg = await importBackupZip();
             if (msg) alert('Backup restaurado', msg);
           } catch (e) {
-            alert('Não deu para restaurar', (e as Error).message);
+            alert('Não foi possível restaurar', (e as Error).message);
           } finally {
             setBusy(null);
           }
@@ -73,7 +73,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
             try {
               await downloadAndInstall(info);
             } catch (e) {
-              alert('Não deu para atualizar', (e as Error).message);
+              alert('Não foi possível atualizar', (e as Error).message);
             } finally {
               setBusy(null);
             }
@@ -81,7 +81,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
         },
       ]);
     } catch (e) {
-      alert('Não deu para checar', (e as Error).message);
+      alert('Não foi possível verificar', (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -132,7 +132,7 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
 
         <Card_>
           <H2>Idioma das suas cópias</H2>
-          <Muted>O idioma em que uma carta entra em Tenho quando você não escolhe outro.</Muted>
+          <Muted>O idioma em que uma carta entra na coleção quando você não escolhe outro.</Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {LANGS.map((l) => (
               <Chip key={l} label={l} active={settings.defaultLang === l} onPress={() => setSettings({ defaultLang: l })} />

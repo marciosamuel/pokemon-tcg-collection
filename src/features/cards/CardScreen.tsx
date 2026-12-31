@@ -33,6 +33,7 @@ import { ANNIVERSARY, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
+import { TERMS } from '../../ui/terms';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -372,7 +373,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // A ready deck is locked, so only the ones being tested take a card.
     const open = decks.filter((d) => !isReady(d));
     if (!open.length) {
-      alert('Só há decks prontos', 'Deck pronto tem a lista travada. Abra o deck e volte para Em teste para pôr esta carta nele.');
+      alert('Só há decks prontos', 'Deck pronto tem a lista travada. Abra o deck e volte para Em teste para adicionar esta carta.');
       return;
     }
     menu(
@@ -414,7 +415,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     addOwned(cardId, from?.lang ?? mainLang, d);
     // A copy gained takes one from Quero: say so, as the number changes without a tap on it.
     const want = st?.want ?? 0;
-    toast(d > 0 && want > 0 ? `Tenho ${totalOwned + d}, Quero ${Math.max(0, want - d)}` : `Tenho ${totalOwned + d}`);
+    toast(d > 0 && want > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, want - d)} na lista de desejos` : `${totalOwned + d} na coleção`);
   };
   const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
   const bumpStamped = (print: Card, d: number) => {
@@ -422,11 +423,11 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     if (d < 0 && !from) return;
     upsertCards([print]);
     addOwned(print.id, from?.lang ?? mainLang, d);
-    if (d > 0) toast(`${printLabel(print)}: tenho ${stampedQty(print.id) + d}`);
+    if (d > 0) toast(`${printLabel(print)}: ${stampedQty(print.id) + d} na coleção`);
   };
   const bumpTrade = (d: number) => {
     const from = d > 0 ? mine.find((o) => o.qty > o.trade) : mine.find((o) => o.trade > 0);
-    if (!from) return d > 0 ? toast(totalOwned ? 'Todas as cópias já estão para troca ou venda' : 'Marque primeiro em Tenho') : undefined;
+    if (!from) return d > 0 ? toast(totalOwned ? 'Todas as cópias já estão para troca ou venda' : 'Primeiro adicione a carta à coleção') : undefined;
     addTrade(cardId, from.lang, d);
     toast(`${totalTrade + d} para troca ou venda`);
   };
@@ -434,7 +435,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     const next = Math.max(0, (st?.want ?? 0) + d);
     if (next === (st?.want ?? 0)) return;
     setWant(cardId, next);
-    toast(`Quero ${next}`);
+    toast(`${next} na lista de desejos`);
   };
   // The share screen opens on what the card is to the person, with the other kinds one tap away:
   // each kind has its own picture (badge, language, condition, price).
@@ -559,15 +560,15 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {(
               [
-                ['Tenho', endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
+                [TERMS.haveShort, endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
                 ['Troca', totalTrade, '#FF9F43', bumpTrade],
-                ['Quero', st?.want ?? 0, '#4C8DFF', bumpWant],
+                [TERMS.wantShort, st?.want ?? 0, '#4C8DFF', bumpWant],
               ] as const
             ).map(([label, value, color, bump]) => (
               <View key={label} style={{ flex: 1, borderRadius: 20, backgroundColor: p.surface, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 6, alignItems: 'center', gap: 6 }}>
                 <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center' }}>
                   <Bump value={value}>
-                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: value ? (p.dark || label === 'Tenho' ? color : label === 'Troca' ? '#934708' : '#2447C9') : p.muted }}>{value}</Text>
+                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: value ? (p.dark || label === TERMS.haveShort ? color : label === 'Troca' ? '#934708' : '#2447C9') : p.muted }}>{value}</Text>
                   </Bump>
                   <Muted style={{ fontSize: 12 }}>{label}</Muted>
                 </View>
@@ -591,13 +592,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
           {endless || askedLang ? (
             <Muted style={{ fontSize: 11, textAlign: 'center' }}>
-              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O quadro Tenho soma as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
+              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O número em Coleção soma só as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
             </Muted>
           ) : null}
         </View>
 
       <Card_>
-        <H2>Tenho</H2>
+        <H2>{TERMS.have}</H2>
         {shownLangs.map((lang) => (
           <View key={lang} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -612,7 +613,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               label="+ Outro idioma"
               onPress={() =>
                 menu(
-                  'Tenho em outro idioma',
+                  'Adicionar cópia em outro idioma',
                   LANGS.filter((l) => !shownLangs.includes(l)).map((l) => ({ text: LANG_NAMES[l], icon: 'globe' as const, onPress: () => setExtraLangs([...extraLangs, l]) })),
                   'O idioma entra na lista e você marca quantas cópias tem.',
                 )
@@ -661,7 +662,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                           })),
                         ),
                     })),
-                    'Entra em Tenho como uma impressão à parte, com quantidade e preço próprios, e conta no deck como esta carta.',
+                    'Entra na coleção como uma impressão à parte, com quantidade e preço próprios, e conta no deck como esta carta.',
                   )
                 }
               />
@@ -730,13 +731,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
             Estados: {CONDITIONS.map((c) => `${c} ${CONDITION_LABELS[c].toLowerCase()}`).join(' · ')}. Tudo isso vai na lista que você compartilha no WhatsApp.
           </Muted>
         ) : (
-          <Muted style={{ fontSize: 12 }}>{totalOwned ? 'Marque quantas cópias você oferece e escolha estado, acabamento e preço.' : 'Marque primeiro em Tenho as cópias que você tem.'}</Muted>
+          <Muted style={{ fontSize: 12 }}>{totalOwned ? 'Marque quantas cópias você oferece e escolha estado, acabamento e preço.' : 'Primeiro adicione à coleção as cópias que você tem.'}</Muted>
         )}
       </Card_>
 
       <Card_>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <H2>Quero ter</H2>
+          <H2>{TERMS.want}</H2>
           <Stepper value={st?.want ?? 0} onChange={(v) => setWant(cardId, v)} />
         </View>
       </Card_>
@@ -836,7 +837,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 ? 'A Liga pediu a verificação de que é uma pessoa navegando. Abra a página e passe pela verificação: o preço aparece lá para você tocar, ou volte e eu leio de novo.'
                 : wrongCard
                   ? `A Liga abriu a página de outra carta, ${wrongCard}, e não gravei o preço dela. Abra a página e procure a sua:`
-                  : 'Não consegui ler o preço na página da Liga. Abra a página e escolha o preço olhando:'}
+                  : 'Não foi possível ler o preço na página da Liga. Abra a página e escolha o preço olhando:'}
             </Muted>
             <Button
               small

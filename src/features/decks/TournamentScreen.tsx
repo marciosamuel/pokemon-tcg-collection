@@ -75,7 +75,7 @@ export function TournamentScreen({ route, navigation }: StackProps<'Tournament'>
     try {
       await what();
     } catch (e) {
-      alert('Não deu para gerar o PDF', (e as Error).message);
+      alert('Não foi possível gerar o PDF', (e as Error).message);
     } finally {
       setBusy(null);
     }

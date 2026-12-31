@@ -542,7 +542,7 @@ export function CoverPicker({
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                   <Button small icon="search" label={current ? 'Trocar a carta' : 'Escolher a carta'} onPress={() => setPicking(1)} />
-                  {current ? <Button small variant="secondary" label="Tirar" onPress={() => onChange({ coverCardId: undefined })} /> : null}
+                  {current ? <Button small variant="secondary" label="Remover" onPress={() => onChange({ coverCardId: undefined })} /> : null}
                 </View>
               </View>
             </View>

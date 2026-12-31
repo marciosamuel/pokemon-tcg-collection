@@ -25,6 +25,7 @@ import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
 import { ANNIVERSARY, stampName, stampShort } from '../features/cards/stamps';
 import { Icon, type IconName } from './Icon';
+import { TERMS } from './terms';
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
@@ -469,7 +470,7 @@ export function ProgressBar({ value, total, label = true }: { value: number; tot
       </View>
       {label ? (
         <Text style={{ fontSize: 11, fontWeight: '600', color: value ? p.text : p.muted }}>
-          {value ? `Tenho ${value} de ${total} · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}`}
+          {value ? `${value} de ${total} na coleção · ${Math.floor(ratio * 100)}%` : `Nenhuma de ${total}`}
         </Text>
       ) : null}
     </View>
@@ -566,9 +567,9 @@ export function CardTile({
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {endless || owned ? <Marker short={short} label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {endless || owned ? <Marker short={short} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
           {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
-          {want ? <Marker short={short} label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {want ? <Marker short={short} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
           {inUse?.ready ? <Marker short={short} label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
           {inUse?.test ? <Marker short={short} label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>
