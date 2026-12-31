@@ -1707,10 +1707,14 @@ await step('49-standard-deck', async () => {
   await tapSeen('Mostrar mesmo assim'); await seen('SSH 001', false).waitFor();
   await tapSeen('Standard'); await seen('Fora do Standard').waitFor();
   await input.fill('SSH 62'); await seen('SSH 062', false).waitFor();
-  // The three prints are one card, shown in the print the person has.
-  await input.fill('Sableye'); await label('Ver as 3 versões de Sableye').waitFor(); await seen('1 carta').waitFor(); await seen('SSH 062', false).waitFor(); await shot('49-grouped');
+  // The prints of three expansions, with their foil and stamped ones, are one card, shown in the print the person has.
+  const versions = () => page.getByLabel(/^Ver as \d+ versões de Sableye/).filter({ visible: true }).last();
+  await input.fill('Sableye'); await versions().waitFor(); await seen('1 carta').waitFor(); await seen('SSH 062', false).waitFor(); await shot('49-grouped');
   await seen('Sableye').click(); await count(2); await seen('Sableye').click(); await count(3);
-  await label('Ver as 3 versões de Sableye').click(); await seen('2 no deck').waitFor(); await seen('DLR 062', false).waitFor(); await page.waitForTimeout(400); await shot('49-versions');
+  // The sheet opens on as many prints as its button says.
+  await page.waitForTimeout(800);
+  const said = (await versions().getAttribute('aria-label')).match(/\d+/)[0];
+  await versions().click(); await seen(`${said} versões. `, false).waitFor(); await seen('2 no deck').waitFor(); await seen('DLR 062', false).waitFor(); await page.waitForTimeout(400); await shot('49-versions');
   await seen('DLR 062', false).click(); await seen('Sableye: 2 cópias trocadas para DLR 062').waitFor(); await count(3);
   const held = () => page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Rotação').cards.map((c) => `${c.qty} ${c.cardId}`).sort().join(', '));
   await page.waitForTimeout(1200);
@@ -1718,7 +1722,7 @@ await step('49-standard-deck', async () => {
   await tapSeen('Desfazer'); await page.waitForTimeout(1200);
   if ((await held()) !== '1 me05-064, 2 swsh1-062') throw new Error('undo should bring the print back: ' + (await held()));
   // Each print by itself, and the choice stays.
-  await label('Mostrar cada versão solta').click(); await seen('3 cartas').waitFor(); await label('Agrupar as versões da mesma carta').click(); await seen('1 carta').waitFor();
+  await label('Mostrar cada versão solta').click(); await seen('Prize Pack 9 · Foil').waitFor(); await seen('Reverse foil').first().waitFor(); await label('Agrupar as versões da mesma carta').click(); await seen('1 carta').waitFor();
   // The expansions keep the format too, and back returns to every card.
   await label('Limpar').click(); await label('Procurar por expansão').click(); if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await seen('Delta Reign').waitFor(); if (await seen('Sword & Shield').count()) throw new Error('an expansion out of Standard is offered');
@@ -1730,6 +1734,40 @@ await step('49-standard-deck', async () => {
   await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last().fill('Sableye'); await seen('SSH 062', false).waitFor();
   await label('Agrupar as versões da mesma carta').click(); await seen('1 carta').waitFor(); await page.getByLabel(/^Ver as \d+ versões de Sableye/).filter({ visible: true }).last().click(); await page.waitForTimeout(600); await shot('49-search-versions');
   sets.shift();
+});
+
+await step('50-deck-prints', async () => {
+  // A deck shows the print each copy is: the ones the person has, or the ones chosen for it.
+  const open = async (what) => {
+    await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(what); await tap('Procurar cartas');
+    await page.getByText('encontrada', { exact: false }).first().waitFor({ timeout: 10000 });
+  };
+  await open('2 Umbreon DLR 63 (selo: Prize Pack Series Eight) (foil)'); await tapSeen('Tenho'); await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await open('# Deck: Versões\n3 Umbreon DLR 63'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor();
+  await seen('Prize Pack 8 · Foil').waitFor(); await seen('2x').waitFor(); await shot('50-deck-owned');
+  const line = async () => { await page.waitForTimeout(1200); return page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Versões').cards)); };
+  const is = async (want) => { const got = await line(); if (got !== JSON.stringify(want)) throw new Error(`deck: ${got}, want ${JSON.stringify(want)}`); };
+  await is([{ cardId: 'me05-063', qty: 3 }]);
+  // In the search every print is there, and a tap puts that one in.
+  await tapSeen('Adicionar cartas');
+  await page.getByPlaceholder('Carta, expansão', { exact: false }).filter({ visible: true }).last().fill('Umbreon');
+  await page.getByLabel('Mostrar cada versão solta', { exact: true }).filter({ visible: true }).last().click();
+  await seen('Prize Pack 8 · Foil').waitFor(); await shot('50-deck-search'); await seen('Prize Pack 8 · Foil').click();
+  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063': 1, 'me05-063~pp8f': 3 } }]);
+  await seen('Prize Pack 8 · Foil').click(); await seen('Umbreon já tem 4 cópias no deck, o máximo pelas regras.').waitFor();
+  await page.getByLabel('Agrupar as versões da mesma carta', { exact: true }).filter({ visible: true }).last().click();
+  await tapSeen('Pronto'); await seen('Adicionar cartas').waitFor(); await seen('3x').waitFor();
+  // The list for the game has the card once, whatever its prints.
+  await tapSeen('Exportar ou compartilhar'); await tapSeen('Copiar para o TCG Live'); await page.waitForTimeout(300);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  if ((copied.match(/Umbreon/g) ?? []).length !== 1 || !copied.includes('4 Umbreon DLR')) throw new Error('list for the game: ' + copied);
+  // Another print, picked by hand.
+  await page.getByLabel('Umbreon no deck').filter({ visible: true }).first().click(); await tapSeen('Trocar por outra versão');
+  const print = page.getByLabel('Umbreon DLR 063 Prize Pack 8 · Foil', { exact: true }).filter({ visible: true }).last();
+  await print.waitFor({ timeout: 10000 }); await shot('50-deck-picker'); await print.click(); await seen('4x').waitFor();
+  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]); await shot('50-deck-chosen');
 });
 
 console.log(steps.join('\n'));

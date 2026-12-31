@@ -1,13 +1,5 @@
-Pokédeck 2.8.0: montar deck só com o que vale, e versões agrupadas.
+Pokédeck 2.9.0: a versão exata de cada carta no deck.
 
-Montar deck no Standard
-
-- Só aparecem cartas válidas na rotação atual, agora também quando você busca pelo código e quando procura por expansão
-- Carta fora da rotação diz "Fora do Standard", com um botão para mostrar mesmo assim
-- Impressão antiga que você tem continua valendo quando a carta foi reimpressa, e não aparece mais como "Fora do Standard" no deck, na lista de torneio e na página da carta
-
-Agrupadas ou Soltas
-
-- Na busca e ao montar deck, um botão junta as versões da mesma carta em uma só, com o número de versões embaixo
-- Toque em "versões" para ver todas e escolher qual usar. No deck, as cópias que já estavam lá trocam junto, com Desfazer
-- Montar deck começa agrupado, já na versão que você tem. A Buscar começa com cada versão solta. O app lembra a sua escolha
+- O deck mostra cada cópia como ela é: Prize Pack, foil, reverse, selo de 30 anos ou normal, na grade, na lista e ao montar
+- Sem escolher nada, aparecem as versões que você tem. Para trocar, toque na carta e em "Trocar por outra versão", ou escolha direto na busca do deck
+- O limite de 4 cópias, as faltantes e a lista para o TCG Live continuam contando pela carta

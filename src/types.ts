@@ -128,7 +128,12 @@ export type UserList = {
   pageNames?: Record<number, string>;
 };
 
-export type DeckCard = { cardId: string; qty: number };
+export type DeckCard = {
+  cardId: string;
+  qty: number;
+  /** Copies by the print chosen for them (foil, reverse foil, stamped, or the plain card), by id; see `deckPrints`. */
+  prints?: Record<string, number>;
+};
 
 export type Deck = {
   id: string;
