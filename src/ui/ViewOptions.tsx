@@ -8,7 +8,9 @@ import { Sheet } from './Sheet';
 import { HEADING, usePalette } from './theme';
 import { Chip, H2, Muted } from './ui';
 
-export const COLUMN_CHOICES = [2, 3, 4, 5] as const;
+/** Up to four: with five, Android could not draw a fast scroll in time and the screen stayed empty. */
+export const COLUMN_CHOICES = [2, 3, 4] as const;
+const MOST = 4;
 const DEFAULT_COLUMNS = 3;
 
 /** The space between the cards of a grid: tighter as more of them share the row. */
@@ -19,13 +21,13 @@ const gapFor = (columns: number) => (columns > 3 ? 8 : 12);
  * leaves for each. Two in a row of decks, binders and expansions stay as they are.
  */
 export function useCardColumns(padding = 20): { columns: number; gap: number; width: number; setColumns: (n: number) => void } {
-  const columns = useStore((s) => s.settings.cardColumns) ?? DEFAULT_COLUMNS;
+  const columns = Math.min(MOST, useStore((s) => s.settings.cardColumns) ?? DEFAULT_COLUMNS);
   const gap = gapFor(columns);
   const width = useGridWidth(columns, padding, gap);
   return { columns, gap, width, setColumns: (n) => useStore.getState().setSettings({ cardColumns: n }) };
 }
 
-/** The button of a list of cards that opens how to see it: a list, or a grid with 2 to 5 cards in a row. */
+/** The button of a list of cards that opens how to see it: a list, or a grid with 2 to 4 cards in a row. */
 export function ViewOptions({ layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void }) {
   const p = usePalette();
   const [open, setOpen] = useState(false);

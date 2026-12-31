@@ -24,7 +24,7 @@ import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
-import { stampShort } from '../features/cards/stamps';
+import { stampInPicture, stampShort } from '../features/cards/stamps';
 import { FoilSheen, SymbolMark, printSymbol } from './PrintMarks';
 import { Icon, type IconName } from './Icon';
 import { TERMS } from './terms';
@@ -381,7 +381,7 @@ export function CardImage({
         />
       ) : null}
       {src && card.foil ? <FoilSheen foil={card.foil} symbol={symbol} energy={card.category === 'Energy'} /> : null}
-      {src && src !== own && symbol ? <SymbolMark symbol={symbol} energy={card.category === 'Energy'} /> : null}
+      {src && src !== own && symbol && !stampInPicture(card) ? <SymbolMark symbol={symbol} energy={card.category === 'Energy'} /> : null}
       {src && words && width ? <StampMark mark={words} width={width} /> : null}
       {src ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 }} onLayout={onLoadEnd && (() => onLoadEnd(false))}>
@@ -524,8 +524,8 @@ export function CardTile({
 }) {
   const p = usePalette();
   const name = useLocalName(card);
-  // Four or five cards in a row leave no room for words over the picture.
-  const short = width < 84;
+  // Four cards in a row leave no room for words over the picture.
+  const short = width < 96;
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card) && !ownedLabel;
   // A card printed only in foil says so too, or it would pass for the normal print.
@@ -559,7 +559,7 @@ export function CardTile({
       </View>
       {short ? (
         // A name cut to five letters says nothing: the picture tells the card, and one line under it which
-        // print it is. It is also what lets a screen of forty cards keep up with a fast scroll.
+        // print it is. It is also what lets a screen full of small cards keep up with a fast scroll.
         <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: label && !note ? '700' : '400', color: label && !note ? (card.foil || onlyFoil(card) ? (p.dark ? '#FFD23F' : '#805800') : p.link) : p.muted }}>
           {note ?? label ?? cardCode(card)}
         </Text>

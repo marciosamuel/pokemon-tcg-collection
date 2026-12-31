@@ -30,7 +30,7 @@ Nenhum gesto é o único caminho: há três pontos nas linhas e nas capas, setas
 
 ### Ver e filtrar
 
-- Um botão "Como ver as cartas" (`src/ui/ViewOptions.tsx`): lista, ou grade de 2 a 5 por linha. O número vale para todas as grades de cartas; lista ou grade é guardado por tela.
+- Um botão "Como ver as cartas" (`src/ui/ViewOptions.tsx`): lista, ou grade de 2 a 4 por linha (com 5, no emulador Android com 1.500 cartas, a tela ficava vazia ao rolar rápido). O número vale para todas as grades de cartas; lista ou grade é guardado por tela.
 - Decks, fichários, séries e expansões: grade ou lista.
 - Um botão de filtros com a contagem e uma linha com o que está ligado (`src/features/cards/FilterControls.tsx`), na Coleção, na Buscar, nos Faltantes e no Abrir booster.
 

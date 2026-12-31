@@ -39,6 +39,7 @@ const noted = setListEntries('{{Setlist/entry|[[Image:SetSymbolPhantasmal Flames
 eq('a footnote about foil does not make the card foil', noted.map((r) => [r.n, r.name, r.foil]), [['017', 'Reshiram', false]]);
 const colress = { ...voltaic, id: 'sv06.5-057', name: "Colress's Tenacity", setId: 'sv06.5', setCode: 'SFA', number: '057', rarity: 'Uncommon', category: 'Trainer' } as Card;
 eq('a league promo stands beside its card', withPrints([colress]).map((c) => c.id), ['sv06.5-057', 'sv06.5-057~reverse', 'sv06.5-057~playpokmonr']);
+eq('also when the card has no code of its expansion', withPrints([{ ...colress, setCode: 'SV06.5' }]).length, 3);
 const art = (over: Partial<Card>, lang: string) => prizeArt({ stamp: 'Prize Pack Series Nine', setCode: 'POR', number: '086', ...over }, lang).map((u) => u.split('/').pop());
 eq('an official picture goes by the place in the checklist', art({}, 'PT'), ['OP_Prize_SE9_PTBR_69.png', 'OP_Prize_SE9_EN_69.png']);
 eq('the last card of the checklist is the 80th', art({ setCode: 'MEE', number: '008' }, 'EN'), ['OP_Prize_SE9_EN_80.png']);

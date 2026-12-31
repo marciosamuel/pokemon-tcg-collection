@@ -201,9 +201,11 @@ export function CollectionScreen() {
       toast(`${what} copiada: ${count(rows.length, 'carta', 'cartas')}`, true);
       setPicked(null);
     };
+    // The image offers only the cards there are; when the list also has wished ones, it says how many go.
+    const mine = view === 'trade' || view === 'want' ? its.length : its.filter((it) => it.owned > 0).length;
     menu(`Exportar ou compartilhar ${count(rows.length, 'carta', 'cartas')}`, [
       {
-        text: 'Imagem e mensagem para o WhatsApp',
+        text: mine && mine < its.length ? `Imagem e mensagem das ${mine} na coleção` : 'Imagem e mensagem para o WhatsApp',
         icon: 'share',
         onPress: () => {
           setPicked(null);

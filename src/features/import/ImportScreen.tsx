@@ -16,7 +16,7 @@ import { isReady } from '../decks/deckState';
 import { cardCode, count } from '../../lib/format';
 import { binderConfig, configSummary, deckConfig } from './listFile';
 import { parseList } from './parseList';
-import { resolveAll, type Resolved } from './resolve';
+import { resolveAll, unanswered, type Resolved } from './resolve';
 import { TERMS } from '../../ui/terms';
 
 const EXAMPLE = `Pokémon: 7
@@ -48,7 +48,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
   // A long list shows its first cards; the rest comes when asked for.
   const [showAll, setShowAll] = useState(false);
   // The cards of "# Capa:" and "# Capa 2:", looked up with the rest of the file.
-  const [covers, setCovers] = useState<{ cover?: Card | null; cover2?: Card | null }>({});
+  const [covers, setCovers] = useState<{ cover?: Card | null; cover2?: Card | null; noAnswer?: boolean }>({});
 
   // How a list lands in a binder: 'replace' makes the binder equal to the file, 'append' puts it after
   // what is there, 'loose' only adds the cards and leaves the binder's own order alone.
@@ -112,18 +112,25 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     }
   };
 
-  const run = async () => {
-    setResolved(null);
-    setShowAll(false);
-    setProgress([0, parsed.lines.length]);
-    const out = await resolveAll(parsed.lines, (d, t) => setProgress([d, t]));
+  // `again`: the result of the last search. Only its lines the database did not answer for are asked, and the rest stays.
+  const run = async (again?: Resolved[]) => {
+    if (!again) {
+      setResolved(null);
+      setShowAll(false);
+    }
+    const ask = again ? again.filter(unanswered).map((r) => r.line) : parsed.lines;
+    setProgress([0, ask.length]);
+    const answers = await resolveAll(ask, (d, t) => setProgress([d, t]));
+    let next = 0;
+    const out = again ? again.map((r) => (unanswered(r) ? answers[next++] : r)) : answers;
     // The cover cards named in the header are found the same way as the cards of the list.
     const coverLines = [parsed.meta.cover, parsed.meta.cover2];
     const found = await resolveAll(coverLines.filter((l): l is NonNullable<typeof l> => !!l));
     const coverOf = (i: number) => (coverLines[i] ? found[coverLines.slice(0, i).filter(Boolean).length]?.card ?? null : undefined);
-    setCovers({ cover: coverOf(0), cover2: coverOf(1) });
+    setCovers({ cover: coverOf(0), cover2: coverOf(1), noAnswer: found.some(unanswered) });
     useStore.getState().upsertCards([...out, ...found].flatMap((r) => [r.origin, r.card]).filter((c): c is NonNullable<typeof c> => !!c));
-    setResolved(out);
+    // The list may have been edited meanwhile, which drops the result the new answers belong to.
+    setResolved((cur) => (again && cur !== again ? cur : out));
     setProgress(null);
   };
 
@@ -229,7 +236,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
       const standIns = Object.keys(temps).length;
       alert(
         'Importação concluída',
-        `${count(found.length, 'carta', 'cartas')} no fichário${standIns ? `, ${count(standIns, 'bolso com carta temporária', 'bolsos com carta temporária')}` : ''}${marked ? `, ${marked === 1 ? '1 marcada' : `${marked} marcadas`} na coleção` : ''}${notFound.length ? `. ${notFound.length === 1 ? '1 não encontrada ficou' : `${notFound.length} não encontradas ficaram`} como bolso vago` : ''}.`,
+        `${count(found.length, 'carta', 'cartas')} no fichário${standIns ? `, ${count(standIns, 'bolso com carta temporária', 'bolsos com carta temporária')}` : ''}${marked ? `, ${marked === 1 ? '1 marcada' : `${marked} marcadas`} na coleção` : ''}${notFound.length ? `. ${notFound.length === 1 ? '1 não encontrada ficou' : `${notFound.length} não encontradas ficaram`} como bolso vago` : ''}${noCard ? `. ${noCard === 1 ? '1 sem resposta da internet ficou' : `${noCard} sem resposta da internet ficaram`} como bolso vago` : ''}.`,
         [{ text: 'Abrir fichário', onPress: () => navigation.replace('Binder', { listId }) }],
       );
       return;
@@ -244,7 +251,10 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
     alert('Importação concluída', `${found.length === 1 ? '1 carta adicionada' : `${found.length} cartas diferentes adicionadas`}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
   };
 
-  const notFound = resolved?.filter((r) => !r.card && !r.line.blank) ?? [];
+  const notFound = resolved?.filter((r) => !r.card && !r.line.blank && !r.noAnswer) ?? [];
+  // Lines the card database did not answer for: they may exist, so they are not "not found".
+  const noAnswer = resolved?.filter(unanswered) ?? [];
+  const noCard = noAnswer.filter((r) => !r.card).length;
   const approx = resolved?.filter((r) => r.card && r.approximate) ?? [];
   const foundRows = resolved?.filter((r) => r.card) ?? [];
   const foundCount = foundRows.length;
@@ -381,7 +391,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
             icon="search"
             loading={!!progress}
             disabled={!cardLines.length}
-            onPress={run}
+            onPress={() => run()}
           />
         </Card_>
 
@@ -400,7 +410,20 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                 ))}
               </View>
             ) : null}
-            {covers.cover === null || covers.cover2 === null ? <Muted>Não encontrei a carta da capa; a capa fica como está.</Muted> : null}
+            {noAnswer.length || covers.noAnswer ? (
+              <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10, gap: 6 }}>
+                <Text style={{ color: p.warnText, fontWeight: '700', fontSize: 13 }}>A internet falhou ao procurar{noAnswer.length ? ':' : ' a carta da capa.'}</Text>
+                {noAnswer.slice(0, PREVIEW).map((r, i) => (
+                  <Text key={i} style={{ color: p.warnText, fontSize: 13 }}>
+                    {r.line.raw.trim()}
+                  </Text>
+                ))}
+                {noAnswer.length > PREVIEW ? <Text style={{ color: p.warnText, fontSize: 13 }}>e mais {noAnswer.length - PREVIEW}</Text> : null}
+                <Text style={{ color: p.warnText, fontSize: 12 }}>Essas cartas podem existir. Tente de novo antes de importar.</Text>
+                <Button small variant="secondary" icon="search" label="Tentar de novo" loading={!!progress} onPress={() => run(resolved)} />
+              </View>
+            ) : null}
+            {!covers.noAnswer && (covers.cover === null || covers.cover2 === null) ? <Muted>Não encontrei a carta da capa; a capa fica como está.</Muted> : null}
             {approx.length ? (
               <Muted>
                 {approx.length === 1 ? '1 carta foi achada' : `${approx.length} cartas foram achadas`} só pelo nome (marcada com ≈). Confira a versão.
@@ -412,7 +435,7 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
                   <Body style={{ flex: 1 }} numberOfLines={1}>
                     {r.line.qty}x {r.card!.name}
                     {printLabel(r.card!) ? ` · ${printLabel(r.card!)}` : ''}
-                    {r.temp ? ` · por enquanto ${r.temp.name}` : r.line.temp ? ' · temporária não encontrada' : ''}
+                    {r.temp ? ` · por enquanto ${r.temp.name}` : r.tempNoAnswer ? ' · temporária sem resposta' : r.line.temp ? ' · temporária não encontrada' : ''}
                   </Body>
                   <Muted>
                     {r.approximate ? '≈ ' : ''}

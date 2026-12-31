@@ -4,6 +4,7 @@ import type { Card } from '../src/types';
 import { parseList } from '../src/features/import/parseList';
 import { printOf } from '../src/features/import/resolve';
 import { extraPrints, printLabel, withPrints } from '../src/features/cards/finishes';
+import { stampInPicture } from '../src/features/cards/stamps';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -52,5 +53,6 @@ eq('the 30 years print sits beside its card', [ids(anniversary), printLabel(anni
 eq('it never comes in a booster', extraPrints(voltaic).map((c) => c.id), ['me05-084~reverse']);
 eq('a card out of the decks has no such print', withPrints([{ ...voltaic, id: 'me05-083', number: '083' }]).length, 2);
 eq('a list may name the stamp in English', printOf(voltaic, { stamp: '30th Anniversary', finish: 'reverse' }).id, anniversary.id);
+eq('the picture of a 30th Celebration card has the stamp, the others get it drawn', [stampInPicture({ setCode: '30C', stamp: '30 anos' }), stampInPicture(anniversary), stampInPicture({ setCode: '30C', stamp: 'Staff' }), stampInPicture({ setCode: '30C' })], [true, false, false, false]);
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
