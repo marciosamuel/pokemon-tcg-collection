@@ -47,7 +47,8 @@ export function setListEntries(wikitext: string): Entry[] {
     // A list of reprints (Prize Packs) puts the symbol of the original set before the numbering.
     const num = row.match(/^\s*(?:\[\[[^\]]*\]\]\s*)*([A-Za-z]{0,3}\d{1,3})\s*\/\s*(\d{2,3})\s*\|/);
     if (!num) continue;
-    const line = row.split('\n')[0];
+    // A footnote is not part of the row: "Standard Set {{tt|*|Erroneously listed as ... Foil ...}}" is a plain card.
+    const line = row.split('\n')[0].replace(/\{\{tt\|[^{}]*\}\}/gi, '');
     // The name is the card page linked from the row: {{TCG ID|Set|Name|18}} or [[Name (Set 18)|...]].
     const name = (line.match(/\{\{TCG ID\|[^|{}]*\|([^|{}]+)\|/) ?? line.match(/\[\[([^\]|]+?)\s*\([^()|\]]*\d+\)\s*[|\]]/))?.[1]?.trim();
     if (!name) continue;
@@ -70,7 +71,7 @@ const mem = new Map<string, Entry[]>();
 export async function entriesOf(title: string): Promise<Entry[]> {
   const hit = mem.get(title);
   if (hit) return hit;
-  const key = `wiki:set4:${title}`;
+  const key = `wiki:set5:${title}`;
   try {
     const raw = await cacheGet(key);
     const saved = raw ? (JSON.parse(raw) as { at: number; entries: Entry[] }) : null;

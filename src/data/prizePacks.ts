@@ -94,15 +94,41 @@ export function isRowOf(e: Entry, card: Pick<Card, 'name' | 'number'>, set: { na
   return e.set ? plain(e.set) === plain(set.name) : Number(e.t) === set.official && plain(e.name) === plain(card.name);
 }
 
-/** The Prize Pack prints of a card. A series may print the same card plain and foil, each a print of its own. */
-export async function prizePrintsOf(card: Card): Promise<Card[]> {
-  const set = (await listSets()).find((s) => s.id === card.setId);
-  const official = set?.cardCount?.official;
-  if (!set || !official) return [];
-  const out: Card[] = [];
-  for (const { n, entries } of await seriesLists()) {
-    const rows = entries.filter((e) => isRowOf(e, card, { name: set.name, official }));
-    for (const foil of [false, true]) if (rows.some((e) => !!e.foil === foil)) out.push(stampedCard(card, prizeSeries(n), foil ? 'holo' : undefined));
-  }
-  return out;
+export type PrizeFinder = (card: Card) => Card[];
+
+const cell = (number: string) => (/^\d+$/.test(number) ? String(Number(number)) : number.toUpperCase());
+
+/**
+ * Finds the Prize Pack prints of any card without waiting, over lists already read. The rows are
+ * filed by number first, so a screen full of cards does not go through every series for each one.
+ */
+export function prizeFinderOf(series: Series[], sets: SetBrief[]): PrizeFinder {
+  const byNumber = new Map<string, { n: number; e: Entry }[]>();
+  for (const { n, entries } of series)
+    for (const e of entries) {
+      const at = byNumber.get(cell(e.n));
+      if (at) at.push({ n, e });
+      else byNumber.set(cell(e.n), [{ n, e }]);
+    }
+  const setOf = new Map(sets.map((s) => [s.id, s]));
+  return (card) => {
+    const rows = byNumber.get(cell(card.number));
+    const set = setOf.get(card.setId);
+    const official = set?.cardCount?.official;
+    if (!rows || !set || !official || card.db) return [];
+    const mine = rows.filter((r) => isRowOf(r.e, card, { name: set.name, official }));
+    const out: Card[] = [];
+    for (const n of new Set(mine.map((r) => r.n)))
+      for (const foil of [false, true]) if (mine.some((r) => r.n === n && !!r.e.foil === foil)) out.push(stampedCard(card, prizeSeries(n), foil ? 'holo' : undefined));
+    return out;
+  };
 }
+
+/** The finder over the lists of the wiki, once they and the expansions were read. */
+export async function prizeFinder(): Promise<PrizeFinder> {
+  const [series, sets] = await Promise.all([seriesLists(), listSets()]);
+  return prizeFinderOf(series, sets);
+}
+
+/** The Prize Pack prints of a card. A series may print the same card plain and foil, each a print of its own. */
+export const prizePrintsOf = async (card: Card): Promise<Card[]> => (await prizeFinder())(card);
