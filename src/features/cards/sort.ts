@@ -1,3 +1,4 @@
+import { byText } from '../../lib/text';
 import type { Card, SortKey } from '../../types';
 
 const TYPE_ORDER = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Fairy', 'Dragon', 'Colorless'];
@@ -59,7 +60,7 @@ export function sortCards<T extends { card: Card }>(
     set: (a, b) => so(b) - so(a) || num(a) - num(b),
     rarity: (a, b) => rarityRank(a) - rarityRank(b) || bySetNum(a, b),
     number: (a, b) => num(a) - num(b) || bySetNum(a, b),
-    name: (a, b) => a.name.localeCompare(b.name) || bySetNum(a, b),
+    name: (a, b) => byText(a.name, b.name) || bySetNum(a, b),
     custom: () => 0,
   };
   if (key === 'custom' && manual) {

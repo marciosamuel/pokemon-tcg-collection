@@ -66,7 +66,7 @@ import { useVersions } from '../cards/useVersions';
 import type { Version } from '../cards/versions';
 import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
-import { fold, hasText } from '../../lib/text';
+import { byText, fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
 import { TERMS } from '../../ui/terms';
 import { count } from '../../lib/format';
@@ -721,7 +721,7 @@ export function ExploreScreen() {
     if (order === 'default') return kept;
     const by: Record<Exclude<Order, 'default'>, (a: Card, b: Card) => number> = {
       owned: (a, b) => Number(has(b)) - Number(has(a)),
-      name: (a, b) => localName(a).localeCompare(localName(b), 'pt') || numberOf(a) - numberOf(b),
+      name: (a, b) => byText(localName(a), localName(b)) || numberOf(a) - numberOf(b),
       number: (a, b) => numberOf(a) - numberOf(b) || a.setId.localeCompare(b.setId),
     };
     // Array.prototype.sort is stable, so cards that tie keep the order they came in.
