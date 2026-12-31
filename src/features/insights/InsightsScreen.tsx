@@ -8,8 +8,10 @@ import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import type { Card, UserList } from '../../types';
 import { toast } from '../../ui/Dialog';
+import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
 import { Icon } from '../../ui/Icon';
 import { Scene } from '../../ui/Scene';
+import { useScrollTop } from '../../ui/ScrollTop';
 import type { SceneKey } from '../../ui/scenes';
 import { DISPLAY, HEADING, TYPE_COLORS, usePalette } from '../../ui/theme';
 import { GUTTER, radius, space, type as text } from '../../ui/tokens';
@@ -64,7 +66,10 @@ function useMine(): Mine[] {
 function useSpares(mine: Mine[]): Spare[] {
   const inDecks = useDeckCounts();
   const states = useStore((s) => s.states);
+  const lists = useStore((s) => s.lists);
   return useMemo(() => {
+    // A trade binder holds what is on offer: being in it does not keep a card.
+    const kept = new Set(lists.filter((l) => l.kind !== 'trade').map((l) => l.id));
     const groups = new Map<string, Mine[]>();
     for (const m of mine) {
       if (isBasicEnergy(m.card)) continue;
@@ -75,7 +80,7 @@ function useSpares(mine: Mine[]): Spare[] {
     for (const [base, prints] of groups) {
       const ids = new Set([base, ...prints.map((x) => x.card.id)]);
       const used = Array.from(ids).reduce((a, id) => a + Math.max(inDecks.get(id)?.ready ?? 0, inDecks.get(id)?.test ?? 0), 0);
-      const binder = Array.from(ids).some((id) => states[id]?.lists.length);
+      const binder = Array.from(ids).some((id) => states[id]?.lists.some((l) => kept.has(l)));
       let left = spareCopies(prints.reduce((a, x) => a + x.qty, 0), prints.reduce((a, x) => a + x.trade, 0), used, binder);
       // The best print is the one to keep, so the cheapest go first.
       for (const x of [...prints].sort((a, b) => (a.price ?? 0) - (b.price ?? 0))) {
@@ -86,7 +91,7 @@ function useSpares(mine: Mine[]): Spare[] {
       }
     }
     return out.sort((a, b) => (b.price ?? 0) * b.qty - (a.price ?? 0) * a.qty);
-  }, [mine, inDecks, states]);
+  }, [mine, inDecks, states, lists]);
 }
 
 type Head = { small: string; title: string; note: string };
@@ -198,7 +203,7 @@ function ValueTab({ now, mine, total, days, navigation }: { now: number; mine: M
       {spares.length ? (
         <Card_>
           <H2>{spareValue ? `${fmtBRL(spareValue)} parados em cópias que sobram` : 'Você tem cópias que sobram'}</H2>
-          <Muted>{`${count(spares.length, 'carta passa', 'cartas passam')} de 4 cópias ou ${spares.length === 1 ? 'está' : 'estão'} fora de todo deck e fichário. Dá para pôr em troca de uma vez.`}</Muted>
+          <Muted>{`${count(spares.length, 'carta passa', 'cartas passam')} de 4 cópias ou ${spares.length === 1 ? 'está' : 'estão'} fora de todo deck e fichário. Dá para colocar para troca de uma vez.`}</Muted>
           <Button label={spares.length === 1 ? 'Ver a carta' : `Ver as ${spares.length} cartas`} variant="secondary" onPress={() => setOpen(true)} />
         </Card_>
       ) : null}
@@ -408,7 +413,8 @@ function CardsTab({ mine, rotating, navigation }: { mine: Mine[]; rotating: Retu
     }
     return Array.from(n, ([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   }, [mine]);
-  const shownLists = lists.slice(0, 8);
+  // A trade binder has nothing to complete.
+  const shownLists = lists.filter((l) => l.kind !== 'trade').slice(0, 8);
   return (
     <>
       {rotating.length ? (
@@ -454,6 +460,7 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<InsightTab>(route.params?.tab ?? 'value');
   const [busy, setBusy] = useState(false);
+  const clock = useScrollTop(COVER_GONE);
   const mine = useMine();
   const total = useMemo(() => Math.round(mine.reduce((a, x) => a + (x.price ?? 0) * x.qty, 0) * 100) / 100, [mine]);
   // The moment the screen was opened: what is recent does not change under the finger.
@@ -509,7 +516,7 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
         }),
       );
     } catch {
-      toast('Não consegui criar a planilha.', true);
+      toast('Não foi possível criar a planilha.', true);
     } finally {
       setBusy(false);
     }
@@ -517,7 +524,8 @@ export function InsightsScreen({ navigation, route }: StackProps<'Insights'>) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <CoverStatusBar ink="#FFFFFF" gone={clock.far} />
+      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ backgroundColor: '#0B1024', minHeight: 272 + insets.top, paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, justifyContent: 'space-between', gap: space.xl }}>
           <Scene scene={TABS.find((t) => t.key === tab)!.scene} scrim />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

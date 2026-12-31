@@ -7,6 +7,7 @@ import { useOpenings } from '../openings/store';
 import { useStore } from '../../store';
 import type { Card, Deck, Lang, UserList } from '../../types';
 import { exportTcgLive } from '../../lib/format';
+import { copiedNote, readDeckLines } from '../decks/deckLines';
 import { alert, menu, toast, type DialogAction } from '../../ui/Dialog';
 import { thud } from '../../ui/haptics';
 import { openCardActions } from './CardActions';
@@ -40,6 +41,12 @@ export function binderMenu(list: UserList, nav: Nav) {
           { text: 'Importar lista para ele', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: `list:${list.id}` }) },
         ]
       : []),
+    ...(list.kind === 'trade'
+      ? [
+          { text: 'Adicionar cartas para troca ou venda', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
+          { text: 'Importar lista para troca', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: 'trade' }) },
+        ]
+      : []),
     { text: 'Editar nome, bolsos e ordem', icon: 'edit', onPress: () => nav.navigate('ListEdit', { listId: list.id }) },
     {
       text: 'Excluir fichário',
@@ -62,7 +69,7 @@ export function deckMenu(deck: Deck, nav: Nav) {
     deck.name,
     [
       { text: 'Abrir', icon: 'decks', onPress: () => nav.navigate('Deck', { deckId: deck.id }) },
-      { text: deck.favorite ? 'Tirar dos favoritos' : 'Favoritar', icon: 'star', onPress: () => useStore.getState().updateDeck(deck.id, { favorite: !deck.favorite }) },
+      { text: deck.favorite ? 'Remover dos favoritos' : 'Favoritar', icon: 'star', onPress: () => useStore.getState().updateDeck(deck.id, { favorite: !deck.favorite }) },
       ...(isReady(deck)
         ? [{ text: 'Voltar para Em teste', icon: 'edit' as const, onPress: () => useStore.getState().updateDeck(deck.id, { built: false }) }]
         : [
@@ -73,10 +80,9 @@ export function deckMenu(deck: Deck, nav: Nav) {
         text: 'Copiar para o TCG Live',
         icon: 'copy',
         onPress: async () => {
-          const cards = useStore.getState().cards;
-          const entries = deck.cards.flatMap((c) => (cards[c.cardId] ? [{ card: cards[c.cardId], qty: c.qty }] : []));
-          await Clipboard.setStringAsync(exportTcgLive(entries));
-          toast('Lista copiada. Cole em Importar no TCG Live.', true);
+          const { lines, unread } = await readDeckLines(deck);
+          await Clipboard.setStringAsync(exportTcgLive(lines));
+          toast(copiedNote(unread), true);
         },
       },
       {
@@ -109,7 +115,7 @@ export function setMenu(set: SetBrief, nav: Nav, actions: { open: () => void; qu
   const name = localSetName(set.id, set.name) ?? set.name;
   menu(name, [
     { text: 'Ver as cartas', icon: 'search', onPress: actions.open },
-    { text: 'Marcar rápido as que tenho', icon: 'check', onPress: actions.quick },
+    { text: 'Marcar rápido o que está na coleção', icon: 'check', onPress: actions.quick },
     // A Prize Pack series is not sold in boosters of its own.
     ...(/^prizepack-/.test(set.id) ? [] : [{
       text: 'Abrir booster desta expansão',

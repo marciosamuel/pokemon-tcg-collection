@@ -32,7 +32,7 @@ export function insightTabs(data: { cards: CardLine[]; days: ValuePoint[]; money
           : []),
       ],
     },
-    { name: 'Cartas', rows: [['Carta', 'Código', 'Edição', 'Cópias', 'Preço (R$)', 'Total (R$)'], ...data.cards.map((c) => [c.name, c.code, c.set, c.qty, c.price, c.price ? Math.round(c.price * c.qty * 100) / 100 : undefined])] },
+    { name: 'Cartas', rows: [['Carta', 'Código', 'Expansão', 'Cópias', 'Preço (R$)', 'Total (R$)'], ...data.cards.map((c) => [c.name, c.code, c.set, c.qty, c.price, c.price ? Math.round(c.price * c.qty * 100) / 100 : undefined])] },
     { name: 'Valor por dia', rows: [['Dia', 'Valor (R$)', 'Cópias', 'Cópias com preço'], ...data.days.map((d) => [d.day.split('-').reverse().join('/'), d.value, d.copies, d.priced])] },
     { name: 'Gastos e vendas', rows: [['Dia', 'Tipo', 'Com o quê', 'Valor (R$)', 'Nota'], ...data.money.map((m) => [fmtDay(m.at), m.side === 'spent' ? 'Gasto' : 'Venda', kindOf(m), m.amount, m.note])] },
     { name: 'Partidas', rows: [['Dia', 'Deck', 'Rodada', 'Oponente', 'Resultado'], ...[...data.tournaments].sort((a, b2) => b2.at - a.at).flatMap((t) => t.rounds.map((r, i) => [fmtDay(t.at), t.deckName, i + 1, r.foe, RESULT[r.result]]))] },

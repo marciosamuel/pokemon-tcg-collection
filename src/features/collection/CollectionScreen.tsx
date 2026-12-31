@@ -33,6 +33,7 @@ import { ensureDetails } from '../cards/details';
 import { listCsv, listDetailed, listLiga, listText, shareCsv, type ExportRow } from './exportList';
 import { count } from '../../lib/format';
 import { needsDetail, sortCards } from '../cards/sort';
+import { TERMS } from '../../ui/terms';
 
 /** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
 type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
@@ -200,13 +201,20 @@ export function CollectionScreen() {
       toast(`${what} copiada: ${count(rows.length, 'carta', 'cartas')}`, true);
       setPicked(null);
     };
+    // The image offers only the cards there are; when the list also has wished ones, it says how many go.
+    const mine = view === 'trade' || view === 'want' ? its.length : its.filter((it) => it.owned > 0).length;
     menu(`Exportar ou compartilhar ${count(rows.length, 'carta', 'cartas')}`, [
       {
-        text: 'Imagem e mensagem para o WhatsApp',
+        text: mine && mine < its.length ? `Imagem e mensagem das ${mine} na coleção` : 'Imagem e mensagem para o WhatsApp',
         icon: 'share',
         onPress: () => {
           setPicked(null);
-          nav.navigate('Share', { kind: view === 'trade' ? 'trade' : view === 'have' ? 'have' : 'want', title, items: shareItems(its) });
+          if (view === 'trade' || view === 'want') return nav.navigate('Share', { kind: view, title, items: shareItems(its) });
+          // A mixed list says what each card is: the image offers the ones there are, and asks for the ones on the wish list.
+          const have = its.filter((it) => it.owned > 0).map((it) => ({ cardId: it.card.id, qty: it.owned }));
+          const want = its.filter((it) => it.want > 0).map((it) => ({ cardId: it.card.id, qty: it.want }));
+          const kind = have.length || !want.length ? 'have' : 'want';
+          nav.navigate('Share', { kind, title, items: kind === 'have' && have.length ? have : kind === 'want' ? want : shareItems(its), byKind: { ...(have.length ? { have } : {}), ...(want.length ? { want } : {}) } });
         },
       },
       { text: 'Copiar lista simples', icon: 'copy', onPress: () => copy(listText(rows), 'Lista') },
@@ -222,7 +230,7 @@ export function CollectionScreen() {
         onPress: () =>
           shareCsv(listCsv(rows), title)
             .then(() => setPicked(null))
-            .catch((e) => alert('Não deu para salvar a planilha', (e as Error).message)),
+            .catch((e) => alert('Não foi possível salvar a planilha', (e as Error).message)),
       },
       // From the whole list, the way to send only some of it.
       ...(whole ? [{ text: 'Escolher só algumas cartas', icon: 'check' as const, onPress: () => setPicked(new Set()) }] : []),
@@ -236,7 +244,7 @@ export function CollectionScreen() {
     const had = Object.values(useStore.getState().owned).reduce((a, o) => a + (o.cardId === card.id ? o.qty : 0), 0);
     useStore.getState().addOwned(card.id, lang, 1);
     tick();
-    toastUndo(`${localName(card)}: tenho ${had + 1}`, () => useStore.getState().addOwned(card.id, lang, -1));
+    toastUndo(`${localName(card)}: ${had + 1} na coleção`, () => useStore.getState().addOwned(card.id, lang, -1));
   });
   const holdCard = useStable((card: Card) => (picked ? toggle(card.id) : cardQuickMenu(card, () => nav.navigate('Card', { cardId: card.id, around }))));
   const tile = (it: ViewItem) => {
@@ -267,14 +275,14 @@ export function CollectionScreen() {
   ];
 
   const header = (
-    <View style={{ gap: 14, paddingBottom: 12 }}>
+    <View style={{ gap: 10, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Title>Coleção</Title>
           <Muted>
             {count(totalCopies, 'carta', 'cartas')} · {count(items.length, 'única', 'únicas')}
           </Muted>
-          {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : showSets ? `${count(editions.length, 'edição', 'edições')}. Toque numa para ver as suas cartas dela.` : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
+          {items.length ? <Muted style={{ fontSize: 12 }}>{picked ? 'Toque nas cartas que vão para a lista.' : showSets ? `${count(editions.length, 'expansão', 'expansões')}. Toque numa para ver as suas cartas dela.` : 'Toque abre a carta. Segure para os atalhos.'}</Muted> : null}
         </View>
         <IconButton icon="download" label="Importar lista" onPress={() => nav.navigate('Import', { target: view })} />
         {items.length ? <Button small label="Enviar" icon="share" onPress={() => exportCards(items, true)} /> : null}
@@ -291,10 +299,11 @@ export function CollectionScreen() {
       <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip label="Todas" active={view === 'all'} onPress={() => setView('all')} />
-        <Chip label="Tenho" color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
-        <Chip label="Quero" color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
+        <Chip label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
+        <Chip label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
         <Chip label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
-        {lists.map((l) => (
+        {/* The trade binder is the "Troca e venda" view itself. */}
+        {lists.filter((l) => l.kind !== 'trade').map((l) => (
           <Chip
             key={l.id}
             label={l.name}
@@ -307,19 +316,19 @@ export function CollectionScreen() {
         <Chip label="+ Fichário" onPress={() => nav.navigate('ListEdit', {})} />
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip compact label="Todas as cartas" active={!bySets} onPress={() => setBy('cards')} />
-        <Chip compact label="Por edição" active={bySets} onPress={() => setBy('sets')} />
+        <Chip compact label="Por carta" active={!bySets} onPress={() => setBy('cards')} />
+        <Chip compact label="Por expansão" active={bySets} onPress={() => setBy('sets')} />
         <View style={{ flex: 1 }} />
         {items.length && !showSets && !picked ? <Chip compact label={quick ? '✓ Marcar rápido' : 'Marcar rápido'} color="yellow" active={quick} accessibilityLabel="Marcar rápido" onPress={() => setQuick(!quick)} /> : null}
       </View>
       {bySets && openSet ? (
         // The way back to the editions, with the one that is open and how much of it is owned.
         <View style={{ gap: 6 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Voltar às edições" onPress={() => setOpenSet(null)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Voltar às expansões" onPress={() => setOpenSet(null)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="chevronLeft" size={18} color={p.link} />
-            <Body style={{ fontSize: 13, fontWeight: '700', color: p.link }}>Edições</Body>
+            <Body style={{ fontSize: 13, fontWeight: '700', color: p.link }}>Expansões</Body>
             <Body numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
-              {edition ? `${edition.code} · ${edition.db === 'en' ? setName(edition.set.id, edition.set.name) : edition.set.name}` : 'Nenhuma carta desta edição aqui'}
+              {edition ? `${edition.code} · ${edition.db === 'en' ? setName(edition.set.id, edition.set.name) : edition.set.name}` : 'Nenhuma carta desta expansão aqui'}
             </Body>
           </Pressable>
           {edition?.set.cardCount?.total ? <ProgressBar value={setProgress.get(edition.set.id) ?? 0} total={edition.set.cardCount.total} /> : null}
@@ -338,7 +347,7 @@ export function CollectionScreen() {
 
   const narrowed = activeFilters > 0 || !!query.trim();
   const empty = narrowed ? (
-    <Empty icon="search" title="Nenhuma carta com esta busca" text="A sua coleção está aqui: tire um filtro ou limpe a busca para ver as outras cartas.">
+    <Empty icon="search" title="Nenhuma carta com esta busca" text="A sua coleção está aqui: remova um filtro ou limpe a busca para ver as outras cartas.">
       <Button
         small
         variant="secondary"
@@ -418,7 +427,7 @@ export function CollectionScreen() {
                 </Muted>
                 <Muted>
                   {setTotals.get(section.setId)
-                    ? `Tenho ${setProgress.get(section.setId) ?? 0} de ${setTotals.get(section.setId)}`
+                    ? `${setProgress.get(section.setId) ?? 0} de ${setTotals.get(section.setId)} na coleção`
                     : section.count}
                 </Muted>
               </View>

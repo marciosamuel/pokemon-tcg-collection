@@ -13,10 +13,13 @@ import { Sheet, SheetAction } from '../../ui/Sheet';
 import { HEADING, TYPE_COLORS, usePalette } from '../../ui/theme';
 import { radius, space, type as text } from '../../ui/tokens';
 import { CardImage, Stepper } from '../../ui/ui';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
 import { isBasicEnergy } from './cardFilters';
 import { FOIL_LABELS, printLabel } from './finishes';
+import { TERMS } from '../../ui/terms';
 
 type Request = {
   card: Card;
@@ -82,6 +85,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const owned = useStore((s) => s.owned);
   const want = useStore((s) => s.states[card.id]?.want ?? 0);
   const decks = useStore((s) => s.decks);
+  const printCounts = useOwnedPrintCounts();
   const lists = useStore((s) => s.lists);
   const inLists = useStore((s) => s.states[card.id]?.lists);
   const brl = useQuotes((s) => s.liga[card.id]?.brl);
@@ -90,7 +94,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const have = mine.reduce((a, o) => a + o.qty, 0);
   const trade = mine.reduce((a, o) => a + o.trade, 0);
   const endless = isBasicEnergy(card);
-  const inDecks = decks.filter((d) => d.cards.some((c) => c.cardId === card.id)).length;
+  const inDecks = decks.filter((d) => printQty(d, card.id, printCounts) > 0).length;
   const open = decks.filter((d) => !isReady(d));
   const binders = lists.filter((l) => (l.kind ?? 'custom') === 'custom');
   const typeName = TYPE_COLORS.find((t) => t.key === card.types?.[0])?.label;
@@ -121,7 +125,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
     if (next > trade) {
       // A copy offered is a copy owned: it comes from one that is not offered yet.
       const free = mine.find((o) => o.qty > o.trade);
-      if (!free) return toast('Marque a carta em Tenho antes de pôr para troca.');
+      if (!free) return toast('Adicione a carta à coleção antes de oferecer para troca.');
       tick();
       return store().addTrade(card.id, free.lang, 1);
     }
@@ -143,7 +147,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
         text: d.name,
         icon: 'decks' as const,
         onPress: () => {
-          const cur = d.cards.find((c) => c.cardId === card.id)?.qty ?? 0;
+          const cur = printQty(d, card.id, printCounts);
           store().upsertCards([card]);
           store().setDeckQty(d.id, card.id, cur + 1);
           tick();
@@ -194,18 +198,18 @@ function Content({ request, close }: { request: Request; close: () => void }) {
       <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingVertical: space.xs }}>
         {endless ? (
           <View style={{ minHeight: 52, paddingHorizontal: space.md, justifyContent: 'center' }}>
-            <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>Tenho ∞</Text>
+            <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>Na coleção ∞</Text>
             <Text style={{ color: p.muted, fontSize: text.small }}>Energia básica normal não precisa ser contada.</Text>
           </View>
         ) : (
-          <Row title="Tenho" hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="Tenho" />
+          <Row title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
         )}
-        <Row title="Quero" value={want} onChange={setWant} label="Quero" />
+        <Row title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
         <Row title="Para troca ou venda" hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
       </View>
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>
-        {open.length ? <Way icon="decks" label="Pôr no deck" onPress={leave(toDeck)} /> : null}
+        {open.length ? <Way icon="decks" label="Deck" onPress={leave(toDeck)} /> : null}
         {binders.length ? <Way icon="book" label="Fichário" onPress={leave(toBinder)} /> : null}
         <Way icon="dollar" label="Cotar" onPress={leave(() => navigation.navigate('LigaQuote', { cardId: card.id }))} />
         <Way

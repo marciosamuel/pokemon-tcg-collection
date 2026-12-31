@@ -39,15 +39,15 @@ export function SpareSheet({ spares, onClose }: { spares: Spare[]; onClose: () =
     useStore.setState({ owned: offered(before, spares) });
     const after = useStore.getState().owned;
     // Undo only puts back what was there if nothing changed the collection since.
-    toastUndo(`${copies} cópias em troca`, () => useStore.getState().owned === after && useStore.setState({ owned: before }));
+    toastUndo(`${copies} cópias para troca`, () => useStore.getState().owned === after && useStore.setState({ owned: before }));
     onClose();
   };
   return (
     <Sheet visible onClose={onClose}>
       <View style={{ gap: 12, paddingHorizontal: 8 }}>
         <H2>Cópias que sobram</H2>
-        <Muted>Passam das 4 que um deck usa, ou são de cartas fora de todo deck e fichário. As já postas em troca não entram.</Muted>
-        <Button label={`Pôr ${copies} em troca`} icon="repeat" variant="accent" onPress={offer} />
+        <Muted>Passam das 4 que um deck usa, ou são de cartas fora de todo deck e fichário. As que já estão para troca não entram.</Muted>
+        <Button label={`Colocar ${copies} para troca`} icon="repeat" variant="accent" onPress={offer} />
         <View>
           {spares.slice(0, SHOWN).map((s, i) => (
             <View key={s.card.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: p.border }}>

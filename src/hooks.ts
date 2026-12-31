@@ -7,11 +7,14 @@ import { cardFromBrief, getSet, listSets, normName, setOrder as loadSetOrder, ty
 import type { Card, CardState, Deck, Layout, LayoutKey, UserList, ViewKey } from './types';
 import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from './features/cards/cardFilters';
 import { coverWithOtherPrints, deckNeeds, type DeckNeed } from './features/decks/deckNeeds';
+import { isTradeBinder } from './features/binders/tradeBinder';
+import { count } from './lib/format';
+import { ownedPrints } from './features/decks/deckPrints';
 import { deckCounts, deckUsage } from './features/decks/deckState';
 import { ensureDetails } from './features/cards/details';
 import { needsDetail, sortCards } from './features/cards/sort';
 import { once } from './lib/once';
-import { fold, hasText } from './lib/text';
+import { byText, fold, hasText } from './lib/text';
 
 /**
  * A function that is always the same one and always runs the newest `fn`. For handlers given to
@@ -61,6 +64,13 @@ export function usePlayPool() {
   const idx = useOwnedIndex();
   const cards = useStore((s) => s.cards);
   return playPool(idx, cards);
+}
+
+const printsOf = once(ownedPrints);
+/** Copies the person has of each card by print, to show the copies of a deck as they are. */
+export function useOwnedPrintCounts() {
+  const idx = useOwnedIndex();
+  return printsOf(idx, useStore((s) => s.cards));
 }
 
 export { deckUsage, type DeckUse } from './features/decks/deckState';
@@ -152,6 +162,18 @@ export const emptyFilters: Filters = { ...noCardFilters, langs: [], sets: [], ma
 
 export type ViewItem = { card: Card; owned: number; trade: number; want: number; langs: string[] };
 
+/** Every card with a copy, a wish or a list, in order: sorted once per change of the collection and shared by every view. */
+const collectionItems = once((cards: Record<string, Card>, states: Record<string, CardState>, idx: ReturnType<typeof ownedIndex>): ViewItem[] => {
+  const items: ViewItem[] = [];
+  for (const id of new Set<string>([...Object.keys(states), ...idx.keys()])) {
+    const card = cards[id];
+    if (!card) continue;
+    const o = idx.get(id);
+    items.push({ card, owned: o?.qty ?? 0, trade: o?.trade ?? 0, want: states[id]?.want ?? 0, langs: o ? Array.from(o.langs) : [] });
+  }
+  return items.sort((a, b) => byText(a.card.name, b.card.name) || byText(a.card.setCode, b.card.setCode));
+});
+
 /** Cards for a collection view (all / have / want / trade / user list) with filters and text query. */
 export function useViewItems(view: ViewKey, query: string, filters: Filters): ViewItem[] {
   const cards = useStore((s) => s.cards);
@@ -159,28 +181,20 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
   const idx = useOwnedIndex();
   // Names in the language of the screen, so a search in Portuguese finds the card too.
   const lang = useStore((s) => cardLangOf(s.settings));
-  const local = useLocal((s) => s.names[lang]);
-  const book = useLocal((s) => s.book[lang]);
+  // Names arrive set by set while the screen fills: without a search they change nothing here.
+  const searching = !!query.trim();
+  const local = useLocal((s) => (searching ? s.names[lang] : undefined));
+  const book = useLocal((s) => (searching ? s.book[lang] : undefined));
   return useMemo(() => {
     const q = fold(query.trim());
     // Without accents and capitals: "pocao" finds "Poção", and "pokemon" finds "Pokémon".
     const named = (card: Card) => fold(card.name).includes(q) || hasText(local?.[card.id], q) || hasText(book?.[normName(card.name)], q);
     const codeQ = q.match(/^([a-z0-9-]{2,6})\s+0*(\w+)$/i);
     const items: ViewItem[] = [];
-    const ids = new Set<string>([...Object.keys(states), ...idx.keys()]);
     const narrowed = countCardFilters(filters) > 0;
-    for (const id of ids) {
-      const card = cards[id];
-      if (!card) continue;
-      const o = idx.get(id);
-      const st = states[id];
-      const item: ViewItem = {
-        card,
-        owned: o?.qty ?? 0,
-        trade: o?.trade ?? 0,
-        want: st?.want ?? 0,
-        langs: o ? Array.from(o.langs) : [],
-      };
+    for (const item of collectionItems(cards, states, idx)) {
+      const card = item.card;
+      const st = states[card.id];
       if (view === 'have' && !item.owned) continue;
       if (view === 'want' && !item.want) continue;
       if (view === 'trade' && !item.trade) continue;
@@ -200,7 +214,6 @@ export function useViewItems(view: ViewKey, query: string, filters: Filters): Vi
       }
       items.push(item);
     }
-    items.sort((a, b) => a.card.name.localeCompare(b.card.name) || a.card.setCode.localeCompare(b.card.setCode));
     return items;
   }, [cards, states, idx, view, query, filters, local, book]);
 }
@@ -254,6 +267,7 @@ export function useSetProgress(): Map<string, number> {
   }, [cards, idx]);
 }
 
+/** `owned`: in the trade binder, the copies offered. */
 export type BinderItem = { card: Card; owned: number; want: number };
 
 /** Cards of a collection (custom list or master set), sorted as configured. */
@@ -292,13 +306,15 @@ export function useBinderItems(list: UserList | undefined): { items: BinderItem[
   const items = useMemo(() => {
     if (!list) return [];
     let ids: string[];
+    const trade = isTradeBinder(list);
     if (master) ids = setCardIds ?? [];
+    else if (trade) ids = Array.from(idx).flatMap(([id, o]) => (o.trade > 0 ? [id] : []));
     else ids = Object.keys(states).filter((id) => states[id].lists.includes(list.id));
     const out: BinderItem[] = [];
     for (const id of ids) {
       const card = cards[id];
       if (!card) continue;
-      out.push({ card, owned: idx.get(id)?.qty ?? 0, want: states[id]?.want ?? 0 });
+      out.push({ card, owned: (trade ? idx.get(id)?.trade : idx.get(id)?.qty) ?? 0, want: states[id]?.want ?? 0 });
     }
     return sortCards(out, sort, order, list.order);
   }, [list, master, setCardIds, states, cards, idx, sort, order]);
@@ -334,13 +350,24 @@ const customProgress = once((states: Record<string, CardState>, idx: ReturnType<
   return out;
 });
 
+/** Different cards with copies for trade or sale. */
+const offeredCards = once((idx: ReturnType<typeof ownedIndex>) => {
+  let n = 0;
+  for (const o of idx.values()) if (o.trade > 0) n++;
+  return n;
+});
+
 /** Quick progress for a collection without loading its set: [owned, total]. */
 export function useListProgress(list: UserList): [number, number] {
   const cards = useStore((s) => s.cards);
   const states = useStore((s) => s.states);
   const idx = useOwnedIndex();
+  if (isTradeBinder(list)) return [offeredCards(idx), offeredCards(idx)];
   return list.kind === 'master' && list.setId ? [ownedBySet(idx, cards).get(list.setId) ?? 0, list.setTotal ?? 0] : customProgress(states, idx).get(list.id) ?? [0, 0];
 }
+
+/** "12 de 40"; the trade binder has nothing missing, so it only says how many cards it has. */
+export const binderProgress = (l: UserList, owned: number, total: number) => (isTradeBinder(l) ? count(total, 'carta', 'cartas') : `${owned} de ${total}`);
 
 export const binderLabel = (l: UserList) => {
   const pockets = l.pockets ?? 9;

@@ -1,5 +1,6 @@
 // Checks of the rows of a Prize Pack list, with a numbering typed wrong as the wiki has it.
 // Run: npx tsx scripts/prize-packs-test.ts
+import { prizeArt } from '../src/data/prizeArt';
 import type { Card } from '../src/types';
 import { withPrints } from '../src/features/cards/finishes';
 import { isRowOf, prizeFinderOf } from '../src/data/prizePacks';
@@ -36,4 +37,11 @@ eq('a card out of the series has none', find({ ...voltaic, number: '012' }), [])
 // Reshiram of Series Nine: the footnote speaks of foil, the card is not.
 const noted = setListEntries('{{Setlist/entry|[[Image:SetSymbolPhantasmal Flames.png|x18px|link=Phantasmal Flames (TCG)]] 017/094|I|{{TCG ID|Phantasmal Flames|Reshiram|17}}|Fire||Rare|Standard Set {{tt|*|Erroneously listed as Standard Set Foil on the official setlist.}}}}');
 eq('a footnote about foil does not make the card foil', noted.map((r) => [r.n, r.name, r.foil]), [['017', 'Reshiram', false]]);
+const colress = { ...voltaic, id: 'sv06.5-057', name: "Colress's Tenacity", setId: 'sv06.5', setCode: 'SFA', number: '057', rarity: 'Uncommon', category: 'Trainer' } as Card;
+eq('a league promo stands beside its card', withPrints([colress]).map((c) => c.id), ['sv06.5-057', 'sv06.5-057~reverse', 'sv06.5-057~playpokmonr']);
+eq('also when the card has no code of its expansion', withPrints([{ ...colress, setCode: 'SV06.5' }]).length, 3);
+const art = (over: Partial<Card>, lang: string) => prizeArt({ stamp: 'Prize Pack Series Nine', setCode: 'POR', number: '086', ...over }, lang).map((u) => u.split('/').pop());
+eq('an official picture goes by the place in the checklist', art({}, 'PT'), ['OP_Prize_SE9_PTBR_69.png', 'OP_Prize_SE9_EN_69.png']);
+eq('the last card of the checklist is the 80th', art({ setCode: 'MEE', number: '008' }, 'EN'), ['OP_Prize_SE9_EN_80.png']);
+eq('another series has no official picture', art({ stamp: 'Prize Pack Series Eight' }, 'PT'), []);
 if (failed) process.exit(1);

@@ -40,6 +40,8 @@ export type Card = {
   retreat?: number;
   weak?: string[];
   hp?: number;
+  /** Names of its Abilities and attacks with their damage, to tell other prints of the same Pokémon from another one with its name. */
+  moves?: string;
   trainerType?: string;
   energyType?: string;
   dexId?: number[];
@@ -98,7 +100,8 @@ export type CardState = {
 /** A physical accessory (sleeves, deck box, binder) with a display color. */
 export type Accessory = { name: string; color: string };
 
-export type ListKind = 'custom' | 'master';
+/** `trade`: fills itself with the cards that have copies marked for trade or sale. */
+export type ListKind = 'custom' | 'master' | 'trade';
 export type SortKey = 'pokedex' | 'type' | 'set' | 'rarity' | 'number' | 'name' | 'custom';
 
 /** A user collection, usually mapped to a physical binder. */
@@ -126,7 +129,12 @@ export type UserList = {
   pageNames?: Record<number, string>;
 };
 
-export type DeckCard = { cardId: string; qty: number };
+export type DeckCard = {
+  cardId: string;
+  qty: number;
+  /** Copies by the print chosen for them (foil, reverse foil, stamped, or the plain card), by id; see `deckPrints`. */
+  prints?: Record<string, number>;
+};
 
 export type Deck = {
   id: string;
@@ -173,8 +181,10 @@ export type Settings = {
   deckView?: 'grid' | 'list';
   /** Screens that can show their rows as a grid of pictures, and how each was left; each screen has its own default. */
   layouts?: Partial<Record<LayoutKey, Layout>>;
-  /** Cards in a row of every grid of cards, 2 to 5; 3 when unset. */
+  /** Cards in a row of every grid of cards, 2 to 4; 3 when unset. */
   cardColumns?: number;
+  /** One card for all its prints, or each print by itself, when building a deck (grouped when unset) and in the search (apart when unset). */
+  groupVersions?: { deck?: boolean; search?: boolean };
   /** The collection as all its cards together or as the editions they come from; cards when unset. */
   collectionBy?: 'cards' | 'sets';
   /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */
@@ -196,10 +206,16 @@ export type Settings = {
   player?: { name?: string; id?: string; birth?: string; division?: 'Junior' | 'Senior' | 'Masters' };
   /** Foil copies counted inside a card were moved to the cards of their finish. */
   foilsSplit?: boolean;
+  /** The trade binder was made once; deleted by the person, it does not come back. */
+  tradeBinder?: boolean;
   /** Set once the person saw where things went in version 2. */
   seenV2?: boolean;
   /** The same for version 3: the new look and what the gestures do. */
   seenV3?: boolean;
+  /** The app updates the quotes by itself, a few cards at a time; on when unset. */
+  autoQuote?: boolean;
+  /** Set once the app said it quotes by itself. */
+  autoQuoteTold?: boolean;
 };
 
 export type Layout = 'grid' | 'list';

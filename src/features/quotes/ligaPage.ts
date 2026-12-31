@@ -255,3 +255,12 @@ export function quoteNote(q: { cond?: Condition; lang?: Lang; about?: Condition[
   const any = q.lang ? 'em qualquer estado e idioma' : 'em qualquer estado';
   return Object.keys(q.byCond ?? {}).length || q.lang ? `Sem anúncio ${cond}${inLang} na Liga · menor preço ${any}` : `Menor preço na Liga Pokémon, ${any}`;
 }
+
+/**
+ * True when what the store answered is its check that a person is browsing, not the page asked
+ * for. The app never answers that check: it shows the page so the person can.
+ */
+export const isHumanCheck = (text: string): boolean =>
+  /just a moment|performing security verification|verif(y|ies|ying) (that )?you are not a (ro)?bot|(executando|realizando) (a )?verifica[çc][ãa]o de seguran[çc]a|verifica(r|ndo)? se voc[êe] n[ãa]o [ée] um (ro)?b[ôo]t?|verif(y|ying) you are human|verifique se voc[êe] [ée] humano|confirme que voc[êe] [ée] humano|verificando se voc[êe] [ée] humano|checking your browser|needs to review the security of your connection|precisa (analisar|verificar) a seguran[çc]a da sua conex[ãa]o|cf-turnstile|attention required/i.test(
+    text,
+  );

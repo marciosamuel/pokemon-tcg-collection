@@ -71,9 +71,9 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
     const r = rows[row];
     menu(r.card.name, [
       { text: 'Mais uma cópia', icon: 'plus', onPress: () => setQty(row, r.qty + 1) },
-      { text: 'Tirar esta cópia', icon: 'minus', onPress: () => setQty(row, r.qty - 1) },
+      { text: 'Remover esta cópia', icon: 'minus', onPress: () => setQty(row, r.qty - 1) },
       { text: 'Trocar a arte', icon: 'image', onPress: () => setArtRow(row) },
-      ...(r.qty > 1 ? [{ text: `Tirar as ${r.qty} cópias`, icon: 'trash' as const, style: 'destructive' as const, onPress: () => setQty(row, 0) }] : []),
+      ...(r.qty > 1 ? [{ text: `Remover as ${r.qty} cópias`, icon: 'trash' as const, style: 'destructive' as const, onPress: () => setQty(row, 0) }] : []),
     ], `${cardCode(r.card)} · ${r.qty} ${r.qty === 1 ? 'cópia' : 'cópias'} na folha`);
   };
 
@@ -82,7 +82,7 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
     try {
       await shareProxyPdf(rows, route.params.title, { lang, gray, gapMm: gap }, (d, t) => setProgress([d, t]));
     } catch (e) {
-      alert('Não deu para gerar o PDF', (e as Error).message);
+      alert('Não foi possível gerar o PDF', (e as Error).message);
     } finally {
       setProgress(null);
     }
@@ -139,7 +139,7 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
           </Empty>
         ) : (
           <>
-            <Muted>Toque numa carta para tirar, repetir ou trocar a arte.</Muted>
+            <Muted>Toque numa carta para remover, repetir ou trocar a arte.</Muted>
             {pages.map((cells, n) => (
               <View key={n} style={{ gap: 6 }}>
                 <Text style={{ fontFamily: HEADING, fontSize: 13, color: p.muted }}>
@@ -203,7 +203,7 @@ export function ProxyScreen({ route, navigation }: StackProps<'Proxy'>) {
         />
       </View>
 
-      <CardPicker visible={adding} lang={lang} hint="Toque para pôr uma cópia na folha." onPick={add} onClose={() => setAdding(false)} />
+      <CardPicker visible={adding} lang={lang} hint="Toque para adicionar uma cópia na folha." onPick={add} onClose={() => setAdding(false)} />
       <CardPicker visible={artRow !== null} artOf={artRow !== null ? rows[artRow]?.card : undefined} lang={lang} hint={artRow !== null && rows[artRow] ? `Outras versões de ${rows[artRow].card.name}. Toque na que quer imprimir.` : undefined} onPick={swapArt} onClose={() => setArtRow(null)} />
     </Screen>
   );

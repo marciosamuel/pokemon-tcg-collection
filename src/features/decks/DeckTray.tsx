@@ -6,6 +6,8 @@ import { deep, onColor, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category, Deck } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { DECK_SIZE } from './deckRules';
+import { useOwnedPrintCounts } from '../../hooks';
+import { printRows } from './deckPrints';
 import type { DeckUse } from './deckState';
 import { cardQuickMenu } from '../cards/quickMenu';
 import { ColorGradient } from '../../ui/Gradient';
@@ -83,13 +85,16 @@ export function DeckTray({
       }),
     [],
   );
+  const owned = useOwnedPrintCounts();
+  // Each print of a card is a card of its own here, as it is on the table.
   const rows = useMemo<Row[]>(
     () =>
       deck.cards
-        .map((c) => ({ card: cards[c.cardId], qty: c.qty, missing: Math.max(0, c.qty - (usage?.get(c.cardId)?.avail ?? 0)) }))
+        .flatMap((c) => printRows(c, owned, usage?.get(c.cardId)))
+        .map((c) => ({ card: cards[c.cardId], qty: c.qty, missing: c.qty - c.avail }))
         .filter((r) => !!r.card)
-        .sort((a, b) => ORDER.indexOf(a.card.category ?? 'Pokemon') - ORDER.indexOf(b.card.category ?? 'Pokemon') || a.card.name.localeCompare(b.card.name)),
-    [deck.cards, cards, usage],
+        .sort((a, b) => ORDER.indexOf(a.card.category ?? 'Pokemon') - ORDER.indexOf(b.card.category ?? 'Pokemon') || a.card.name.localeCompare(b.card.name) || a.card.id.localeCompare(b.card.id)),
+    [deck.cards, cards, usage, owned],
   );
   // A card picked from a list comes with name and number only: its details say if it is a Trainer.
   const asked = useRef(new Set<string>());
@@ -141,7 +146,7 @@ export function DeckTray({
               {/* Open, the tabs below already tell the split. */}
               {!open || typing || !summary ? (
                 <Text numberOfLines={1} style={{ color: fg, fontSize: 12, opacity: 0.9 }}>
-                  {summary || 'Toque numa carta da busca para pôr no deck.'}
+                  {summary || 'Toque numa carta da busca para adicionar ao deck.'}
                 </Text>
               ) : null}
               {over || missing ? (
@@ -211,7 +216,7 @@ export function DeckTray({
             keyExtractor={(r) => r.card.id}
             columnWrapperStyle={{ gap: GAP }}
             contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: insets.bottom + 16, gap: 12 }}
-            ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 20 }}>O deck ainda está vazio. Toque numa carta da busca, aqui em cima, para pôr a primeira.</Muted>}
+            ListEmptyComponent={<Muted style={{ textAlign: 'center', padding: 20 }}>O deck ainda está vazio. Toque numa carta da busca, aqui em cima, para adicionar a primeira.</Muted>}
             renderItem={({ item }) => <TrayTile row={item} width={tileW} name={local.name(item.card)} onAdd={onAdd} onRemove={onRemove} onOpen={onOpen} onHold={hold} />}
           />
         </Rise>
@@ -246,11 +251,11 @@ function TrayTile({ row, width, name, onAdd, onRemove, onOpen, onHold }: { row: 
         ) : null}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {button(`Tirar 1 ${name}`, 'minus', () => onRemove(card, qty - 1))}
+        {button(`Remover 1 ${name}`, 'minus', () => onRemove(card, qty - 1))}
         <Text accessibilityLabel={`${name}: ${qty} no deck`} style={{ color: p.text, fontSize: 15, fontWeight: '800' }}>
           {qty}
         </Text>
-        {button(`Pôr mais 1 ${name}`, 'plus', () => onAdd(card))}
+        {button(`Adicionar mais 1 ${name}`, 'plus', () => onAdd(card))}
       </View>
     </View>
   );

@@ -108,10 +108,26 @@ async function cachedJson<T>(path: string, ttl: number, db: string = 'en'): Prom
   }
 }
 
+/**
+ * The card database did not answer: no internet, a connection that dropped, or a server in trouble.
+ * It says nothing about the card, unlike a 404, so asking again may well work.
+ */
+export class NoAnswerError extends Error {}
+
+const noAnswer = (e: unknown) => new NoAnswerError(e instanceof Error ? e.message : String(e));
+
 async function fetchJson<T>(path: string, db: string = 'en'): Promise<T> {
-  const res = await fetch(`${API}/${db}${path}`);
-  if (!res.ok) throw new Error(`TCGdex ${res.status} em ${path}`);
-  return (await res.json()) as T;
+  const res = await fetch(`${API}/${db}${path}`).catch((e: unknown) => {
+    throw noAnswer(e);
+  });
+  if (!res.ok) {
+    const message = `TCGdex ${res.status} em ${path}`;
+    throw res.status >= 500 || res.status === 429 || res.status === 408 ? new NoAnswerError(message) : new Error(message);
+  }
+  // An answer cut in the middle is no answer either.
+  return (await res.json().catch((e: unknown) => {
+    throw noAnswer(e);
+  })) as T;
 }
 
 export function imageUrl(image: string | undefined, quality: 'low' | 'high' = 'low', ext: 'webp' | 'png' | 'jpg' = 'webp') {
@@ -323,7 +339,8 @@ export async function setOrder(db: CardDb = 'en'): Promise<Map<string, number>> 
 const CODE_MAP_KEY = 'pokedeck:codeMap:v1';
 let codeMap: Record<string, string[]> | null = null;
 let setToCode: Record<string, string> | null = null;
-let scanned = false;
+/** The reading of the codes of every set: one for everybody who asks, done again when some set did not answer. */
+let scan: Promise<boolean> | null = null;
 
 async function loadCodeMap() {
   if (codeMap) return;
@@ -344,7 +361,10 @@ function remember(code: string, ids: string[]) {
   void cacheSet(CODE_MAP_KEY, JSON.stringify(codeMap));
 }
 
-/** TCGdex set ids for a TCG Live code (e.g. "DLR"). The first is the main set. */
+/**
+ * TCGdex set ids for a TCG Live code (e.g. "DLR"). The first is the main set. Throws a
+ * NoAnswerError when the code was not found but some set could not be read.
+ */
 export async function resolveSetIds(rawCode: string): Promise<string[]> {
   await loadCodeMap();
   const code = normalizeCode(rawCode);
@@ -362,15 +382,18 @@ export async function resolveSetIds(rawCode: string): Promise<string[]> {
     }
   }
   // Fall back to the tcgOnline field (works for older sets).
-  if (!scanned) {
-    await scanTcgOnline(sets);
-    if (codeMap![code]?.length) return codeMap![code];
-  }
+  scan ??= scanTcgOnline(sets);
+  const mine = scan;
+  const complete = await mine;
+  if (!complete && scan === mine) scan = null;
+  if (codeMap![code]?.length) return codeMap![code];
+  if (!complete) throw new NoAnswerError(`TCGdex: nem todas as expansões responderam ao procurar ${code}`);
   return [];
 }
 
-async function scanTcgOnline(sets: SetBrief[]) {
-  scanned = true;
+/** Reads the code of every set that has none yet. False when some set did not answer. */
+async function scanTcgOnline(sets: SetBrief[]): Promise<boolean> {
+  let complete = true;
   const pending = [...sets].reverse();
   const workers = Array.from({ length: 6 }, async () => {
     while (pending.length) {
@@ -380,12 +403,13 @@ async function scanTcgOnline(sets: SetBrief[]) {
         const d = await getSet(s.id);
         const abbr = d.abbreviation?.official ?? d.tcgOnline;
         if (abbr) remember(normalizeCode(abbr), [d.id]);
-      } catch {
-        // ignore
+      } catch (e) {
+        if (e instanceof NoAnswerError) complete = false;
       }
     }
   });
   await Promise.all(workers);
+  return complete;
 }
 
 /** Best-effort TCG Live code for a TCGdex set id. */
@@ -492,6 +516,7 @@ export function cardFromDetail(d: CardDetail, setCode: string, db: CardDb = 'en'
           retreat: d.retreat ?? 0,
           weak: (d.weaknesses ?? []).map((w) => w.type).filter((t): t is string => !!t),
           hp: typeof d.hp === 'number' ? d.hp : parseInt(String(d.hp ?? ''), 10) || undefined,
+          moves: [...(d.abilities ?? []).map((a) => a.name ?? ''), ...(d.attacks ?? []).map((a) => `${a.name ?? ''} ${String(a.damage ?? '').replace(/\D/g, '')}`)].map((x) => x.trim().toLowerCase()).join('|'),
         }
       : null),
     trainerType: d.trainerType,
@@ -542,7 +567,10 @@ export async function findInSet(setId: string, number: string, db: CardDb): Prom
   return hit ? cardFromBrief(hit, set.name, db) : null;
 }
 
-/** Find a card by TCG Live code + number, e.g. ("DLR", "69"). */
+/**
+ * Find a card by TCG Live code + number, e.g. ("DLR", "69"). Nothing means the database has no such
+ * card; when it did not answer, a NoAnswerError is thrown.
+ */
 export async function findByCode(code: string, number: string): Promise<Card | null> {
   const ids = await resolveSetIds(code);
   const n = normNumber(number);
@@ -550,7 +578,7 @@ export async function findByCode(code: string, number: string): Promise<Card | n
   if (normalizeCode(code) === '30C' && /^CC\d+$/.test(n)) {
     const name = Object.keys(CLASSIC_30C).find((k) => CLASSIC_30C[k].includes(n));
     for (const id of name ? await classic30Sets() : []) {
-      const set = await getSet(id).catch(() => null);
+      const set = await getSet(id).catch(missing);
       for (const b of set?.cards.filter((c) => normName(c.name) === name) ?? []) {
         const card = await cardFromBrief(b, set!.name);
         if (card.number === n) return card;
@@ -559,17 +587,20 @@ export async function findByCode(code: string, number: string): Promise<Card | n
     return null;
   }
   for (const id of ids) {
-    try {
-      const set = await getSet(id);
-      const hit = set.cards.find((c) => normNumber(c.localId) === n);
-      if (hit) {
-        const card = await cardFromBrief(hit, set.name);
-        return { ...card, setCode: normalizeCode(code) };
-      }
-    } catch {
-      // try next
+    // The next set is only tried when this one has no such card: with no answer, it could give another print.
+    const set = await getSet(id).catch(missing);
+    const hit = set?.cards.find((c) => normNumber(c.localId) === n);
+    if (hit) {
+      const card = await cardFromBrief(hit, set!.name);
+      return { ...card, setCode: normalizeCode(code) };
     }
   }
+  return null;
+}
+
+/** For a `catch`: something the database says it does not have is nothing; no answer goes on as an error. */
+function missing(e: unknown): null {
+  if (e instanceof NoAnswerError) throw e;
   return null;
 }
 
@@ -585,8 +616,19 @@ export async function searchByName(query: string, limit = 120, db: CardDb = 'en'
   const named = (text: string) => fetchJson<CardBrief[]>(`/cards?name=like:${encodeURIComponent(text)}${filters ? `&${filters}` : ''}&pagination:page=1&pagination:itemsPerPage=${limit}`, db);
   // The database only finds the exact letters: "pokemon" is also asked as "pokémon".
   const accented = db === 'en' ? englishAccents(q) : undefined;
-  const [plain, withAccent] = await Promise.all([named(q), accented ? named(accented).catch(() => [] as CardBrief[]) : Promise.resolve([] as CardBrief[])]);
+  let accentError: unknown;
+  const [plain, withAccent] = await Promise.all([
+    named(q),
+    accented
+      ? named(accented).catch((e: unknown) => {
+          accentError = e;
+          return [] as CardBrief[];
+        })
+      : Promise.resolve([] as CardBrief[]),
+  ]);
   const found = [...withAccent, ...plain.filter((c) => !withAccent.some((x) => x.id === c.id))];
+  // Nothing found while one of the two questions went without an answer is not "no such card".
+  if (!found.length && accentError instanceof NoAnswerError) throw accentError;
   const order = await setOrder(db).catch(() => new Map<string, number>());
   // Cards from sets we do not list (TCG Pocket) are not part of a physical collection.
   const res = db === 'en' && order.size ? found.filter((c) => order.has(setIdFromCardId(c.id))) : found;
@@ -594,12 +636,45 @@ export async function searchByName(query: string, limit = 120, db: CardDb = 'en'
     const sa = order.get(setIdFromCardId(a.id)) ?? -1;
     const sb = order.get(setIdFromCardId(b.id)) ?? -1;
     if (sa !== sb) return sb - sa;
-    return a.localId.localeCompare(b.localId, undefined, { numeric: true });
+    return byNumber(a.localId, b.localId);
   });
 }
 
 // The last answers to a list by filters: changing "tenho / não tenho" asks for the same list again.
 const filtered = new Map<string, { at: number; data: CardBrief[] }>();
+
+/**
+ * Order of the numbers of a set: 2 before 10, and the plain ones before "TG01". Written out because
+ * `localeCompare` with numbers is slow on the phone, and a list by filters has thousands of cards.
+ */
+export function byNumber(a: string, b: string): number {
+  const [, wa, na, ra] = a.match(/^(\D*)(\d*)(.*)$/)!;
+  const [, wb, nb, rb] = b.match(/^(\D*)(\d*)(.*)$/)!;
+  if (wa !== wb) return wa < wb ? -1 : 1;
+  return Number(na) - Number(nb) || (ra === rb ? 0 : ra < rb ? -1 : 1);
+}
+
+const KEEP_FILTERED = 24 * 60 * 60 * 1000;
+const asking = new Map<string, Promise<CardBrief[]>>();
+/** One question at a time for each list. The list of the format, which every deck starts from, is kept on the phone for a day. */
+function askFiltered(filters: string): Promise<CardBrief[]> {
+  const same = asking.get(filters);
+  if (same) return same;
+  const long = /^regulationMark=[^&]*$/.test(filters);
+  const key = `tcgdex:filter:${filters}`;
+  const now = (async () => {
+    if (long) {
+      const kept = await cacheGet(key).then((raw) => (raw ? (JSON.parse(raw) as { at: number; data: CardBrief[] }) : null)).catch(() => null);
+      if (kept && Date.now() - kept.at < KEEP_FILTERED) return kept.data;
+    }
+    const data = await fetchJson<CardBrief[]>(`/cards?${filters}`);
+    if (!Array.isArray(data)) return [];
+    if (long && data.length) void cacheSet(key, JSON.stringify({ at: Date.now(), data: data.map(({ id, localId, name, image }) => ({ id, localId, name, image })) }));
+    return data;
+  })().finally(() => asking.delete(filters));
+  asking.set(filters, now);
+  return now;
+}
 
 /**
  * Every card of the international database that passes these filters ("types=Water&stage=Stage2"),
@@ -610,8 +685,7 @@ export async function searchByFilters(filters: string): Promise<CardBrief[]> {
   const hit = filtered.get(filters);
   let found = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.data : undefined;
   if (!found) {
-    const data = await fetchJson<CardBrief[]>(`/cards?${filters}`);
-    found = Array.isArray(data) ? data : [];
+    found = await askFiltered(filters);
     if (filtered.size > 8) filtered.clear();
     filtered.set(filters, { at: Date.now(), data: found });
   }
@@ -622,7 +696,7 @@ export async function searchByFilters(filters: string): Promise<CardBrief[]> {
     const sa = order.get(setIdFromCardId(a.id)) ?? -1;
     const sb = order.get(setIdFromCardId(b.id)) ?? -1;
     if (sa !== sb) return sb - sa;
-    return a.localId.localeCompare(b.localId, undefined, { numeric: true });
+    return byNumber(a.localId, b.localId);
   });
 }
 

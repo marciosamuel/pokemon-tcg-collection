@@ -1,22 +1,27 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
-import { LEGAL_MARKS, ROTATING_NEXT } from '../../data/setCodes';
+import { useOutOfStandard } from './legality';
+import { ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
 import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
 import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
+import { COVER_GONE } from '../../ui/CoverStatusBar';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
-import { useDeckUsage, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
+import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
 import type { StackProps } from '../../navigation';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
 import { chip, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
+import { printLabel } from '../cards/finishes';
 import { deckCoverCards } from './deckCover';
+import { copiedNote, readDeckLines } from './deckLines';
+import { linesOf, printRows } from './deckPrints';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
 import { cardQuickMenu } from '../cards/quickMenu';
@@ -25,9 +30,13 @@ import { useQuotes } from '../quotes/quotes';
 import { cardCode, categoryLabel, count, exportTcgLive, fmtBRL } from '../../lib/format';
 import { listLiga } from '../collection/exportList';
 import { cardLine, deckHeader } from '../import/listFile';
+import { TERMS } from '../../ui/terms';
 
-/** `owned` is what this deck can count on; `total` is every copy in the collection. */
-type Row = { card: Card; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
+/** "POR 086 · Prize Pack 9 · Foil": the print of a card in the deck. */
+const printName = (card: Card) => [cardCode(card), printLabel(card)].filter(Boolean).join(' · ');
+
+/** One print of a card of the deck. `owned` is what this deck can count on; `total` is every copy in the collection. */
+type Row = { card: Card; /** The line of the deck, by the card this is a print of. */ line: string; qty: number; owned: number; total: number; trade: number; taken: number; others: DeckUse['others'] };
 
 export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const p = usePalette();
@@ -47,10 +56,12 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const idx = useOwnedIndex();
   // Foil, reverse foil and stamped copies count for the card they are a print of.
   const pool = usePlayPool();
+  const printCounts = useOwnedPrintCounts();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
   const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const top = useScrollTop();
+  const clock = useScrollTop(COVER_GONE);
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
@@ -64,19 +75,24 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const rows = useMemo<Row[]>(
     () =>
       (deck?.cards ?? [])
-        .map((dc) => {
+        .flatMap((dc) => {
           const use = usage?.get(dc.cardId);
-          return { card: cards[dc.cardId], qty: dc.qty, owned: use?.avail ?? 0, total: use?.owned ?? 0, trade: use?.trade ?? 0, taken: use?.taken ?? 0, others: use?.others ?? [] };
+          return printRows(dc, printCounts, use).map((x) => ({ card: cards[x.cardId], line: dc.cardId, qty: x.qty, owned: x.avail, total: use?.owned ?? 0, trade: x.trade, taken: x.taken, others: use?.others ?? [] }));
         })
         .filter((r): r is Row => !!r.card),
-    [deck, cards, usage],
+    [deck, cards, usage, printCounts],
   );
+  // The cards of the deck whatever their print, for what goes by the card: the other editions and the list for the game.
+  const lines = useMemo(() => (deck ? linesOf(deck, cards) : []), [deck, cards]);
 
   useEffect(() => {
-    ensureDetails(rows.map((r) => r.card));
-  }, [rows]);
+    ensureDetails([...rows, ...lines].map((r) => r.card));
+  }, [rows, lines]);
 
-  const alts = useOwnedPrints(useMemo(() => rows.map((r) => r.card), [rows]));
+  const alts = useOwnedPrints(useMemo(() => lines.map((x) => x.card), [lines]));
+
+  // An old print is legal while the same card has a print of the format.
+  const { ids: outOfStandard } = useOutOfStandard(useMemo(() => rows.map((r) => r.card), [rows]));
 
   if (!deck) return <Screen><Empty icon="decks" title="Deck não encontrado" /></Screen>;
 
@@ -96,7 +112,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Copies this deck would use but that are offered for trade or sale.
   const offered = missing.reduce((a, r) => a + Math.min(r.qty - r.owned - Math.min(r.qty - r.owned, r.taken), r.trade), 0);
   const rotating = rows.filter((r) => r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark));
-  const illegal = rows.filter((r) => r.card.regulationMark && !LEGAL_MARKS.includes(r.card.regulationMark));
+  const illegal = rows.filter((r) => outOfStandard.has(r.card.id));
   const groups: Record<Category, Row[]> = { Pokemon: [], Trainer: [], Energy: [] };
   for (const r of rows) groups[r.card.category ?? 'Pokemon'].push(r);
   const CATS: Category[] = ['Pokemon', 'Trainer', 'Energy'];
@@ -114,7 +130,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Other prints the person has of what the deck misses, and the copies of them no deck counts on.
   const free = (id: string) => freeCopies(id, deck.id, decks, pool);
   const plan = ready ? [] : planSwaps(
-    missing.map((r) => ({ id: r.card.id, need: r.qty - r.owned })),
+    lines.map((x) => ({ id: x.card.id, need: missing.reduce((a, r) => a + (r.line === x.card.id ? r.qty - r.owned : 0), 0) })).filter((x) => x.need > 0),
     Object.fromEntries(Object.entries(alts).map(([id, same]) => [id, same.map((c) => c.id)])),
     free,
   );
@@ -130,18 +146,18 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     const row = artRow;
     setArtOf(null);
     if (!row || to.id === row.card.id) return;
+    useStore.getState().upsertCards([to]);
     const swap = (qty: number) => {
       swapInDeck(deck.id, row.card.id, to.id, qty);
-      toast(`${localName(to)}: ${qty === row.qty ? 'o deck agora usa' : `${count(qty, 'cópia', 'cópias')} agora em`} ${cardCode(to)}`, true);
+      toast(`${localName(to)}: ${qty === row.qty ? 'o deck agora usa' : `${count(qty, 'cópia', 'cópias')} agora em`} ${printName(to)}`, true);
     };
     if (row.qty === 1) return swap(1);
-    menu(`Trocar por ${cardCode(to)}`, [
+    menu(`Trocar por ${printName(to)}`, [
       { text: `As ${row.qty} cópias`, icon: 'repeat', onPress: () => swap(row.qty) },
       { text: 'Só 1 cópia', icon: 'repeat', onPress: () => swap(1) },
-    ], `${localName(row.card)} · ${cardCode(row.card)} · ${row.qty} cópias no deck`);
+    ], `${localName(row.card)} · ${printName(row.card)} · ${row.qty} cópias no deck`);
   };
 
-  const exportText = exportTcgLive(rows.map((r) => ({ card: r.card, qty: r.qty })));
 
   const copyWhole = async () => {
     // With the "# Deck:" line the import knows which deck to update.
@@ -151,8 +167,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   };
 
   const copyExport = async () => {
-    await Clipboard.setStringAsync(exportText);
-    toast('Lista copiada. Cole em Importar no TCG Live.', true);
+    // The game knows the card, not the print.
+    const { lines: list, unread } = await readDeckLines(deck);
+    await Clipboard.setStringAsync(exportTcgLive(list));
+    toast(copiedNote(unread), true);
   };
 
   const missingToWant = () => {
@@ -161,7 +179,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       const need = r.qty - r.owned;
       if (cur < need) addWant(r.card.id, need - cur);
     }
-    toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
+    toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
   };
 
   const proxy = (onlyMissing: boolean) =>
@@ -174,7 +192,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const send = () =>
     menu('Exportar ou compartilhar', [
       { text: 'Copiar para o TCG Live', icon: 'copy', onPress: copyExport },
-      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: () => void RNShare.share({ message: exportText }) },
+      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: async () => void RNShare.share({ message: exportTcgLive((await readDeckLines(deck)).lines) }) },
       ...(missing.length
         ? [
             {
@@ -208,7 +226,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const lang = useStore.getState().settings.defaultLang;
   const markOwned = (r: Row, copies: number) => {
     addOwned(r.card.id, lang, copies);
-    toast(`${localName(r.card)}: tenho ${r.total + copies}`);
+    toast(`${localName(r.card)}: ${r.total + copies} na coleção`);
   };
   // "2 em uso em Mega Malamar": why a card the collection has still counts as missing here.
   const inUse = (r: Row) =>
@@ -223,30 +241,30 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     menu(
       localName(r.card),
       [
-        ...(need > 1 ? [{ text: 'Tenho mais 1', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
-        { text: need > 1 ? `Tenho as ${need} que faltam` : 'Já tenho esta carta', icon: 'check' as const, onPress: () => markOwned(r, need) },
+        ...(need > 1 ? [{ text: 'Adicionar 1 à coleção', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
+        { text: need > 1 ? `Adicionar as ${need} que faltam à coleção` : 'Adicionar à coleção', icon: 'check' as const, onPress: () => markOwned(r, need) },
         {
-          text: 'Pôr em Quero',
+          text: 'Adicionar à lista de desejos',
           icon: 'heart' as const,
           onPress: () => {
             const cur = useStore.getState().states[r.card.id]?.want ?? 0;
             if (cur < need) addWant(r.card.id, need - cur);
-            toast(`${localName(r.card)} na lista Quero`);
+            toast(`${localName(r.card)} na lista de desejos`);
           },
         },
       ],
-      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck${inUse(r) ? `: você tem ${r.total}, mas ${inUse(r)}` : ''}. Entra em Tenho como ${lang}.`,
+      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck${inUse(r) ? `: você tem ${r.total}, mas ${inUse(r)}` : ''}. Entra na coleção como ${lang}.`,
     );
   };
   const markAllOwned = () => {
     const copies = missing.reduce((a, r) => a + r.qty - r.owned, 0);
-    alert('Marcar as faltantes como Tenho?', `${copies} ${copies === 1 ? 'cópia entra' : 'cópias entram'} na coleção como ${lang}, só o que falta para completar o deck.`, [
+    alert('Adicionar as faltantes à coleção?', `${copies} ${copies === 1 ? 'cópia entra' : 'cópias entram'} na coleção como ${lang}, só o que falta para completar o deck.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Marcar',
         onPress: () => {
           for (const r of missing) addOwned(r.card.id, lang, r.qty - r.owned);
-          toast(`${copies} ${copies === 1 ? 'cópia marcada' : 'cópias marcadas'} como Tenho`);
+          toast(`${copies} ${copies === 1 ? 'cópia adicionada' : 'cópias adicionadas'} à coleção`);
         },
       },
     ]);
@@ -293,8 +311,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   return (
     <Screen>
-      <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView ref={scroller} onScroll={(e) => { top.onScroll(e); clock.onScroll(e); }} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
+          gone={clock.far}
           color={color}
           type={type}
           art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
@@ -309,7 +328,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 type={type}
                 icon="star"
                 on={!!deck.favorite}
-                label={deck.favorite ? 'Tirar dos favoritos' : 'Favoritar deck'}
+                label={deck.favorite ? 'Remover dos favoritos' : 'Favoritar deck'}
                 onPress={() => {
                   updateDeck(deck.id, { favorite: !deck.favorite });
                   toast(deck.favorite ? 'Deck fora dos favoritos' : 'Deck favorito: fica no topo da lista de decks');
@@ -326,7 +345,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
             {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} type={type} solid /> : null}
             {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} type={type} solid /> : null}
             {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} type={type} solid={total === 60} /> : null}
-            {total !== 60 && total > 0 && have === total ? <CoverPill text="Tenho todas" color={color} type={type} /> : null}
+            {total !== 60 && total > 0 && have === total ? <CoverPill text="Todas na coleção" color={color} type={type} /> : null}
           </View>
         </CoverHeader>
 
@@ -391,7 +410,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {missing.length ? (
             <Muted>
-              {`Tenho ${have} de ${total}, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
+              {`${have} de ${total} na coleção, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
               {cost.brl ? ` Completar custa cerca de ${fmtBRL(cost.brl)}${cost.open ? `, fora ${count(cost.open, 'carta', 'cartas')} sem cotação` : ''}.` : ''}
             </Muted>
           ) : null}
@@ -418,7 +437,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   {plan.length > 1 ? <Button small variant="secondary" label="Trocar" onPress={() => applySwaps([s])} /> : null}
                 </View>
               ))}
-              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pela edição que eu tenho' : 'Trocar pela edição que eu tenho'} onPress={() => applySwaps(plan)} />
+              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pelas que estão na coleção' : 'Trocar pela que está na coleção'} onPress={() => applySwaps(plan)} />
               <Muted style={{ fontSize: 12 }}>É a mesma carta para jogar. Na lista do deck só muda o código da edição.</Muted>
             </View>
           ) : null}
@@ -462,6 +481,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                           <PriceTag cardId={r.card.id} over />
                         </View>
                         <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                          {printLabel(r.card) ? <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: p.link }}>{printLabel(r.card)}</Text> : null}
                           {r.owned < r.qty ? <Tag bg={miss.bg} fg={miss.fg} text={`falta ${r.qty - r.owned}`} /> : null}
                           {r.card.regulationMark && ROTATING_NEXT.includes(r.card.regulationMark) ? <Tag bg={warn.bg} fg={warn.fg} text={`marca ${r.card.regulationMark}`} /> : null}
                         </View>
@@ -471,7 +491,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 ) : (
                   shown(cat).map((r) => {
                     const mark = r.card.regulationMark;
-                    const st = r.owned >= r.qty ? { ...ok, t: 'tenho' } : { ...miss, t: `falta ${r.qty - r.owned}` };
+                    const st = r.owned >= r.qty ? { ...ok, t: TERMS.have.toLowerCase() } : { ...miss, t: `falta ${r.qty - r.owned}` };
                     return (
                       <Pressable
                         accessibilityRole="button"
@@ -488,12 +508,12 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                             {local.name(r.card)}
                           </Text>
                           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <Muted style={{ fontSize: 12 }}>{cardCode(r.card)}</Muted>
+                            <Muted style={{ fontSize: 12 }}>{printName(r.card)}</Muted>
                             <PriceTag cardId={r.card.id} />
                             {r.owned >= r.qty ? (
                               <Tag bg={st.bg} fg={st.fg} text={st.t} />
                             ) : (
-                              <Pressable accessibilityRole="button" onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
+                              <Pressable accessibilityRole="button" onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, adicionar à coleção`}>
                                 <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
                               </Pressable>
                             )}
@@ -516,8 +536,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {missing.length ? (
             <View style={{ gap: 10, marginTop: 10 }}>
-              <Button label="Marcar faltantes como Tenho" icon="check" variant="secondary" onPress={markAllOwned} />
-              <Button label="Faltantes → Quero" icon="heart" variant="secondary" onPress={missingToWant} />
+              <Button label="Adicionar faltantes à coleção" icon="check" variant="secondary" onPress={markAllOwned} />
+              <Button label="Faltantes para a lista de desejos" icon="heart" variant="secondary" onPress={missingToWant} />
             </View>
           ) : null}
         </View>
@@ -532,9 +552,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 18, color: p.text }}>
                   {local.name(openRow.card)}
                 </Text>
-                <Muted style={{ fontSize: 13 }}>{[cardCode(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
+                <Muted style={{ fontSize: 13 }}>{[printName(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text="tenho" /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
+                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text={TERMS.have.toLowerCase()} /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
                   {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
                   <PriceTag cardId={openRow.card.id} />
                 </View>
@@ -548,8 +568,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 <Stepper value={openRow.qty} min={1} onChange={(v) => setDeckQty(deck.id, openRow.card.id, v)} />
               )}
             </View>
-            {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou tirar esta carta, volte o deck para Em teste.</Muted> : null}
-            {(ready ? [] : alts[openRow.card.id] ?? [])
+            {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou remover esta carta, volte o deck para Em teste.</Muted> : null}
+            {(ready ? [] : alts[openRow.line] ?? [])
               .map((card) => ({ card, free: free(card.id) }))
               .filter((x) => x.free > 0)
               .map(({ card, free: copies }) => {
@@ -573,8 +593,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <>
                 <SheetAction
                   icon="check"
-                  text={openRow.qty - openRow.owned > 1 ? `Tenho as ${openRow.qty - openRow.owned} que faltam` : 'Já tenho esta carta'}
-                  hint={`Entra em Tenho como ${lang}`}
+                  text={openRow.qty - openRow.owned > 1 ? `Adicionar as ${openRow.qty - openRow.owned} que faltam à coleção` : 'Adicionar à coleção'}
+                  hint={`Entra na coleção como ${lang}`}
                   onPress={() => {
                     // The notice of what was done shows on the screen, under this panel.
                     setOpen(null);
@@ -583,13 +603,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 />
                 <SheetAction
                   icon="heart"
-                  text="Pôr em Quero"
+                  text="Adicionar à lista de desejos"
                   onPress={() => {
                     setOpen(null);
                     const need = openRow.qty - openRow.owned;
                     const cur = useStore.getState().states[openRow.card.id]?.want ?? 0;
                     if (cur < need) addWant(openRow.card.id, need - cur);
-                    toast(`${localName(openRow.card)} na lista Quero`);
+                    toast(`${localName(openRow.card)} na lista de desejos`);
                   }}
                 />
               </>
@@ -598,7 +618,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <SheetAction
                 icon="image"
                 text="Trocar por outra versão"
-                hint="Outra arte ou edição da mesma carta, mesmo que você não tenha"
+                hint="Prize Pack, foil, selo, outra arte ou edição, mesmo que você não tenha"
                 onPress={() => {
                   setOpen(null);
                   setArtOf(openRow.card.id);
@@ -617,7 +637,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <SheetAction
                 icon="trash"
                 destructive
-                text={`Tirar do deck (${openRow.qty})`}
+                text={`Remover do deck (${openRow.qty})`}
                 onPress={() => {
                   setOpen(null);
                   changeQty(openRow.card, openRow.qty, 0);
@@ -632,8 +652,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
         artOf={artRow?.card}
         sameCard
         owned={(c) => {
-          const all = pool.get(c.origin ?? c.id)?.qty ?? 0;
-          return { qty: all, special: all - (idx.get(c.origin ?? c.id)?.qty ?? 0) };
+          return idx.get(c.id)?.qty ?? 0;
         }}
         hint={artRow ? `Outras versões de ${localName(artRow.card)}. Toque na que o deck vai usar.` : undefined}
         onPick={pickArt}

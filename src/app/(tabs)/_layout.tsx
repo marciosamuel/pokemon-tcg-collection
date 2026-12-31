@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { PlatformPressable } from 'expo-router/react-navigation';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View } from 'react-native';
@@ -39,6 +40,9 @@ export default function TabsLayout() {
           paddingTop: 6,
           paddingBottom: insets.bottom,
         },
+        // The touch is answered on the tab itself, before the screen is ready. The default wave has no
+        // edges and is drawn on whatever view behind it takes it, which this bar cannot count on.
+        tabBarButton: (props) => <PlatformPressable {...props} android_ripple={{ borderless: false, color: p.dark ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)' }} />,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
         tabBarIcon: ({ color, focused }) =>
           route.name === 'explore' ? (

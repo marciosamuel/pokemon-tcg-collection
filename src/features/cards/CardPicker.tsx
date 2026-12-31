@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalNames } from '../../data/local';
+import { usePrizeFinder } from '../../data/usePrizeFinder';
 import { samePrints } from '../../data/samePrints';
 import { cardFromBrief, findByCode, normName, searchByName } from '../../data/tcgdex';
 import { useStore } from '../../store';
 import { usePalette } from '../../ui/theme';
 import type { Card } from '../../types';
+import { printLabel, withPrints } from './finishes';
 import { cardCode } from '../../lib/format';
 import { CardImage, Empty, H2, IconButton, Input, Muted } from '../../ui/ui';
 
@@ -34,8 +37,8 @@ export function CardPicker({
   /** The line under the title, saying what a tap does. */
   hint?: string;
   sameCard?: boolean;
-  /** Copies the person has of a print, `special` of them foil or stamped: shown under it, the owned prints first. */
-  owned?: (card: Card) => { qty: number; special: number };
+  /** Copies the person has of a print: shown under it, the owned prints first. With it the foil, reverse foil and stamped prints are listed too. */
+  owned?: (card: Card) => number;
   onPick: (card: Card) => void;
   onClose: () => void;
 }) {
@@ -48,6 +51,10 @@ export function CardPicker({
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
   const tileW = Math.floor((width - 40 - 24) / 3);
+  const local = useLocalNames(results);
+  const known = useStore((s) => (owned && visible ? s.cards : null));
+  const prizes = usePrizeFinder(!!owned && visible);
+  const prints = useMemo(() => (known ? withPrints(results.map((c) => known[c.id] ?? c), prizes) : results), [known, results, prizes]);
 
   useEffect(() => {
     if (visible) return;
@@ -82,7 +89,7 @@ export function CardPicker({
             cards = await Promise.all(briefs.map((b) => cardFromBrief(b)));
             if (artOf && sameCard) {
               const same = new Set((await samePrints(artOf, cards)).map((c) => c.id));
-              cards = cards.filter((c) => c.id === artOf.id || same.has(c.id));
+              cards = cards.filter((c) => c.id === (artOf.origin ?? artOf.id) || same.has(c.id));
             }
           }
           if (my !== seq.current) return;
@@ -111,7 +118,7 @@ export function CardPicker({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <H2>{artOf ? 'Trocar a arte' : 'Adicionar carta'}</H2>
-              <Muted numberOfLines={2}>{hint ?? (artOf ? `Outras versões de ${artOf.name}.` : 'Toque na carta para escolher.')}</Muted>
+              <Muted numberOfLines={2}>{hint ?? (artOf ? `Outras versões de ${local.name(artOf)}.` : 'Toque na carta para escolher.')}</Muted>
             </View>
             <IconButton icon="close" label="Fechar busca" onPress={onClose} />
           </View>
@@ -122,7 +129,7 @@ export function CardPicker({
         <FlatList
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
-          data={owned ? [...results].sort((a, b) => owned(b).qty - owned(a).qty) : results}
+          data={owned ? [...prints].sort((a, b) => owned(b) - owned(a)) : prints}
           numColumns={3}
           columnWrapperStyle={{ gap: 12 }}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
@@ -142,18 +149,23 @@ export function CardPicker({
           renderItem={({ item }) => {
             const current = artOf?.id === item.id;
             return (
-              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={`${item.name} ${cardCode(item)}`} style={{ width: tileW, gap: 4 }}>
+              <Pressable accessibilityRole="button" onPress={() => onPick(item)} accessibilityLabel={[local.name(item), cardCode(item), owned && printLabel(item)].filter(Boolean).join(' ')} style={{ width: tileW, gap: 4 }}>
                 <CardImage card={item} lang={lang} style={current ? { borderWidth: 3, borderColor: p.accent } : undefined} />
                 <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.text }}>
-                  {item.name}
+                  {local.name(item)}
                 </Text>
                 <Text numberOfLines={1} style={{ fontSize: 11, color: p.muted }}>
                   {cardCode(item)}
                   {current ? ' · atual' : ''}
                 </Text>
+                {owned && printLabel(item) ? (
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: p.link }}>
+                    {printLabel(item)}
+                  </Text>
+                ) : null}
                 {owned ? (
-                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: owned(item).qty ? p.success : p.muted }}>
-                    {owned(item).qty ? `tenho ${owned(item).qty}${owned(item).special ? ` (${owned(item).special} foil ou selo)` : ''}` : 'não tenho'}
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: owned(item) ? p.success : p.muted }}>
+                    {owned(item) ? `${owned(item)} na coleção` : 'fora da coleção'}
                   </Text>
                 ) : null}
               </Pressable>

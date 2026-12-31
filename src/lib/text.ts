@@ -48,3 +48,28 @@ export function englishAccents(query: string): string | undefined {
   const out = query.replace(/poke/gi, (m) => `${m.slice(0, 3)}é`).replace(/flabebe/gi, (m) => `${m.slice(0, 4)}é${m[5]}é`);
   return out === query ? undefined : out;
 }
+
+/** A title as the name of a file, in letters any app and phone takes: "Ficha Mega Gallade ex" gives "ficha-mega-gallade-ex". */
+export const fileName = (title: string): string =>
+  fold(title)
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-|-$/g, '') || 'pokedeck';
+
+const sortKeys = new Map<string, string>();
+const sortKey = (text: string): string => {
+  let key = sortKeys.get(text);
+  if (key === undefined) sortKeys.set(text, (key = fold(text)));
+  return key;
+};
+
+/**
+ * Alphabetical order whatever the accents and the capitals. In place of `localeCompare`, which on
+ * Android leaves the engine at every call: a collection of 2,000 cards asks for 25,000 of them.
+ */
+export function byText(a: string, b: string): number {
+  if (a === b) return 0;
+  const x = sortKey(a);
+  const y = sortKey(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}

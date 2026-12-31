@@ -4,10 +4,10 @@ import type { Card, CardState, Owned } from '../src/types';
 import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from '../src/lib/format';
 import { strayPrints } from '../src/features/cards/prints';
 import { readFileSync } from 'node:fs';
-import { isExact, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
+import { isExact, isHumanCheck, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
 import { ligaEdition, readsAlone } from '../src/features/quotes/edition';
 import { finishSiblings, foilCard, ligaFinish } from '../src/features/cards/finishes';
-import { quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
+import { AUTO_MANY, autoQueue, quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -147,6 +147,13 @@ eq('queue: old quotes, oldest first, a price picked by hand only with its page',
 eq('queue: wanted', queued('want'), ['want']);
 eq('queue: missing from the decks', queued('decks'), ['lack', 'old']);
 
+// What the app quotes by itself: no quote first, then the old ones from the most valuable down.
+const rich = { ...input, liga: { ...input.liga, old: { brl: 50, at: now - 8 * DAY, auto: true } } };
+eq('by itself: missing, then old by value', autoQueue(rich, {}).map((c) => c.id), ['none', 'want', 'old', 'older', 'linked']);
+eq('by itself: a card tried this week waits', autoQueue(rich, { none: now - DAY, want: now - 8 * DAY }).map((c) => c.id), ['want', 'old', 'older', 'linked']);
+const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`m${i}`, mk(`m${i}`)]));
+eq('by itself: a few at a time', autoQueue({ ...input, cards: many, owned: Object.fromEntries(Object.keys(many).map((id) => [id, own(id, 'PT')])) }, {}).length, AUTO_MANY);
+
 // The finishes that share a page.
 const common = mk('c', { rarity: 'Common' });
 const all = { c: common };
@@ -169,5 +176,16 @@ const onlyFoilPage = 'Mew ex (232/091)\nPreço Médio\nF\nR$ 90,00\nR$ 99,00\nR$
 eq('an ex filed as foil', ligaSummary(onlyFoilPage, 'only'), { min: 90, avg: 99, max: 120, byCond: { NM: 95, SP: 80 } });
 eq('and one filed as normal keeps the foil offers out', ligaSummary(cardPage, 'only')?.byCond, { NM: 0.22, SP: 0.15 });
 eq('exact or about', [isExact({ auto: true, cond: 'NM' }), isExact({ auto: true, cond: 'NM', about: ['NM'] }), isExact({ auto: true }), isExact({})], [true, false, false, true]);
+eq(
+  'the check of the store',
+  [
+    'www.ligapokemon.com.br\nPerforming security verification\nThis website uses a security service to protect against malicious bots. This page is displayed while the website verifies you are not a bot.',
+    'Executando verificação de segurança\nEsta página é exibida enquanto o site verifica se você não é um bot.',
+    'Just a moment...',
+    cardPage,
+    onlyFoilPage,
+  ].map(isHumanCheck),
+  [true, true, true, false, false],
+);
 
 if (failed) process.exit(1);

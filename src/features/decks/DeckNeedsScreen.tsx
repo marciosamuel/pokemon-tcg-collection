@@ -17,6 +17,7 @@ import { needTotals, type DeckNeed } from './deckNeeds';
 import { NEEDS_SAVE_KEY, useNeedsActions } from './needsActions';
 import { ensureDetails } from '../cards/details';
 import { cardCode, count } from '../../lib/format';
+import { TERMS } from '../../ui/terms';
 
 type Row = DeckNeed & { card: Card };
 
@@ -79,7 +80,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const line = (r: Row) => {
     if (r.endless) return `Precisa ${r.need} · energia básica não entra na conta`;
     const got = Math.min(r.need, r.have);
-    return [`Precisa ${r.need}`, `tenho ${got}`, r.other ? `${r.other} em outra edição` : '', r.missing ? (r.missing === 1 ? 'falta 1' : `faltam ${r.missing}`) : ''].filter(Boolean).join(' · ');
+    return [`Precisa ${r.need}`, `${got} na coleção`, r.other ? `${r.other} em outra edição` : '', r.missing ? (r.missing === 1 ? 'falta 1' : `faltam ${r.missing}`) : ''].filter(Boolean).join(' · ');
   };
 
   return (
@@ -106,12 +107,12 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
               <>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {stat('Preciso', totals.need, 'gray')}
-                  {stat('Tenho', totals.have, 'green')}
+                  {stat(TERMS.have, totals.have, 'green')}
                   {stat(totals.missing === 1 ? 'Falta' : 'Faltam', totals.missing, 'blue')}
                 </View>
                 <Muted>
                   {totals.missing
-                    ? `${count(picked.length, 'deck', 'decks')}: ${totals.missing === 1 ? 'falta 1 cópia' : `faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')}. Cada cópia sua conta uma vez só, então a mesma carta não cobre dois decks. Foil, selo e outra edição da mesma carta contam como Tenho; energia básica fica de fora.`
+                    ? `${count(picked.length, 'deck', 'decks')}: ${totals.missing === 1 ? 'falta 1 cópia' : `faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')}. Cada cópia sua conta uma vez só, então a mesma carta não cobre dois decks. Foil, selo e outra edição da mesma carta contam como na coleção; energia básica fica de fora.`
                     : 'Você tem tudo que estes decks pedem ao mesmo tempo. Energia básica fica de fora da conta.'}
                 </Muted>
                 {lacking.length ? (
@@ -120,7 +121,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                     <Muted>
                       {saved
                         ? 'Você tem uma lista editada guardada: ela abre como você deixou. Para voltar à conta de agora, toque em "Voltar à original" lá.'
-                        : 'Na próxima tela dá para tirar, pôr e mudar a quantidade de cada carta antes de enviar ou copiar para a Liga.'}
+                        : 'Na próxima tela dá para remover, adicionar e mudar a quantidade de cada carta antes de enviar ou copiar para a Liga.'}
                     </Muted>
                     <Button label="Cotar faltantes na Liga" icon="search" variant="secondary" onPress={() => navigation.navigate('QuoteAll', { scope: 'decks' })} />
                     <Button label="Proxy das faltantes" icon="printer" variant="secondary" onPress={proxy} />
@@ -136,7 +137,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                   <Chip key={d.id} label={d.name} active={!off?.includes(d.id)} accessibilityLabel={`${d.name} na soma`} onPress={() => toggle(d.id)} />
                 ))}
               </View>
-              <Muted>Toque num deck para tirar ou pôr na soma. A escolha fica guardada.</Muted>
+              <Muted>Toque num deck para adicionar ou remover da soma. A escolha fica guardada.</Muted>
             </Card_>
 
             {picked.length && rows.length ? (
@@ -158,11 +159,11 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
         }
         ListEmptyComponent={
           rows.length && countCardFilters(filters) ? (
-            <Empty icon="filter" title="Nenhuma carta com estes filtros" text="Tire um filtro ou toque em Limpar." />
+            <Empty icon="filter" title="Nenhuma carta com estes filtros" text="Remova um filtro ou toque em Limpar." />
           ) : picked.length ? (
-            <Empty icon="decks" title="Decks sem cartas" text="Ponha cartas nos decks para ver o que falta." />
+            <Empty icon="decks" title="Decks sem cartas" text="Adicione cartas aos decks para ver o que falta." />
           ) : (
-            <Empty icon="decks" title="Nenhum deck na soma" text="Toque num deck acima para pôr na soma." />
+            <Empty icon="decks" title="Nenhum deck na soma" text="Toque num deck acima para somar." />
           )
         }
         renderItem={({ item: r }) => {
@@ -175,7 +176,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 width={w}
                 onPress={open}
                 onLongPress={() => hold(r)}
-                note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : `Tenho ${r.need === 1 ? 'a' : `as ${r.need}`}`}
+                note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : `${r.need} na coleção`}
               />
             );
           return (

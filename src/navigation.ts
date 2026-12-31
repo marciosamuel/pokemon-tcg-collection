@@ -27,7 +27,8 @@ export type RootStackParamList = {
   Import: { target?: string };
   /** `byKind`: the entries of each kind of share, when they differ (one card shared from its page). */
   /** `saveKey`: what the list is of; with it, a list changed on the screen is kept for the next time. */
-  Share: { kind: ShareKind; title: string; items: ShareItem[]; saveKey?: string; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
+  /** `inOrder`: the list goes in the order it was given (the pockets of a binder) instead of by name. */
+  Share: { kind: ShareKind; title: string; items: ShareItem[]; inOrder?: boolean; saveKey?: string; byKind?: Partial<Record<ShareKind, ShareItem[]>> };
   /** The list of a deck as a tournament asks for it: text, plain PDF and the official form filled in. */
   Tournament: { deckId: string };
   Proxy: { title: string; items: { cardId: string; qty: number }[] };

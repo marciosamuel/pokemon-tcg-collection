@@ -8,7 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { alert } from '../../ui/Dialog';
 import { binderMenu } from '../cards/quickMenu';
 import { Body, Button, Card_, Chip, H2, IconButton, Input, Muted, Screen, Stepper, Title, ViewToggle } from '../../ui/ui';
-import { binderLabel, useGridWidth, useLayout, useListProgress } from '../../hooks';
+import { binderLabel, binderProgress, useGridWidth, useLayout, useListProgress } from '../../hooks';
 import { BinderTile } from '../collection/HomeScreen';
 import { useNavigation, type StackProps } from '../../navigation';
 import { useLocalSetNames } from '../../data/local';
@@ -39,8 +39,7 @@ function ListRow({ list, onPress, onHold }: { list: UserList; onPress: () => voi
           {list.name}
         </Text>
         <Muted style={{ fontSize: 12 }}>
-          {list.kind === 'master' ? 'Master set' : 'Personalizado'} · {binderLabel(list)} · {owned}
-          {total ? ` de ${total}` : ''}
+          {list.kind === 'master' ? 'Master set' : list.kind === 'trade' ? 'Automático' : 'Personalizado'} · {binderLabel(list)} · {total ? binderProgress(list, owned, total) : owned}
         </Muted>
         <AccessoryLine items={[['book', list.binder], ['shield', list.sleeve]]} />
       </View>
@@ -139,7 +138,7 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
   );
 
   const save = () => {
-    const finalName = name.trim() || (kind === 'master' ? pickedSetName : '') || 'Novo fichário';
+    const finalName = name.trim() || (kind === 'master' ? pickedSetName : kind === 'trade' ? 'Troca e venda' : '') || 'Novo fichário';
     if (kind === 'master' && !setId) {
       alert('Escolha a expansão', 'Um master set precisa de uma expansão.');
       return;
@@ -203,14 +202,17 @@ export function ListEditScreen({ route, navigation }: StackProps<'ListEdit'>) {
 
         <Card_>
           <H2>Tipo de coleção</H2>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip label="Personalizada" active={kind === 'custom'} onPress={() => setKind('custom')} />
             <Chip label="Master set" active={kind === 'master'} onPress={() => setKind('master')} />
+            <Chip label="Troca e venda" active={kind === 'trade'} onPress={() => setKind('trade')} />
           </View>
           <Muted>
             {kind === 'master'
               ? 'Todas as cartas de uma expansão, marcando as que você já tem.'
-              : 'Você escolhe as cartas que entram, uma a uma ou por lista.'}
+              : kind === 'trade'
+                ? 'Enche sozinho com as cartas que têm cópias para troca ou venda. O que sai da troca sai do fichário.'
+                : 'Você escolhe as cartas que entram, uma a uma ou por lista.'}
           </Muted>
           {kind === 'master' ? (
             <View style={{ gap: 8 }}>

@@ -24,6 +24,7 @@ import { ShareFilterSheet } from './ShareFilterSheet';
 import { SharePage, type Entry, type Settled } from './SharePage';
 import { fold } from '../../lib/text';
 import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, plainList, simpleList } from '../../lib/format';
+import { TERMS } from '../../ui/terms';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -102,6 +103,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
   // What the person took out of or put into each kind of list on this screen, before sending.
   // With a `saveKey` (the missing cards of a deck, or of all decks), the changed list is kept and comes back the next time.
   const saveKey = route.params.saveKey;
+  const inOrder = !!route.params.inOrder;
   const [changed, setChanged] = useState<Partial<Record<ShareKind, ShareItem[]>>>(() => {
     const saved = saveKey ? useStore.getState().settings.shareSaved?.[saveKey] : undefined;
     return saved ? { [route.params.kind]: saved } : {};
@@ -187,9 +189,10 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         finish: hidden.has('finish') ? undefined : rest.finish,
       });
     });
+    if (inOrder) return rows.map(({ key: _key, ...e }): Entry => e);
     // Folded keys sort without `localeCompare`, which is slow on Android.
     return rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.at - b.at)).map(({ key: _key, ...e }): Entry => e);
-  }, [items, listed, kept, localNames, cardLang, hideKey]);
+  }, [items, listed, kept, localNames, cardLang, hideKey, inOrder]);
   // One card alone gets a picture that fills the image.
   const single = entries.length === 1;
 
@@ -353,7 +356,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
       }
       if (message) toast(uris.length > 1 ? 'A mensagem foi copiada: cole na conversa depois das imagens.' : 'A mensagem também foi copiada, é só colar se precisar.', true);
     } catch (e) {
-      alert('Não deu para compartilhar', (e as Error).message);
+      alert('Não foi possível compartilhar', (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -384,7 +387,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     menu(local.name(e.card), [
       { text: 'Mais uma', icon: 'plus', onPress: () => setQty(e.at, e.qty + 1) },
       ...(e.qty > 1 ? [{ text: 'Menos uma', icon: 'minus' as const, onPress: () => setQty(e.at, e.qty - 1) }] : []),
-      { text: 'Tirar da lista', icon: 'trash', style: 'destructive', onPress: () => setQty(e.at, 0) },
+      { text: 'Remover da lista', icon: 'trash', style: 'destructive', onPress: () => setQty(e.at, 0) },
     ], `${cardCode(e.card)} · ${e.qty} nesta lista. Muda só o que vai ser enviado.`),
   );
   const add = (card: Card) => {
@@ -411,7 +414,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <Button small label="Filtrar" icon="filter" variant={filters ? 'primary' : 'secondary'} onPress={() => setFiltering(true)} />
         {active.map((a) => (
-          <Chip key={a.key} compact label={`${a.label}  ✕`} accessibilityLabel={`Tirar o filtro ${a.label}`} onPress={() => changeFilter(a.next)} />
+          <Chip key={a.key} compact label={`${a.label}  ✕`} accessibilityLabel={`Remover o filtro ${a.label}`} onPress={() => changeFilter(a.next)} />
         ))}
       </View>
       <Muted>
@@ -437,22 +440,22 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         {!entries.length && filters ? (
           <>
             {filterBar}
-            <Empty icon="filter" title="Nenhuma carta passa nos filtros" text={waiting ? 'Os dados de algumas cartas ainda estão chegando.' : 'Tire algum filtro para ver as cartas da lista.'}>
+            <Empty icon="filter" title="Nenhuma carta passa nos filtros" text={waiting ? 'Os dados de algumas cartas ainda estão chegando.' : 'Remova algum filtro para ver as cartas da lista.'}>
               <Button small label="Limpar os filtros" variant="secondary" onPress={() => changeFilter(noShareFilter)} />
             </Empty>
           </>
         ) : !entries.length ? (
-          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Marque cartas como Quero ou para troca e venda primeiro, ou adicione aqui.">
+          <Empty icon="share" title="Nenhuma carta para compartilhar" text="Adicione cartas aqui, ou antes marque cartas na lista de desejos ou para troca e venda.">
             <Button small label="Adicionar carta" icon="plus" onPress={() => setAdding(true)} />
             {changed[kind] ? <Button small label="Voltar à original" variant="secondary" onPress={resetItems} /> : null}
           </Empty>
         ) : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Chip label="Procurando" color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
+              <Chip label={TERMS.want} color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
               <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
-              <Chip label="Tenho" active={kind === 'have'} onPress={() => switchKind('have')} />
+              <Chip label={TERMS.haveShort} active={kind === 'have'} onPress={() => switchKind('have')} />
             </View>
             {items.length > 1 ? filterBar : null}
             {offering ? <DeckWarning ids={offeredIds} /> : null}
@@ -492,7 +495,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
             ) : null}
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Muted style={{ flex: 1 }}>Toque numa carta para tirar da lista ou mudar a quantidade.</Muted>
+              <Muted style={{ flex: 1 }}>Toque numa carta para remover da lista ou mudar a quantidade.</Muted>
               <Button small label="Adicionar carta" icon="plus" variant="secondary" onPress={() => setAdding(true)} />
             </View>
             {changed[kind] ? (
@@ -624,7 +627,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                   try {
                     await shareCardPhoto(entries[0].card, local.name(entries[0].card), cardLang);
                   } catch (e) {
-                    alert('Não deu para compartilhar a foto', (e as Error).message);
+                    alert('Não foi possível compartilhar a foto', (e as Error).message);
                   } finally {
                     setBusy(null);
                   }
@@ -636,7 +639,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         )}
       </ScrollView>
       <ShareFilterSheet visible={filtering} onClose={() => setFiltering(false)} filter={filter} onChange={changeFilter} choices={choices} shown={entries.length} total={listed.length} />
-      <CardPicker visible={adding} hint="Toque para pôr uma cópia na lista." onPick={add} onClose={() => setAdding(false)} />
+      <CardPicker visible={adding} hint="Toque para adicionar uma cópia na lista." onPick={add} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

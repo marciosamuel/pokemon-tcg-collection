@@ -4,16 +4,20 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { quoteQueue } from '../quotes/queue';
+import { unfinished, useRunner } from '../quotes/runner';
 import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { CoverBack, Scene } from '../../ui/Scene';
+import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
+import { useScrollTop } from '../../ui/ScrollTop';
+import { Logo, Wordmark } from '../../ui/Logo';
 import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
 import { alert, toast } from '../../ui/Dialog';
 import { binderMenu, deckMenu } from '../cards/quickMenu';
 import { Body, Button, Empty, H2, IconButton, Muted, ProgressBar, Screen } from '../../ui/ui';
-import { binderLabel, useDeckNeeds, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../../hooks';
+import { binderLabel, binderProgress, useDeckNeeds, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../../hooks';
 import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
 import { chip, DISPLAY, HEADING, onColor, usePalette } from '../../ui/theme';
@@ -31,7 +35,7 @@ export function BinderTile({ list, width }: { list: UserList; width?: number }) 
   const nav = useNavigation();
   const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   const [owned, total] = useListProgress(list);
-  const kind = list.kind === 'master' ? 'Master set' : `${owned} de ${total}`;
+  const kind = list.kind === 'master' ? 'Master set' : binderProgress(list, owned, total);
   return (
     <CoverTile
       color={list.color || DEFAULT_COVER}
@@ -39,7 +43,7 @@ export function BinderTile({ list, width }: { list: UserList; width?: number }) 
       sleeve={list.sleeve?.color}
       title={list.name}
       meta={`${list.kind === 'master' && total ? `${owned} de ${total}` : kind} · ${list.binder?.name || binderLabel(list)}`}
-      progress={total ? owned / total : 0}
+      progress={total && list.kind !== 'trade' ? owned / total : 0}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}
       onMore={() => binderMenu(list, nav)}
@@ -104,7 +108,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
           {total ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
               <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>
-                {missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}
+                {missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Todas na coleção'}
               </Text>
             </View>
           ) : null}
@@ -155,7 +159,7 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
           {total !== 60 ? <Text style={{ fontSize: 11, fontWeight: '600', color: chip('orange', p).fg }}>{`${total} de 60`}</Text> : null}
           {total ? (
             <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: status.bg }}>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Tenho todas'}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: status.fg }}>{missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? '✓ Completo' : 'Todas na coleção'}</Text>
             </View>
           ) : null}
         </View>
@@ -207,7 +211,7 @@ function DeckCard({ deck, width }: { deck: Deck; width: number }) {
   // Copies held by ready decks do not count here.
   const have = deck.cards.reduce((a, c) => a + Math.min(c.qty, use?.get(c.cardId)?.avail ?? 0), 0);
   const missing = total - have;
-  const lacks = missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? 'Completo' : 'Tenho todas';
+  const lacks = missing ? (missing === 1 ? 'Falta 1' : `Faltam ${missing}`) : total === 60 ? 'Completo' : 'Todas na coleção';
   const status = !total ? 'Sem cartas' : total === 60 ? lacks : `${lacks} · ${total} de 60`;
   return (
     <CoverCard
@@ -237,9 +241,9 @@ function BinderCard({ list, width }: { list: UserList; width: number }) {
       type={cover?.types?.[0]}
       art={<FeaturedCard card={cover} width={72} sleeve={list.sleeve?.color} />}
       title={list.name}
-      status={total ? `${owned} de ${total}` : 'Sem cartas'}
+      status={total ? binderProgress(list, owned, total) : 'Sem cartas'}
       progress={total ? owned / total : 0}
-      full={!!total && owned === total}
+      full={!!total && owned === total && list.kind !== 'trade'}
       width={width}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}
@@ -295,6 +299,8 @@ function CollectionValue({ copies, children }: { copies: number; /** The counts 
   const priced = mine.filter((c) => liga[c.id]);
   const pending = mine.length - priced.length;
   const pages = useQuotes((s) => s.pages);
+  // A run in course, or one that waits for the person, is what the button opens.
+  const course = useRunner((s) => (!unfinished(s) ? undefined : s.stop?.why === 'check' ? 'Verificar na Liga' : s.running ? `Cotando ${s.at + 1} de ${s.queue.length}` : undefined));
   // With every card quoted, the button turns to the quotes that got old, then to the other lists.
   const old = useMemo(
     () => (pending ? 0 : quoteQueue('old', { cards, owned: useStore.getState().owned, states: {}, liga, pages, lacking: [], now: Date.now(), alone: readsAlone }).length),
@@ -322,10 +328,10 @@ function CollectionValue({ copies, children }: { copies: number; /** The counts 
         {mine.length ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => nav.navigate('QuoteAll', { scope: pending || !old ? 'missing' : 'old' })}
+            onPress={() => nav.navigate('QuoteAll', course ? undefined : { scope: pending || !old ? 'missing' : 'old' })}
             style={({ pressed }) => ({ height: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
           >
-            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações'}</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{course ?? (pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -355,7 +361,7 @@ function StrayNote() {
     try {
       const cards = await strayCards();
       if (cards.length) nav.navigate('Card', { cardId: cards[0].id, around: cards.map((c) => c.id) });
-      else toast('Não consegui abrir essas cartas agora. Confira a internet e tente de novo.', true);
+      else toast('Não foi possível abrir essas cartas agora. Confira a internet e tente de novo.', true);
     } finally {
       setBusy(false);
     }
@@ -378,6 +384,7 @@ export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
+  const clock = useScrollTop(COVER_GONE);
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
@@ -460,7 +467,7 @@ export function HomeScreen() {
     try {
       await downloadAndInstall(update);
     } catch (e) {
-      alert('Não deu para atualizar', (e as Error).message);
+      alert('Não foi possível atualizar', (e as Error).message);
     } finally {
       setInstalling(false);
     }
@@ -478,13 +485,15 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <CoverStatusBar ink={headerInk} gone={clock.far} />
+      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
           {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text accessibilityRole="header" style={{ fontFamily: DISPLAY, fontSize: 24, letterSpacing: -0.5, color: headerInk }}>
-              Pokédeck
-            </Text>
+            <View accessible accessibilityRole="header" accessibilityLabel="Pokédeck" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <Logo size={40} />
+              <Wordmark height={24} color={headerInk} />
+            </View>
             <CoverButton icon="settings" label="Ajustes" color={main?.color ?? DEFAULT_COVER} type={mainCards[0]?.types?.[0]} onPress={() => nav.navigate('Settings')} />
           </View>
           {main ? (
@@ -531,7 +540,7 @@ export function HomeScreen() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Stat value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF9AA6' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
             <Stat value={stats.trade} label="para troca" color={p.dark ? '#FFB875' : '#934708'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
-            <Stat value={stats.want} label="procuro" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
+            <Stat value={stats.want} label="na lista de desejos" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
           </View>
         </CollectionValue>
         <StrayNote />
@@ -544,7 +553,7 @@ export function HomeScreen() {
             </View>
             <Step n={1} icon="download" title="Importar um arquivo ou lista" text="Fichários, decks e coleção de uma vez só." onPress={() => nav.navigate('Import', {})} />
             <Step n={2} icon="search" title="Marcar por expansão" text="Abra a expansão, ligue o Marcar rápido e toque nas cartas." onPress={() => nav.navigate('Tabs', { screen: 'Explore' })} />
-            <Step n={3} icon="scan" title="Escanear com a câmera" text="Fotografe a carta e ela entra em Tenho." onPress={() => nav.navigate('Scan')} />
+            <Step n={3} icon="scan" title="Escanear com a câmera" text="Fotografe a carta e ela entra na coleção." onPress={() => nav.navigate('Scan')} />
           </View>
         ) : null}
 

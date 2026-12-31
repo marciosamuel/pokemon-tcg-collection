@@ -7,6 +7,7 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
+import { QuoteRunner } from '../features/quotes/QuoteRunner';
 import { keepHistory } from '../features/insights/store';
 import { alert, DialogHost, toast } from '../ui/Dialog';
 import { CardActionsHost } from '../features/cards/CardActions';
@@ -16,6 +17,7 @@ import { splitFoilCopies } from '../features/cards/finishes';
 import { strayPrints } from '../features/cards/prints';
 import { exportBackupZip } from '../features/settings/backup';
 import { strayIds } from '../features/collection/recover';
+import { withTradeBinder } from '../features/binders/tradeBinder';
 import { usePalette } from '../ui/theme';
 
 // The splash stays until the title font is there, and no screen is mounted before it.
@@ -41,10 +43,10 @@ export default function RootLayout() {
       if (Date.now() - last < 5 * 60 * 1000) return;
       last = Date.now();
       alert(
-        'Não consegui gravar a coleção',
+        'Não foi possível gravar a coleção',
         `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
         [
-          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não foi possível criar o backup.', true)) },
           { text: 'Fechar', style: 'cancel' },
         ],
       );
@@ -73,6 +75,8 @@ export default function RootLayout() {
         for (const id of strayPrints(useQuotes.getState().prints, useStore.getState().owned)) useQuotes.getState().setPrint(id);
         useStore.getState().setSettings({ printsChecked: true });
       }
+      // The binder of the cards for trade and sale is there from the start: it fills itself.
+      if (!useStore.getState().settings.tradeBinder) useStore.setState((s) => withTradeBinder(s));
       if (!movedFromOldStorage(useStore.persist.getOptions().name ?? '')) return;
       useStore.getState().setSettings(strayIds().length ? { strayNote: true } : {});
     };
@@ -105,6 +109,7 @@ export default function RootLayout() {
         }} />
       </Stack>
       <CardActionsHost />
+      <QuoteRunner />
       <DialogHost />
     </ThemeProvider>
   );

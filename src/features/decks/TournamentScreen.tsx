@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Share as RNShare, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LEGAL_MARKS } from '../../data/setCodes';
+import { useOutOfStandard } from './legality';
 import { alert, toast } from '../../ui/Dialog';
 import { Body, Button, Card_, Chip, Empty, H2, IconButton, Input, Muted, Screen, Title } from '../../ui/ui';
 import type { StackProps } from '../../navigation';
@@ -46,6 +46,7 @@ export function TournamentScreen({ route, navigation }: StackProps<'Tournament'>
     ensureDetails(entries.map((e) => e.card));
   }, [entries]);
 
+  const { ids: outOfStandard } = useOutOfStandard(useMemo(() => entries.map((e) => e.card), [entries]));
   const list = useMemo(() => tournamentRows(entries), [entries]);
   // The age division follows the year of birth until one is picked by hand.
   const player: Player = useMemo(() => ({ ...saved, division: saved?.division ?? divisionOf(saved?.birth) }), [saved]);
@@ -57,7 +58,7 @@ export function TournamentScreen({ route, navigation }: StackProps<'Tournament'>
   const text = tournamentText(deck.name, player, list);
   const title = `Lista de torneio ${deck.name}`;
   const noMark = list.Pokemon.filter((r) => !r.mark);
-  const illegal = entries.filter((e) => e.card.regulationMark && !LEGAL_MARKS.includes(e.card.regulationMark));
+  const illegal = entries.filter((e) => outOfStandard.has(e.card.id));
   const tight = [
     list.Pokemon.length > FORM.rows.Pokemon.n ? 'Pokémon' : '',
     byName(list.Trainer).length > FORM.rows.Trainer.n ? 'Treinador' : '',
@@ -75,7 +76,7 @@ export function TournamentScreen({ route, navigation }: StackProps<'Tournament'>
     try {
       await what();
     } catch (e) {
-      alert('Não deu para gerar o PDF', (e as Error).message);
+      alert('Não foi possível gerar o PDF', (e as Error).message);
     } finally {
       setBusy(null);
     }
