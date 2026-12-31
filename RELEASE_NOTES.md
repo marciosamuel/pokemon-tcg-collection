@@ -1,6 +1,3 @@
-Pokédeck 3.0.1: energias com o nome da Liga.
+Pokédeck 3.0.2: conserto na cotação automática.
 
-- "Cotar na Liga" abre a página certa das energias especiais: a loja escreve "Magnetic M Energy", e o app procurava "Magnetic Metal Energy"
-- A cotação automática e a Compra por Lista da Liga usam os mesmos nomes
-- As energias básicas e especiais aparecem em português como na Liga: "Energia M Magnética", "Energia G Crescente", "Energia de Raio"
-- A busca e a importação de listas reconhecem esses nomes
+- O preço da última carta de uma rodada com o app minimizado podia se perder, e ela era cotada de novo na abertura seguinte. Agora ele é gravado antes de a cotação terminar
