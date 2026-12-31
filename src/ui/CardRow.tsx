@@ -16,6 +16,8 @@ type Props = {
   want?: number;
   trade?: number;
   dim?: boolean;
+  /** Copies in the decks: held by ready ones, and the most a deck being tested asks for. */
+  inUse?: { ready: number; test: number };
   /** One more line, e.g. the edition or what is missing. */
   note?: string;
   onPressCard: (card: Card) => void;
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** A card as a row of a list: the same facts and the same gestures as its tile in a grid. */
-export const CardRow = React.memo(function CardRow({ card, owned, want, trade, dim, note, onPressCard, onHoldCard }: Props) {
+export const CardRow = React.memo(function CardRow({ card, owned, want, trade, dim, inUse, note, onPressCard, onHoldCard }: Props) {
   const p = usePalette();
   const name = useLocalName(card);
   const endless = isBasicEnergy(card);
@@ -61,6 +63,8 @@ export const CardRow = React.memo(function CardRow({ card, owned, want, trade, d
             {endless || owned ? tag('gray', `Tenho ${endless ? '∞' : owned}`) : null}
             {trade ? tag('orange', `Troca ${trade}`) : null}
             {want ? tag('blue', `Quero ${want}`) : null}
+            {inUse?.ready ? tag('pink', `Em uso ${inUse.ready}x`) : null}
+            {inUse?.test ? tag('gray', `Teste ${inUse.test}x`) : null}
             <PriceTag cardId={card.id} />
           </View>
         </View>

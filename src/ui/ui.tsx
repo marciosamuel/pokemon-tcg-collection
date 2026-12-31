@@ -477,11 +477,11 @@ export function ProgressBar({ value, total, label = true }: { value: number; tot
 }
 
 /** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
-function Marker({ label, value, bg, fg }: { label: string; value: number | string; bg: string; fg: string }) {
+function Marker({ label, value, bg, fg, short }: { label: string; value: number | string; bg: string; fg: string; /** Only the number, on a card too small for the word. */ short?: boolean }) {
   return (
-    <View style={{ minHeight: 20, paddingHorizontal: 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View accessible accessibilityLabel={`${label} ${value}`} style={{ minHeight: short ? 18 : 20, minWidth: 20, paddingHorizontal: short ? 5 : 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
-        {label} {value}
+        {short ? value : `${label} ${value}`}
       </Text>
     </View>
   );
@@ -541,6 +541,8 @@ export function CardTile({
 }) {
   const p = usePalette();
   const name = useLocalName(card);
+  // Four or five cards in a row leave no room for words over the picture.
+  const short = width < 84;
   // Normal basic Energy is never counted: there is always enough of it.
   const endless = isBasicEnergy(card) && !ownedLabel;
   // A card printed only in foil says so too, or it would pass for the normal print.
@@ -563,11 +565,11 @@ export function CardTile({
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {endless || owned ? <Marker label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
-          {trade ? <Marker label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
-          {want ? <Marker label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
-          {inUse?.ready ? <Marker label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
-          {inUse?.test ? <Marker label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
+          {endless || owned ? <Marker short={short} label={ownedLabel ?? 'Tenho'} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
+          {want ? <Marker short={short} label="Quero" value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {inUse?.ready ? <Marker short={short} label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
+          {inUse?.test ? <Marker short={short} label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>
         <PriceTag cardId={card.id} over />
       </View>

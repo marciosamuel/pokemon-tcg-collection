@@ -1135,7 +1135,7 @@ export function ExploreScreen() {
           return (
             <View style={asList ? { width: '100%' } : undefined}>
               {asList ? (
-                <CardRow card={item} owned={idx.get(item.id)?.qty} dim={inSet && !has(item)} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
+                <CardRow card={item} owned={idx.get(item.id)?.qty} dim={inSet && !has(item)} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} inUse={deckId ? held.get(item.id) : inUse.get(item.id)} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
               ) : (
               <CardCell
                 card={item}

@@ -326,7 +326,7 @@ export function CoverHeader({
         gap: 12,
       }}
     >
-      <CoverBack color={color} type={place} />
+      <CoverBack color={color} type={place} dim />
       <View style={{ position: 'absolute', right: art ? 12 : 22, top: insets.top + 18 }}>
         {art ?? <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />}
       </View>

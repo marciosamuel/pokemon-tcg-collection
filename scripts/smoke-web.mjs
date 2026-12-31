@@ -127,14 +127,14 @@ const tapSeen = async (text) => { await seen(text).click(); };
 const cardsAs = async (choice) => {
   await page.getByLabel('Como ver as cartas').filter({ visible: true }).last().click();
   await page.getByLabel(choice, { exact: true }).filter({ visible: true }).last().click();
-  await tapSeen('Fechar'); await page.getByText('Cartas por linha na grade').waitFor({ state: 'detached' }); await page.waitForTimeout(300);
+  await page.getByText('Cartas por linha na grade').waitFor({ state: 'detached' }); await page.waitForTimeout(300);
 };
 // What leaves a deck, a binder or the collection is behind one button.
 const send = async (text) => { await seen('Exportar ou compartilhar').click(); await seen(text).click(); };
 const steps = [];
 // A third argument runs only the steps whose name matches it: `node scripts/smoke-web.mjs dark '^28-'`.
 const only = process.argv[3];
-const step = async (name, fn) => { if (only && !new RegExp(only).test(name)) return; try { await fn(); await shot(name); steps.push('ok ' + name); } catch (e) { await page.screenshot({ path: `/tmp/smoke/FAIL-${name}.png` }).catch(() => undefined); steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
+const step = async (name, fn) => { if (only && !new RegExp(only).test(name)) return; try { await fn(); await shot(name); steps.push('ok ' + name); console.log('ok ' + name); } catch (e) { await page.screenshot({ path: `/tmp/smoke/FAIL-${name}.png` }).catch(() => undefined); console.log('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); steps.push('FAIL ' + name + ': ' + e.message.split('\n').slice(0, 3).join(' | ')); await shot(name + '-fail').catch(() => {}); } };
 
 await page.goto('http://localhost:8099/');
 await step('01-home', async () => { await page.getByText('Fichários').first().waitFor({ timeout: 8000 }); });
@@ -389,7 +389,7 @@ await step('09e-chinese-card', async () => {
   await seen('Cartas com essa numeração em todas as bases.', false).waitFor(); await seen('メタモン').waitFor();
   await seen('Japonesa e chinesa').waitFor(); await seen('1 carta').waitFor();
   await shot('09e-japanese-print');
-  await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('メタモン').click(); await seen('As cópias novas entram em ZH.').waitFor();
   await page.getByLabel('Aumentar Tenho', { exact: true }).filter({ visible: true }).first().click(); await seen('Tenho 1').waitFor();
   await back(); await seen('Chinês simplificado').waitFor();
   // A name the Chinese database does not know: the international prints come up on their own, kept as Chinese.
@@ -406,7 +406,7 @@ await step('09e-chinese-card', async () => {
   await tapSeen('Digitar o nome da carta');
   await seen('Numeração 019/208  ✕').waitFor(); await seen('Agora digite o nome da carta, em português ou inglês.').waitFor();
   await input.fill('Absol'); await seen('Absol').waitFor(); await page.waitForTimeout(400);
-  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Absol').click(); await seen('As cópias novas entram em ZH.').waitFor();
   await seen('Na Liga: Absol (019/208)').waitFor();
   const kept = await page.getByLabel('Numeração da sua impressão').filter({ visible: true }).inputValue();
   if (kept !== '019/208') throw new Error('numbering not kept: ' + kept);
@@ -429,7 +429,7 @@ await step('09e-chinese-card', async () => {
   await input.fill('018/208');
   await seen('Chinesa · Terastal Gathering').waitFor(); await seen('Numeração 018/208  ✕').waitFor();
   await shot('09e-chinese-from-international'); await page.waitForTimeout(400);
-  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Absol').click(); await seen('As cópias novas entram em ZH.').waitFor();
   await seen('Na Liga: Absol (018/208)').waitFor();
   await back(); await seen('Numeração 018/208  ✕').waitFor();
   // The code printed on a Chinese card, with or without its last letter or the total of the set.
@@ -438,7 +438,7 @@ await step('09e-chinese-card', async () => {
     await seen('Chinesa · Bonus Round').waitFor(); await seen('Numeração 125/129  ✕').waitFor();
   }
   await shot('09e-chinese-code');
-  await seen('Absol').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Absol').click(); await seen('As cópias novas entram em ZH.').waitFor();
   await seen('Na Liga: Absol (125/129)').waitFor(); await back(); await seen('Numeração 125/129  ✕').waitFor();
   // A number the set list does not have: Liga Pokémon is asked by the whole numbering.
   await input.fill('csv4 126'); await seen('Não achei a 126/129').waitFor();
@@ -461,7 +461,7 @@ await step('09e-chinese-card', async () => {
   await seen('Na Liga Pokémon, essa numeração é de Zorua.', false).waitFor(); await seen('2 cartas').waitFor();
   await seen('Liga · Zorua').first().waitFor(); await seen('Numeração 123/124  ✕').waitFor(); await seen('Marcando como ZH  ✕').waitFor();
   await shot('09e-asked-liga'); await page.waitForTimeout(400);
-  await seen('Zorua').first().click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
+  await seen('Zorua').first().click(); await seen('As cópias novas entram em ZH.').waitFor();
   await seen('Na Liga: Zorua (123/124)').waitFor();
   await back(); await seen('Numeração 123/124  ✕').waitFor();
   // The same numbering search works in the international database, with the name before it.
@@ -489,7 +489,7 @@ await step('09g-card-place', async () => {
   await seen('Na página da Liga, escolha a edição Prize Pack Series Nine', false).waitFor();
   const owned = page.getByLabel('Aumentar Tenho', { exact: true }).filter({ visible: true }).first();
   await owned.click(); await seen('Tenho 1').first().waitFor(); await shot('09g-prize-pack');
-  const box = await owned.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  await page.getByLabel('Diminuir Tenho', { exact: true }).filter({ visible: true }).first().click();
   await seen('Tenho 0').first().waitFor();
   // The same series has it in foil too, as a print apart.
   await label('Ir para Prize Pack 9 · Foil').click(); await seen('Selo Prize Pack Series Nine · Foil').waitFor(); await shot('09g-prize-pack-foil');
@@ -1132,7 +1132,7 @@ await step('27-search-accents', async () => {
   await seen('Energia de Escuridão').first().waitFor({ timeout: 10000 }); await shot('27-search-no-accent');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Coleção');
-  const mine = page.getByPlaceholder('Nome ou código (ex.: DLR 69)').filter({ visible: true });
+  const mine = page.getByPlaceholder('Nome ou código').filter({ visible: true });
   await mine.fill('ESCURIDAO');
   await seen('Energia de Escuridão').first().waitFor(); await shot('27-collection-no-accent');
   await mine.fill('escuridaox');
@@ -1678,7 +1678,7 @@ await step('48-card-from-picture', async () => {
   if ((await hero.evaluate((el) => getComputedStyle(el).opacity)) !== '1' || (await page.getByTestId('card-flight').count())) throw new Error('the picture of the page should be back');
 });
 
-console.log(steps.join('\n'));
+
 console.log([...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();
 server.close();

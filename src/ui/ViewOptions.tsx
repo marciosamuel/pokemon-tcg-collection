@@ -30,6 +30,11 @@ export function ViewOptions({ layout, onLayout }: { layout: Layout; onLayout: (l
   const p = usePalette();
   const [open, setOpen] = useState(false);
   const { columns, setColumns } = useCardColumns();
+  // A choice closes the panel, so what it did is seen at once.
+  const choose = (l: Layout) => {
+    setOpen(false);
+    onLayout(l);
+  };
   return (
     <>
       <Pressable
@@ -46,8 +51,8 @@ export function ViewOptions({ layout, onLayout }: { layout: Layout; onLayout: (l
         <View style={{ gap: 14, paddingHorizontal: 8, paddingBottom: 8 }}>
           <H2>Como ver as cartas</H2>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Chip label="Grade" accessibilityLabel="Ver em grade" active={layout === 'grid'} onPress={() => onLayout('grid')} />
-            <Chip label="Lista" accessibilityLabel="Ver em lista" active={layout === 'list'} onPress={() => onLayout('list')} />
+            <Chip label="Grade" accessibilityLabel="Ver em grade" active={layout === 'grid'} onPress={() => choose('grid')} />
+            <Chip label="Lista" accessibilityLabel="Ver em lista" active={layout === 'list'} onPress={() => choose('list')} />
           </View>
           <Muted style={{ fontWeight: '600' }}>Cartas por linha na grade</Muted>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -61,7 +66,7 @@ export function ViewOptions({ layout, onLayout }: { layout: Layout; onLayout: (l
                   accessibilityLabel={`${n} cartas por linha`}
                   onPress={() => {
                     setColumns(n);
-                    onLayout('grid');
+                    choose('grid');
                   }}
                   style={{ flex: 1, height: 74, borderRadius: 18, backgroundColor: on ? p.accent : p.surface2, alignItems: 'center', justifyContent: 'center', gap: 8 }}
                 >

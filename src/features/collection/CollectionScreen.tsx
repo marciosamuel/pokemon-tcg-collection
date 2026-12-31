@@ -242,9 +242,9 @@ export function CollectionScreen() {
   const tile = (it: ViewItem) => {
     const on = !!picked?.has(it.card.id);
     return (
-      <View key={it.card.id} style={layout === 'list' ? { flex: 1 } : undefined}>
+      <View key={it.card.id} style={layout === 'list' ? { width: '100%' } : undefined}>
         {layout === 'list' ? (
-          <CardRow card={it.card} owned={it.owned} trade={it.trade} want={it.want} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
+          <CardRow card={it.card} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
         ) : (
         <CardCell card={it.card} width={w} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
         )}
@@ -281,7 +281,7 @@ export function CollectionScreen() {
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
-          <Input icon="search" placeholder="Nome ou código (ex.: DLR 69)" value={query} onChangeText={setQuery} autoCorrect={false} />
+          <Input icon="search" placeholder="Nome ou código" value={query} onChangeText={setQuery} autoCorrect={false} />
         </View>
         <FilterButton label="Ordenar e filtrar" count={activeFilters} onPress={() => setShowFilters(true)} />
         {showSets ? <ViewToggle layout={setsLayout} onToggle={toggleSets} /> : <ViewOptions layout={layout} onLayout={setLayout} />}
@@ -307,10 +307,10 @@ export function CollectionScreen() {
         <Chip label="+ Fichário" onPress={() => nav.navigate('ListEdit', {})} />
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="Todas as cartas" active={!bySets} onPress={() => setBy('cards')} />
-        <Chip label="Por edição" active={bySets} onPress={() => setBy('sets')} />
+        <Chip compact label="Todas as cartas" active={!bySets} onPress={() => setBy('cards')} />
+        <Chip compact label="Por edição" active={bySets} onPress={() => setBy('sets')} />
         <View style={{ flex: 1 }} />
-        {items.length && !showSets && !picked ? <Chip label={quick ? '✓ Marcar rápido' : 'Marcar rápido'} color="yellow" active={quick} accessibilityLabel="Marcar rápido" onPress={() => setQuick(!quick)} /> : null}
+        {items.length && !showSets && !picked ? <Chip compact label={quick ? '✓ Marcar rápido' : 'Marcar rápido'} color="yellow" active={quick} accessibilityLabel="Marcar rápido" onPress={() => setQuick(!quick)} /> : null}
       </View>
       {bySets && openSet ? (
         // The way back to the editions, with the one that is open and how much of it is owned.
@@ -336,7 +336,20 @@ export function CollectionScreen() {
     </View>
   );
 
-  const empty = (
+  const narrowed = activeFilters > 0 || !!query.trim();
+  const empty = narrowed ? (
+    <Empty icon="search" title="Nenhuma carta com esta busca" text="A sua coleção está aqui: tire um filtro ou limpe a busca para ver as outras cartas.">
+      <Button
+        small
+        variant="secondary"
+        label="Limpar busca e filtros"
+        onPress={() => {
+          setQuery('');
+          setFilters(emptyFilters);
+        }}
+      />
+    </Empty>
+  ) : (
     <Empty
       icon="collection"
       title={view === 'all' ? 'Sua coleção está vazia' : 'Nada por aqui'}

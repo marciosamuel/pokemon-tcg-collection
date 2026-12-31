@@ -24,17 +24,18 @@ const SCRIM: number = require('../../assets/scenes/scrim.png');
  * costs one small bitmap however tall the parent is. `scrim` darkens the lower part, where the
  * text goes: text over a scene is always white.
  */
-export const Scene = React.memo(function Scene({ scene, scrim }: { scene: SceneKey; scrim?: boolean }) {
+export const Scene = React.memo(function Scene({ scene, scrim, dim }: { scene: SceneKey; scrim?: boolean; /** A veil over all of it, where text starts near the top. */ dim?: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={SOURCES[scene]} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {dim ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,16,36,0.34)' }]} /> : null}
       {scrim ? <Image source={SCRIM} style={StyleSheet.absoluteFill} contentFit="fill" /> : null}
     </View>
   );
 });
 
 /** The background of a cover: the scene of its type, or the wash of a color that belongs to no type. */
-export function CoverBack({ color, type }: { color?: string; type?: string }) {
+export function CoverBack({ color, type, dim }: { color?: string; type?: string; dim?: boolean }) {
   const scene = sceneOf(color, type);
-  return scene ? <Scene scene={scene} scrim /> : <ColorGradient color={color!} />;
+  return scene ? <Scene scene={scene} scrim dim={dim} /> : <ColorGradient color={color!} />;
 }

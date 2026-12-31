@@ -25,6 +25,7 @@ export function CardGrid<T>({ columns, gap = 12, renderCell, listRef, ...rest }:
       ref={listRef}
       numColumns={columns}
       renderItem={({ item, index }) => {
+        if (columns === 1) return <View style={{ paddingBottom: gap }}>{renderCell(item, index)}</View>;
         const col = index % columns;
         return <View style={{ alignItems: col === 0 ? 'flex-start' : col === columns - 1 ? 'flex-end' : 'center', paddingBottom: gap }}>{renderCell(item, index)}</View>;
       }}
