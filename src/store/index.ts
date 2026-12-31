@@ -5,7 +5,7 @@ import { once } from '../lib/once';
 import { useOnScreen } from './onScreen';
 import { lazyStorage } from './storage';
 import { addsNothing } from './cardMerge';
-import { isAutomatic } from '../features/binders/tradeBinder';
+import { isAutomatic, withTradeBinder } from '../features/binders/tradeBinder';
 import { baseId, foldPrints, ownedPrints, swapPrints, withPrintQty } from '../features/decks/deckPrints';
 import { plainPrint } from '../features/cards/stamps';
 import { isReady } from '../features/decks/deckState';
@@ -271,7 +271,7 @@ const store = createStore<Store>()(
 
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
-      replaceAll: (data) => set(() => ({ ...initialData(), ...data })),
+      replaceAll: (data) => set(() => withTradeBinder({ ...initialData(), ...data })),
     }),
     {
       name: 'pokedeck-store-v1',

@@ -14,8 +14,7 @@ import { splitFoilCopies } from '../features/cards/finishes';
 import { strayPrints } from '../features/cards/prints';
 import { exportBackupZip } from '../features/settings/backup';
 import { strayIds } from '../features/collection/recover';
-import { typeColor } from '../ui/colors';
-import { DEFAULT_COVER } from '../features/binders/Cover';
+import { withTradeBinder } from '../features/binders/tradeBinder';
 import { usePalette } from '../ui/theme';
 
 // The splash stays until the title font is there, and no screen is mounted before it.
@@ -73,14 +72,8 @@ export default function RootLayout() {
         for (const id of strayPrints(useQuotes.getState().prints, useStore.getState().owned)) useQuotes.getState().setPrint(id);
         useStore.getState().setSettings({ printsChecked: true });
       }
-      if (!useStore.getState().settings.tradeBinder) {
-        // The binder of the cards for trade and sale is there from the start: it fills itself.
-        const s = useStore.getState();
-        if (!s.lists.some((l) => l.kind === 'trade')) {
-          s.createList({ name: 'Troca e venda', color: typeColor('Grass') ?? DEFAULT_COVER, kind: 'trade', pockets: 12, columns: 4, sort: 'pokedex' });
-        }
-        s.setSettings({ tradeBinder: true });
-      }
+      // The binder of the cards for trade and sale is there from the start: it fills itself.
+      if (!useStore.getState().settings.tradeBinder) useStore.setState((s) => withTradeBinder(s));
       if (!movedFromOldStorage(useStore.persist.getOptions().name ?? '')) return;
       useStore.getState().setSettings(strayIds().length ? { strayNote: true } : {});
     };

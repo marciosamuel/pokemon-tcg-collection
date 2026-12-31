@@ -1,4 +1,5 @@
-import type { Owned, UserList } from '../../types';
+import type { Owned, Settings, UserList } from '../../types';
+import { typeColor } from '../../ui/colors';
 
 /**
  * The trade binder fills itself: its cards are the ones with copies marked for trade or sale, so
@@ -8,6 +9,16 @@ export const isTradeBinder = (list?: Pick<UserList, 'kind'>) => list?.kind === '
 
 /** A binder whose cards are not picked by hand: a master set or the trade binder. */
 export const isAutomatic = (list?: Pick<UserList, 'kind'>) => list?.kind === 'master' || list?.kind === 'trade';
+
+/**
+ * The trade binder is made once, on the first opening or with a backup from before it existed.
+ * Deleted by the person, it stays deleted: the setting remembers it was made.
+ */
+export function withTradeBinder<T extends { lists: UserList[]; settings: Settings }>(data: T): T {
+  if (data.settings.tradeBinder) return data;
+  const made: UserList = { id: 'trade', name: 'Troca e venda', color: typeColor('Grass') ?? '#3FA65A', kind: 'trade', pockets: 12, columns: 4, sort: 'pokedex' };
+  return { ...data, lists: data.lists.some(isTradeBinder) ? data.lists : [...data.lists, made], settings: { ...data.settings, tradeBinder: true } };
+}
 
 /** What is offered of one card, over every language: copies, the lowest price asked, and the total asked. */
 export type Offer = { qty: number; price?: number; total: number; unpriced: number };

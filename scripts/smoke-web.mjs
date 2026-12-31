@@ -1778,11 +1778,13 @@ await step('51-trade-binder', async () => {
   await open();
   await page.getByLabel('Adicionar cartas').filter({ visible: true }).last().click();
   await seen('Pôr para troca').waitFor();
-  await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last().fill('Zoroark');
-  await seen('Zoroark').waitFor(); await page.waitForTimeout(600);
-  const cell = await seen('Zoroark').boundingBox();
-  await page.mouse.click(cell.x + 20, cell.y - 60);
-  await page.getByText(/1 para troca/).filter({ visible: true }).last().waitFor();
+  for (const name of ['Zoroark', 'Zorua']) {
+    await page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last().fill(name);
+    await seen(name).waitFor(); await page.waitForTimeout(600);
+    const cell = await seen(name).boundingBox();
+    await page.mouse.click(cell.x + 20, cell.y - 60);
+    await page.getByText(new RegExp(`${name}: 1 para troca`)).filter({ visible: true }).last().waitFor();
+  }
   await open();
   const total = async () => (await page.getByText(/^\d+ cartas? · \d+ cópias?$/).filter({ visible: true }).last().textContent());
   const before = await total();
@@ -1796,6 +1798,9 @@ await step('51-trade-binder', async () => {
   await tapSeen('Desfazer'); await page.waitForTimeout(400);
   if ((await total()) !== before) throw new Error('undo did not bring the card back');
   await tapSeen('Enviar cartas para troca'); await seen('Para troca').waitFor();
+  // The list goes in the order of the pockets (Pokédex: Zorua first), not by name.
+  const sent = await page.locator('textarea').filter({ visible: true }).last().inputValue();
+  if (!(sent.indexOf('Zorua') >= 0 && sent.indexOf('Zorua') < sent.indexOf('Zoroark'))) throw new Error('the list is not in the order of the binder: ' + sent);
 });
 
 console.log(steps.join('\n'));

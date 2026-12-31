@@ -292,7 +292,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const shareOffers = (kind: 'trade' | 'sell') => {
     const at = new Map(slots.map((sl, i) => [sl.id, i]));
     const listed = offerItems(ownedCards).sort((a, b) => (at.get(a.cardId) ?? 0) - (at.get(b.cardId) ?? 0));
-    navigation.navigate('Share', { kind, title: kind === 'trade' ? 'Cartas para troca' : 'Cartas à venda', items: listed });
+    navigation.navigate('Share', { kind, title: kind === 'trade' ? 'Cartas para troca' : 'Cartas à venda', items: listed, inOrder: true });
   };
   const fillPrices = () => {
     let filled = 0;
