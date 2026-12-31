@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { count } from '../../lib/format';
 import { HEADING, usePalette, type Palette } from '../../ui/theme';
 import { type as text } from '../../ui/tokens';
 import { Muted } from '../../ui/ui';
@@ -86,7 +87,7 @@ export function Scores({ rows }: { rows: Score[] }) {
           <View style={{ width: `${Math.max(12, (r.total / top) * 100)}%` }}>
             <Split
               height={28}
-              label={`${r.win} vitórias, ${r.tie} empates, ${r.loss} derrotas`}
+              label={`${count(r.win, 'vitória', 'vitórias')}, ${count(r.tie, 'empate', 'empates')}, ${count(r.loss, 'derrota', 'derrotas')}`}
               parts={[
                 { value: r.win, color: m.win, text: String(r.win) },
                 { value: r.tie, color: m.tie, text: String(r.tie) },

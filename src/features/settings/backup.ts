@@ -5,6 +5,7 @@ import { initialData, keptCards, useStore, type PersistedData } from '../../stor
 import { useOpenings } from '../openings/store';
 import { useRecords } from '../insights/records';
 import { useHistory } from '../insights/store';
+import { fileTime } from '../../lib/format';
 import { packBackup, readBackup } from './backupFile';
 
 export async function exportBackupZip(): Promise<void> {
@@ -18,13 +19,12 @@ export async function exportBackupZip(): Promise<void> {
     settings: s.settings,
   };
   // Prices typed from Liga Pokémon are the person's own data; the ones read from MYP Cards are fetched again.
-  const { liga: ligaQuotes, prints: ligaPrints, pages: ligaPages } = useQuotes.getState();
+  const { liga: ligaQuotes, prints: ligaPrints, pages: ligaPages, conds: ligaConds } = useQuotes.getState();
   const { openings } = useOpenings.getState();
   const history = useHistory.getState();
   const { money, tournaments } = useRecords.getState();
-  const bytes = await packBackup(data, { ligaQuotes, ligaPrints, ligaPages, openings, history, money, tournaments });
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const file = new File(Paths.cache, `pokedeck-backup-${stamp}.zip`);
+  const bytes = await packBackup(data, { ligaQuotes, ligaPrints, ligaPages, ligaConds, openings, history, money, tournaments });
+  const file = new File(Paths.cache, `pokedeck-backup-${fileTime()}.zip`);
   if (file.exists) file.delete();
   file.create();
   await file.write(bytes);
@@ -42,6 +42,7 @@ export async function importBackupZip(): Promise<string | null> {
   if (parsed.ligaQuotes) useQuotes.setState({ liga: parsed.ligaQuotes });
   if (parsed.ligaPrints) useQuotes.setState({ prints: parsed.ligaPrints });
   if (parsed.ligaPages) useQuotes.setState({ pages: parsed.ligaPages });
+  if (parsed.ligaConds) useQuotes.setState({ conds: parsed.ligaConds });
   // A backup made before the openings existed leaves the ones on the phone as they are.
   if (parsed.openings) useOpenings.setState({ openings: parsed.openings });
   if (parsed.money) useRecords.setState({ money: parsed.money });

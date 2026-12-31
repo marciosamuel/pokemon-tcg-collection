@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { toast } from '../../ui/Dialog';
+import { toast, toastUndo } from '../../ui/Dialog';
 import { Sheet } from '../../ui/Sheet';
 import { Button, Chip, H2, Muted } from '../../ui/ui';
 import { parseBRL } from '../openings/openings';
@@ -12,7 +12,7 @@ const amountText = (v: number) => v.toFixed(2).replace('.', ',');
 
 /** Writes down money spent or received, or changes an entry that is there. */
 export function MoneySheet({ entry, onClose }: { /** The entry to change; a new one when null. */ entry: Money | null; onClose: () => void }) {
-  const { addMoney, setMoney, removeMoney } = useRecords.getState();
+  const { addMoney, setMoney, removeMoney, putBack } = useRecords.getState();
   const [side, setSide] = useState<Money['side']>(entry?.side ?? 'spent');
   const [kind, setKind] = useState<MoneyKind>(entry?.kind ?? 'cards');
   const [amount, setAmount] = useState(entry ? amountText(entry.amount) : '');
@@ -71,7 +71,7 @@ export function MoneySheet({ entry, onClose }: { /** The entry to change; a new 
             variant="danger"
             onPress={() => {
               removeMoney(entry.id);
-              toast('Registro apagado');
+              toastUndo('Registro apagado', () => putBack({ money: entry }));
               onClose();
             }}
           />

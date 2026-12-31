@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useStore } from '../../store';
-import { toast } from '../../ui/Dialog';
+import { toast, toastUndo } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
 import { usePalette } from '../../ui/theme';
@@ -30,7 +30,7 @@ export function TournamentSheet({ tournament, onClose }: { /** The one to change
   const m = marks(p);
   const decks = useStore((s) => s.decks);
   const past = useRecords((s) => s.tournaments);
-  const { addTournament, setTournament, removeTournament } = useRecords.getState();
+  const { addTournament, setTournament, removeTournament, putBack } = useRecords.getState();
   const lastEntry = useMemo(() => [...past].sort((a, b) => b.at - a.at)[0]?.entry, [past]);
   const [deckId, setDeckId] = useState(tournament?.deckId ?? (tournament ? undefined : sortDecks(decks)[0]?.id));
   const [other, setOther] = useState(tournament && !decks.some((d) => d.id === tournament.deckId) ? tournament.deckName : '');
@@ -157,7 +157,7 @@ export function TournamentSheet({ tournament, onClose }: { /** The one to change
             variant="danger"
             onPress={() => {
               removeTournament(tournament.id);
-              toast('Torneio apagado');
+              toastUndo('Torneio apagado', () => putBack({ tournament }));
               onClose();
             }}
           />

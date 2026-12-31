@@ -16,6 +16,8 @@ type Records = {
   addTournament: (t: Omit<Tournament, 'id'>) => void;
   setTournament: (t: Tournament) => void;
   removeTournament: (id: string) => void;
+  /** Undo of the two above: what was removed comes back as it was. */
+  putBack: (what: { money?: Money; tournament?: Tournament }) => void;
 };
 
 export const useRecords = create<Records>()(
@@ -29,6 +31,11 @@ export const useRecords = create<Records>()(
       addTournament: (t) => set((s) => ({ tournaments: [...s.tournaments, { ...t, id: uid() }] })),
       setTournament: (t) => set((s) => ({ tournaments: s.tournaments.map((x) => (x.id === t.id ? t : x)) })),
       removeTournament: (id) => set((s) => ({ tournaments: s.tournaments.filter((t) => t.id !== id) })),
+      putBack: ({ money, tournament }) =>
+        set((s) => ({
+          money: money && !s.money.some((m) => m.id === money.id) ? [...s.money, money] : s.money,
+          tournaments: tournament && !s.tournaments.some((t) => t.id === tournament.id) ? [...s.tournaments, tournament] : s.tournaments,
+        })),
     }),
     {
       name: 'pokedeck-records-v1',

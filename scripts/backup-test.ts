@@ -22,13 +22,13 @@ const data = {
   decks: [{ id: 'd1', name: 'Deck / teste ção', cards: [{ cardId: 'me05-084', qty: 4 }] }],
   settings: { theme: 'light', defaultLang: 'PT' },
 } as unknown as PersistedData;
-const extras = { ligaQuotes: { 'me05-084': { brl: 2.4 } }, ligaPrints: { 'x-1': '001/100' }, ligaPages: { 'x-1': 'https://example.com' }, openings: [{ id: 'o1' }], history: { since: 1, prices: { 'x-1': [[1, 2.4]] }, days: [], moved: 0, fixed: 0, found: 0 }, money: [{ id: 'm1', side: 'spent', kind: 'cards', amount: 10, at: 1 }], tournaments: [{ id: 't1', at: 1, deckName: 'Honchkrow', rounds: [] }] } as unknown as BackupExtras;
+const extras = { ligaQuotes: { 'me05-084': { brl: 2.4 } }, ligaPrints: { 'x-1': '001/100' }, ligaPages: { 'x-1': 'https://example.com' }, ligaConds: { 'x-1': 'SP' }, openings: [{ id: 'o1' }], history: { since: 1, prices: { 'x-1': [[1, 2.4]] }, days: [], moved: 0, fixed: 0, found: 0 }, money: [{ id: 'm1', side: 'spent', kind: 'cards', amount: 10, at: 1 }], tournaments: [{ id: 't1', at: 1, deckName: 'Honchkrow', rounds: [] }] } as unknown as BackupExtras;
 
 const run = async () => {
   const zip = await packBackup(data, extras);
   const back = await readBackup(zip, () => Promise.reject(new Error('a ZIP is not read as text')));
   eq('the exported ZIP brings the whole collection back', back.data, data);
-  eq('and the quotes, the numberings, the links, the openings, the history, the money and the tournaments', [back.ligaQuotes, back.ligaPrints, back.ligaPages, back.openings, back.history, back.money, back.tournaments], [extras.ligaQuotes, extras.ligaPrints, extras.ligaPages, extras.openings, extras.history, extras.money, extras.tournaments]);
+  eq('and the quotes, the numberings, the links, the conditions, the openings, the history, the money and the tournaments', [back.ligaQuotes, back.ligaPrints, back.ligaPages, back.ligaConds, back.openings, back.history, back.money, back.tournaments], [extras.ligaQuotes, extras.ligaPrints, extras.ligaPages, extras.ligaConds, extras.openings, extras.history, extras.money, extras.tournaments]);
   const json = await (await JSZip.loadAsync(zip)).file('pokedeck-backup.json')!.async('string');
   eq('the JSON taken out of the ZIP is read, whatever the file is called', (await readBackup(enc(json), async () => json)).data, data);
   eq('also with a byte order mark', (await readBackup(enc(json), async () => `\uFEFF${json}`)).data, data);

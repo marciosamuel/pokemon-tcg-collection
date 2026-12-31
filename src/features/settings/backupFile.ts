@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type { PersistedData } from '../../store';
-import type { Opening } from '../../types';
+import type { Condition, Opening } from '../../types';
 import { cardCode } from '../../lib/format';
 import type { Money, Tournament } from '../insights/math';
 import type { History } from '../insights/history';
@@ -9,7 +9,7 @@ import type { LigaQuote } from '../quotes/quotes';
 const BACKUP_VERSION = 1;
 
 /** What a backup keeps besides the collection itself. Older backups may lack any of these. */
-export type BackupExtras = { ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; ligaPages?: Record<string, string>; openings?: Opening[]; history?: History; money?: Money[]; tournaments?: Tournament[] };
+export type BackupExtras = { ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; ligaPages?: Record<string, string>; ligaConds?: Record<string, Condition>; openings?: Opening[]; history?: History; money?: Money[]; tournaments?: Tournament[] };
 export type Backup = { version: number; data: PersistedData } & BackupExtras;
 
 function collectionCsv(data: PersistedData): string {

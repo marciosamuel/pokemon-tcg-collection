@@ -1970,6 +1970,11 @@ await step('56-insights', async () => {
   await seen('Você venceu 100%').waitFor(); await shot('56-tournaments');
   const [t] = (await records()).tournaments;
   if (t.rounds.length !== 1 || t.rounds[0].foe !== 'Dragapult ex' || t.rounds[0].result !== 'win') throw new Error(JSON.stringify(t));
+  // What is erased can be taken back for a few seconds.
+  await seen('Emprestado').click(); await tapSeen('Apagar'); await seen('Torneio apagado').waitFor();
+  if ((await records()).tournaments.length) throw new Error('the tournament was not erased');
+  await tapSeen('Desfazer'); await seen('Você venceu 100%').waitFor();
+  if (JSON.stringify((await records()).tournaments) !== JSON.stringify([t])) throw new Error('the tournament did not come back as it was');
   await tab('Cartas'); await page.waitForTimeout(300); await shot('56-cards');
 });
 
