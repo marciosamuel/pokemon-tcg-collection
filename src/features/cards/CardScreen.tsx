@@ -39,7 +39,7 @@ import { ANNIVERSARY, LEAGUE, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -571,17 +571,19 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {(
               [
-                [TERMS.haveShort, endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
-                ['Troca', totalTrade, '#FF9F43', bumpTrade],
-                [TERMS.wantShort, st?.want ?? 0, '#4C8DFF', bumpWant],
+                [TERMS.haveShort, MARKS.have, endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
+                [TERMS.tradeShort, MARKS.trade, totalTrade, '#FF9F43', bumpTrade],
+                [TERMS.wantShort, MARKS.want, st?.want ?? 0, '#4C8DFF', bumpWant],
               ] as const
-            ).map(([label, value, color, bump]) => (
+            ).map(([label, icon, value, color, bump]) => {
+              const ink = value ? (p.dark || icon === MARKS.have ? color : icon === MARKS.trade ? '#934708' : '#2447C9') : p.muted;
+              return (
               <View key={label} style={{ flex: 1, borderRadius: 20, backgroundColor: p.surface, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 6, alignItems: 'center', gap: 6 }}>
-                <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center' }}>
+                <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name={icon} size={20} color={ink} />
                   <Bump value={value}>
-                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: value ? (p.dark || label === TERMS.haveShort ? color : label === 'Troca' ? '#934708' : '#2447C9') : p.muted }}>{value}</Text>
+                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: ink }}>{value}</Text>
                   </Bump>
-                  <Muted style={{ fontSize: 12 }}>{label}</Muted>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {([-1, 1] as const).map((d) => (
@@ -599,17 +601,18 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                   ))}
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
           {endless || askedLang ? (
             <Muted style={{ fontSize: 11, textAlign: 'center' }}>
-              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O número em Coleção soma só as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
+              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O número da coleção soma só as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
             </Muted>
           ) : null}
         </View>
 
       <Card_>
-        <H2>{TERMS.have}</H2>
+        <H2 icon={MARKS.have}>{TERMS.have}</H2>
         {shownLangs.map((lang) => (
           <View key={lang} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -683,7 +686,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       </Card_>
 
       <Card_>
-        <H2>Para troca ou venda</H2>
+        <H2 icon={MARKS.trade}>{TERMS.trade}</H2>
         {totalTrade > 0 && short > 0 ? (
           <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
             <Text style={{ color: p.warnText, fontSize: 13 }}>
@@ -748,7 +751,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <Card_>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <H2>{TERMS.want}</H2>
+          <H2 icon={MARKS.want}>{TERMS.want}</H2>
           <Stepper value={st?.want ?? 0} onChange={(v) => setWant(cardId, v)} />
         </View>
       </Card_>

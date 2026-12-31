@@ -7,6 +7,7 @@ import { useQuotes } from '../quotes/quotes';
 import { Icon } from '../../ui/Icon';
 import { alert } from '../../ui/Dialog';
 import { Body, Button, CardImage, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
+import { MARKS } from '../../ui/terms';
 import { useOwnedIndex } from '../../hooks';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -136,9 +137,9 @@ export function ScanScreen() {
               </View>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button small label="+1 Coleção" icon="plus" style={{ flex: 1 }} onPress={() => add(h, 'have')} />
-              <Button small label="+1 Desejos" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'want')} />
-              <Button small label="+1 Troca" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'trade')} />
+              <Button small label="+1" accessibilityLabel="Mais 1 na coleção" icon={MARKS.have} style={{ flex: 1 }} onPress={() => add(h, 'have')} />
+              <Button small label="+1" accessibilityLabel="Mais 1 na lista de desejos" icon={MARKS.want} variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'want')} />
+              <Button small label="+1" accessibilityLabel="Mais 1 para troca" icon={MARKS.trade} variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'trade')} />
             </View>
           </Card_>
         ))}

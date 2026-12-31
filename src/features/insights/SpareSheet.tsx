@@ -47,7 +47,7 @@ export function SpareSheet({ spares, onClose }: { spares: Spare[]; onClose: () =
       <View style={{ gap: 12, paddingHorizontal: 8 }}>
         <H2>Cópias que sobram</H2>
         <Muted>Passam das 4 que um deck usa, ou são de cartas fora de todo deck e fichário. As que já estão para troca não entram.</Muted>
-        <Button label={`Colocar ${copies} para troca`} icon="repeat" variant="accent" onPress={offer} />
+        <Button label={`Colocar ${copies} para troca`} icon="trade" variant="accent" onPress={offer} />
         <View>
           {spares.slice(0, SHOWN).map((s, i) => (
             <View key={s.card.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: p.border }}>

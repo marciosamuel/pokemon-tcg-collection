@@ -19,7 +19,7 @@ import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
 import { isBasicEnergy } from './cardFilters';
 import { FOIL_LABELS, printLabel } from './finishes';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 type Request = {
   card: Card;
@@ -43,10 +43,11 @@ export function openCardActions(card: Card, openCard: () => void, extra: DialogA
 }
 
 /** A count with its name and what it means, and the two buttons that change it. */
-function Row({ title, hint, value, onChange, label }: { title: string; hint?: string; value: number; onChange: (v: number) => void; label: string }) {
+function Row({ icon, title, hint, value, onChange, label }: { icon: IconName; title: string; hint?: string; value: number; onChange: (v: number) => void; label: string }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md }}>
+      <Icon name={icon} size={18} color={p.muted} />
       <View style={{ flex: 1 }}>
         <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>{title}</Text>
         {hint ? <Text style={{ color: p.muted, fontSize: text.small }}>{hint}</Text> : null}
@@ -202,10 +203,10 @@ function Content({ request, close }: { request: Request; close: () => void }) {
             <Text style={{ color: p.muted, fontSize: text.small }}>Energia básica normal não precisa ser contada.</Text>
           </View>
         ) : (
-          <Row title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
+          <Row icon={MARKS.have} title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
         )}
-        <Row title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
-        <Row title="Para troca ou venda" hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
+        <Row icon={MARKS.want} title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
+        <Row icon={MARKS.trade} title={TERMS.trade} hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
       </View>
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>

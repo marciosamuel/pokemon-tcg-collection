@@ -153,8 +153,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     };
     if (row.qty === 1) return swap(1);
     menu(`Trocar por ${printName(to)}`, [
-      { text: `As ${row.qty} cópias`, icon: 'repeat', onPress: () => swap(row.qty) },
-      { text: 'Só 1 cópia', icon: 'repeat', onPress: () => swap(1) },
+      { text: `As ${row.qty} cópias`, icon: 'refresh', onPress: () => swap(row.qty) },
+      { text: 'Só 1 cópia', icon: 'refresh', onPress: () => swap(1) },
     ], `${localName(row.card)} · ${printName(row.card)} · ${row.qty} cópias no deck`);
   };
 
@@ -419,7 +419,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           {plan.length ? (
             <View style={{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12, gap: 10 }}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                <Icon name="repeat" size={16} color={p.text} />
+                <Icon name="refresh" size={16} color={p.text} />
                 <Body style={{ flex: 1, fontSize: 14, fontWeight: '700' }}>
                   {new Set(plan.map((s) => s.from)).size === 1 ? 'Falta 1 carta que você tem em outra edição' : `Faltam ${new Set(plan.map((s) => s.from)).size} cartas que você tem em outra edição`}
                 </Body>
@@ -438,7 +438,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   {plan.length > 1 ? <Button small variant="secondary" label="Trocar" onPress={() => applySwaps([s])} /> : null}
                 </View>
               ))}
-              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pelas que estão na coleção' : 'Trocar pela que está na coleção'} onPress={() => applySwaps(plan)} />
+              <Button small icon="refresh" label={plan.length > 1 ? 'Trocar todas pelas que estão na coleção' : 'Trocar pela que está na coleção'} onPress={() => applySwaps(plan)} />
               <Muted style={{ fontSize: 12 }}>É a mesma carta para jogar. Na lista do deck só muda o código da edição.</Muted>
             </View>
           ) : null}
@@ -580,7 +580,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 return (
                   <SheetAction
                     key={card.id}
-                    icon="repeat"
+                    icon="refresh"
                     text={`Trocar ${qty} por ${cardCode(card)}`}
                     hint={`${[local.setName(card.setId, card.setName), `você tem ${copies} ${copies === 1 ? 'livre' : 'livres'}`].filter(Boolean).join(' · ')}`}
                     onPress={() => {
