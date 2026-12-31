@@ -1,35 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { ActivityIndicator, AppState, Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isExact, useQuotes } from './quotes';
-import { copyLang, keepSiblings, keepSummary, type LigaReading } from './keepReading';
-import { otherCard } from './ligaPage';
 import { SCOPES, quoteQueue, type QuoteScope } from './queue';
+import { STREAK, unfinished, useRunner, type RunScope } from './runner';
 import { useDeckNeeds } from '../../hooks';
-import { LigaAuto, type LigaSummary } from './LigaAuto';
-import { ligaFinish } from '../cards/finishes';
+import { allowNotices } from '../../native/behind';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../../ui/ui';
-import { isHumanCheck, ligaEdition, ligaPrintOf, readsAlone } from './liga';
+import { readsAlone } from './liga';
 import { useLocalNames } from '../../data/local';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import { usePalette } from '../../ui/theme';
 import type { Card } from '../../types';
 import { cardCode, count, fmtBRL } from '../../lib/format';
-import { fillEmptyPrices } from '../collection/offers';
 import { TERMS } from '../../ui/terms';
 
-/** Why the queue stopped by itself: the store asked for its check, or several cards in a row had no price. */
-type Stop = { cardId: string; why: 'check' | 'streak' };
-/** Rest between two cards, so the store gets its pages at the pace of someone browsing. */
-const REST = 1200;
-const STREAK = 3;
-/** Name of this screen's hold on the display, so that letting go of it leaves any other hold alone. */
-const AWAKE = 'quote-all';
-
 const SCOPE_LABELS: Record<QuoteScope, string> = { missing: 'Na coleção, sem preço', old: 'Preço com mais de 7 dias', want: TERMS.want, decks: 'Faltantes dos decks' };
-const SCOPE_TITLES: Record<QuoteScope, string> = { missing: 'Cotar as que faltam', old: 'Atualizar cotações', want: 'Cotar a lista de desejos', decks: 'Cotar faltantes dos decks' };
+const SCOPE_TITLES: Record<RunScope, string> = { list: 'Cotar as que faltam', auto: 'Cotação automática', missing: 'Cotar as que faltam', old: 'Atualizar cotações', want: 'Cotar a lista de desejos', decks: 'Cotar faltantes dos decks' };
 
 const queueOf = (scope: QuoteScope, lacking: string[]): Card[] => {
   const { owned, cards, states } = useStore.getState();
@@ -45,9 +33,10 @@ const listed = (ids: string[]): Card[] => {
 };
 
 /**
- * Quotes at Liga Pokémon, one after the other, the cards of a scope (see QuoteScope). Each page loads
- * out of sight, as on the page of a card. When the store asks for its check that a person is
- * browsing, the queue stops and the page is shown, for the person to answer it.
+ * Quotes at Liga Pokémon, one after the other, the cards of a scope (see QuoteScope). The work is of
+ * QuoteRunner, at the root of the app: this screen starts a run and shows how it goes. When the store
+ * asks for its check that a person is browsing, the run stops and the page is shown, for the person
+ * to answer it.
  */
 export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
   const p = usePalette();
@@ -57,136 +46,24 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
   const { rows: needs } = useDeckNeeds();
   const lacking = useMemo(() => needs.filter((r) => r.missing > 0).map((r) => r.cardId), [needs]);
   const ids = route.params?.ids;
-  const [scope, setScope] = useState<QuoteScope>(route.params?.scope ?? 'missing');
-  const [queue, setQueue] = useState(() => (ids ? listed(ids) : queueOf(scope, lacking)));
-  // A quote taken after this moment is of this run; an older one is what the run came to renew.
-  const [since, setSince] = useState(() => Date.now());
-  const fresh = useCallback((cardId: string) => (useQuotes.getState().liga[cardId]?.at ?? 0) >= since, [since]);
-  const [at, setAt] = useState(0);
-  const [running, setRunning] = useState(true);
-  const [stop, setStop] = useState<Stop | null>(null);
-  // Page of the card being quoted; `try` makes a second attempt at the same card load again.
-  const [page, setPage] = useState<{ cardId: string; uri: string; label?: string; try: number } | null>(null);
-  // Cards that left the queue without a price: no page of their own at the store, or a page without one.
-  const [failed, setFailed] = useState<{ cardId: string; why: 'page' | 'price' | 'other' }[]>([]);
-  // Finishes whose page was read for another finish of the card and had no price for them.
-  const known = useRef(new Set<string>());
-  const streak = useRef(0);
-  const tries = useRef(0);
+  const asked = route.params?.scope;
+  const { scope = 'missing', queue, at, running, since, stop, failed, start, pause, resume } = useRunner();
   const card = at < queue.length ? queue[at] : undefined;
   const done = !card;
-  // Whether the app is in front. With the display locked or another app in front, Android stops the
-  // hidden page and the timers, so a card read then would only look like a card without a price.
-  const [front, setFront] = useState(() => AppState.currentState !== 'background');
 
-  // The display stays on while the queue runs: a locked phone stops the hidden pages.
-  const working = running && !done;
-  useEffect(() => {
-    if (!working) return;
-    activateKeepAwakeAsync(AWAKE).catch(() => {});
-    return () => {
-      deactivateKeepAwake(AWAKE).catch(() => {});
-    };
-  }, [working]);
-
-  // Locked anyway (the power button) or left for another app: the card in turn is given up without
-  // counting as a failure, and it is read again from the start when the app is back in front.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      const here = state !== 'background';
-      setFront(here);
-      if (!here) setPage(null);
-    });
-    return () => sub.remove();
-  }, []);
-
-  const next = useCallback(() => {
-    setPage(null);
-    setAt((i) => i + 1);
-  }, []);
-
-  // Counts the lists started, so what a page of the list before still answers does not move this one.
-  const run = useRef(0);
   const pick = (to: QuoteScope) => {
-    run.current++;
-    setScope(to);
-    setQueue(queueOf(to, lacking));
-    setSince(Date.now());
-    setAt(0);
-    setPage(null);
-    setFailed([]);
-    setStop(null);
-    setRunning(true);
-    known.current.clear();
-    streak.current = 0;
+    start(to, queueOf(to, lacking));
+    void allowNotices(true);
   };
-
-  // Finds the page of the card in turn, after a short rest.
+  // Opened with a list or a scope, it starts that run; opened with none, it shows the one in course.
+  const opened = useRef(false);
   useEffect(() => {
-    if (!running || !front || !card || page) return;
-    // Quoted meanwhile: by hand, on the page opened from here, or with another finish of the card.
-    if (fresh(card.id)) return next();
-    if (known.current.has(card.id)) {
-      setFailed((f) => [...f, { cardId: card.id, why: 'price' }]);
-      return next();
-    }
-    let alive = true;
-    const t = setTimeout(
-      () => {
-        ligaPrintOf(card).then((print) => {
-          if (!alive) return;
-          // A stamp that is not of a Prize Pack has no page of its own, and the foils of a card with
-          // more than one cannot be told apart.
-          // The page the person priced the card on by hand is read in place of the one built here.
-          const kept = useQuotes.getState().pages[card.id];
-          const uri = kept ?? print.page;
-          if (!uri || !readsAlone(card)) {
-            setFailed((f) => [...f, { cardId: card.id, why: 'page' }]);
-            return next();
-          }
-          setPage({ cardId: card.id, uri, label: kept ? undefined : print.label, try: ++tries.current });
-        });
-      },
-      at === 0 ? 0 : REST,
-    );
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [running, front, card, page, at, next, fresh]);
-
-  const onRead = async (found: LigaSummary | null, pageText: string, reading?: LigaReading) => {
-    if (!card || !page || page.cardId !== card.id) return;
-    // A page that ran out of time while the app was away says nothing about the card: read it again.
-    if (!found && AppState.currentState === 'background') return setPage(null);
-    if (found) {
-      keepSummary(card.id, found);
-      fillEmptyPrices(card.id);
-      streak.current = 0;
-      // The other finishes are on the same page: priced now, they need no visit of their own.
-      const mine = run.current;
-      if (reading) for (const id of await keepSiblings(card, page.uri, reading, queue.map((c) => c.id)).catch(() => [])) known.current.add(id);
-      return mine === run.current ? next() : undefined;
-    }
-    if (isHumanCheck(pageText)) {
-      // The same card is tried again once the person has answered the check.
-      setPage(null);
-      setRunning(false);
-      return setStop({ cardId: card.id, why: 'check' });
-    }
-    if (reading && otherCard(reading.text, page.label)) {
-      // The store answered, with another card: nothing is kept, and it is no sign of a check.
-      setFailed((f) => [...f, { cardId: card.id, why: 'other' }]);
-      return next();
-    }
-    setFailed((f) => [...f, { cardId: card.id, why: 'price' }]);
-    if (++streak.current >= STREAK) {
-      streak.current = 0;
-      setRunning(false);
-      setStop({ cardId: card.id, why: 'streak' });
-    }
-    next();
-  };
+    if (opened.current) return;
+    opened.current = true;
+    if (ids) start('list', listed(ids));
+    else if (asked || !unfinished(useRunner.getState())) pick(asked ?? 'missing');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Back from the page of the store: the queue goes on by itself.
   const away = useRef(false);
@@ -195,10 +72,9 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
       navigation.addListener('focus', () => {
         if (!away.current) return;
         away.current = false;
-        setStop(null);
-        setRunning(true);
+        resume();
       }),
-    [navigation],
+    [navigation, resume],
   );
   const openPage = (cardId: string, resume: boolean) => {
     away.current = resume;
@@ -214,12 +90,11 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
 
   return (
     <Screen>
-      {page && running && front ? <LigaAuto key={`${page.cardId}-${page.try}`} uri={page.uri} onDone={onRead} finish={card ? ligaFinish(card) : undefined} lang={card ? copyLang(card.id) : undefined} label={page.label} prizePack={!!card && !!ligaEdition(card)} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
           <View style={{ flex: 1 }}>
-            <Title style={{ fontSize: 22 }}>{ids ? SCOPE_TITLES.missing : SCOPE_TITLES[scope]}</Title>
+            <Title style={{ fontSize: 22 }}>{SCOPE_TITLES[scope]}</Title>
             <Muted>Preço de cada carta na Liga Pokémon, uma após a outra.</Muted>
           </View>
         </View>
@@ -236,7 +111,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
           <Card_>
             <H2>Tudo cotado</H2>
             <Muted>
-              {ids || scope === 'missing'
+              {scope === 'list' || scope === 'auto' || scope === 'missing'
                 ? 'Todas estas cartas já têm cotação. Para atualizar uma, abra a carta e toque em "Atualizar cotação".'
                 : scope === 'old'
                   ? 'Nenhuma cotação que o app sabe reler tem mais de 7 dias. O preço que você escolheu à mão só é trocado quando o link da página ficou gravado.'
@@ -263,10 +138,7 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
                   small
                   variant="secondary"
                   label="Continuar sem abrir"
-                  onPress={() => {
-                    setStop(null);
-                    setRunning(true);
-                  }}
+                  onPress={resume}
                 />
               </>
             ) : (
@@ -277,8 +149,8 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
                     {running ? `Buscando o preço de ${name(card.id)}…` : `A próxima é ${name(card.id)}.`}
                   </Body>
                 </View>
-                <Button small variant="secondary" label={running ? 'Pausar' : 'Continuar'} onPress={() => setRunning(!running)} />
-                <Muted style={{ fontSize: 12 }}>A tela do celular fica ligada enquanto a cotação roda, para ela não parar no bloqueio. Se você bloquear ou sair do app, a cotação espera e continua sozinha quando você voltar. O que já foi cotado fica guardado.</Muted>
+                <Button small variant="secondary" label={running ? 'Pausar' : 'Continuar'} onPress={running ? pause : resume} />
+                <Muted style={{ fontSize: 12 }}>Pode usar o resto do app, minimizar ou bloquear a tela: a cotação continua, com uma notificação que mostra o andamento. Se a Liga pedir a verificação, você é avisado. Fechado na lista de apps recentes, o app para; o que já foi cotado fica guardado.</Muted>
               </>
             )}
           </Card_>

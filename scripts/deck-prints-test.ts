@@ -1,5 +1,5 @@
 // The print of each copy of a deck. Run: npx tsx scripts/deck-prints-test.ts
-import { foldPrints, linePrints, ownedPrints, printQty, printRows, swapPrints, withPrintQty } from '../src/features/decks/deckPrints';
+import { foldPrints, linePrints, linesOf, ownedPrints, printQty, printRows, swapPrints, withPrintQty } from '../src/features/decks/deckPrints';
 import { mergeDeckImport } from '../src/features/decks/deckImport';
 import { stampedCard } from '../src/features/cards/stamps';
 import type { Card } from '../src/types';
@@ -47,4 +47,6 @@ eq('what another deck holds is told once', printRows({ cardId: 'g', qty: 4, prin
 eq('an imported print is a copy of its card', foldPrints([{ cardId: 'g', qty: 1 }, { cardId: 'g~pp9', qty: 2 }]), [{ cardId: 'g', qty: 3, prints: { 'g~pp9': 2 } }]);
 eq('adding a list adds its prints', mergeDeckImport([{ cardId: 'g', qty: 1 }], [{ cardId: 'g~pp9', qty: 2 }], 'add'), [{ cardId: 'g', qty: 3, prints: { 'g~pp9': 2 } }]);
 eq('a print of a card of the deck is not new', mergeDeckImport([{ cardId: 'g', qty: 1 }], [{ cardId: 'g~pp9', qty: 2 }], 'new'), [{ cardId: 'g', qty: 1 }]);
+const unread = { ...grass, category: undefined };
+eq('a card not read yet takes its kind from its print', linesOf({ cards: [{ cardId: 'g', qty: 2, prints: { 'g~pp9': 2 } }] }, { g: unread, 'g~pp9': plain }).map((x) => [x.card.id, x.card.category, x.qty]), [['g', 'Energy', 2]]);
 if (failed) process.exit(1);

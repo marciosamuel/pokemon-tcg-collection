@@ -8,6 +8,7 @@ import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVE
 import { Icon } from '../../ui/Icon';
 import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
+import { COVER_GONE } from '../../ui/CoverStatusBar';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
 import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
@@ -19,7 +20,8 @@ import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { printLabel } from '../cards/finishes';
 import { deckCoverCards } from './deckCover';
-import { printRows } from './deckPrints';
+import { copiedNote, readDeckLines } from './deckLines';
+import { linesOf, printRows } from './deckPrints';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
 import { cardQuickMenu } from '../cards/quickMenu';
@@ -59,6 +61,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const top = useScrollTop();
+  const clock = useScrollTop(COVER_GONE);
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
@@ -80,11 +83,11 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     [deck, cards, usage, printCounts],
   );
   // The cards of the deck whatever their print, for what goes by the card: the other editions and the list for the game.
-  const lines = useMemo(() => (deck?.cards ?? []).map((dc) => ({ card: cards[dc.cardId], qty: dc.qty })).filter((x) => !!x.card), [deck, cards]);
+  const lines = useMemo(() => (deck ? linesOf(deck, cards) : []), [deck, cards]);
 
   useEffect(() => {
-    ensureDetails(rows.map((r) => r.card));
-  }, [rows]);
+    ensureDetails([...rows, ...lines].map((r) => r.card));
+  }, [rows, lines]);
 
   const alts = useOwnedPrints(useMemo(() => lines.map((x) => x.card), [lines]));
 
@@ -155,8 +158,6 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     ], `${localName(row.card)} · ${printName(row.card)} · ${row.qty} cópias no deck`);
   };
 
-  // The game knows the card, not the print.
-  const exportText = exportTcgLive(lines);
 
   const copyWhole = async () => {
     // With the "# Deck:" line the import knows which deck to update.
@@ -166,8 +167,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   };
 
   const copyExport = async () => {
-    await Clipboard.setStringAsync(exportText);
-    toast('Lista copiada. Cole em Importar no TCG Live.', true);
+    // The game knows the card, not the print.
+    const { lines: list, unread } = await readDeckLines(deck);
+    await Clipboard.setStringAsync(exportTcgLive(list));
+    toast(copiedNote(unread), true);
   };
 
   const missingToWant = () => {
@@ -189,7 +192,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const send = () =>
     menu('Exportar ou compartilhar', [
       { text: 'Copiar para o TCG Live', icon: 'copy', onPress: copyExport },
-      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: () => void RNShare.share({ message: exportText }) },
+      { text: 'Enviar a lista (WhatsApp e outros)', icon: 'share', onPress: async () => void RNShare.share({ message: exportTcgLive((await readDeckLines(deck)).lines) }) },
       ...(missing.length
         ? [
             {
@@ -308,8 +311,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
   return (
     <Screen>
-      <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView ref={scroller} onScroll={(e) => { top.onScroll(e); clock.onScroll(e); }} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
+          gone={clock.far}
           color={color}
           type={type}
           art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}

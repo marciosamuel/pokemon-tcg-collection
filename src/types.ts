@@ -181,7 +181,7 @@ export type Settings = {
   deckView?: 'grid' | 'list';
   /** Screens that can show their rows as a grid of pictures, and how each was left; each screen has its own default. */
   layouts?: Partial<Record<LayoutKey, Layout>>;
-  /** Cards in a row of every grid of cards, 2 to 5; 3 when unset. */
+  /** Cards in a row of every grid of cards, 2 to 4; 3 when unset. */
   cardColumns?: number;
   /** One card for all its prints, or each print by itself, when building a deck (grouped when unset) and in the search (apart when unset). */
   groupVersions?: { deck?: boolean; search?: boolean };
@@ -212,6 +212,10 @@ export type Settings = {
   seenV2?: boolean;
   /** The same for version 3: the new look and what the gestures do. */
   seenV3?: boolean;
+  /** The app updates the quotes by itself, a few cards at a time; on when unset. */
+  autoQuote?: boolean;
+  /** Set once the app said it quotes by itself. */
+  autoQuoteTold?: boolean;
 };
 
 export type Layout = 'grid' | 'list';

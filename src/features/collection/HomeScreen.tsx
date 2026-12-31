@@ -4,10 +4,13 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { quoteQueue } from '../quotes/queue';
+import { unfinished, useRunner } from '../quotes/runner';
 import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { CoverBack, Scene } from '../../ui/Scene';
+import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
+import { useScrollTop } from '../../ui/ScrollTop';
 import { Logo, Wordmark } from '../../ui/Logo';
 import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -296,6 +299,8 @@ function CollectionValue({ copies, children }: { copies: number; /** The counts 
   const priced = mine.filter((c) => liga[c.id]);
   const pending = mine.length - priced.length;
   const pages = useQuotes((s) => s.pages);
+  // A run in course, or one that waits for the person, is what the button opens.
+  const course = useRunner((s) => (!unfinished(s) ? undefined : s.stop?.why === 'check' ? 'Verificar na Liga' : s.running ? `Cotando ${s.at + 1} de ${s.queue.length}` : undefined));
   // With every card quoted, the button turns to the quotes that got old, then to the other lists.
   const old = useMemo(
     () => (pending ? 0 : quoteQueue('old', { cards, owned: useStore.getState().owned, states: {}, liga, pages, lacking: [], now: Date.now(), alone: readsAlone }).length),
@@ -323,10 +328,10 @@ function CollectionValue({ copies, children }: { copies: number; /** The counts 
         {mine.length ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => nav.navigate('QuoteAll', { scope: pending || !old ? 'missing' : 'old' })}
+            onPress={() => nav.navigate('QuoteAll', course ? undefined : { scope: pending || !old ? 'missing' : 'old' })}
             style={({ pressed }) => ({ height: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
           >
-            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações'}</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{course ?? (pending === 1 ? 'Cotar a que falta' : pending ? `Cotar as ${pending}` : old ? `Atualizar ${old}` : 'Cotações')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -375,6 +380,7 @@ export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
+  const clock = useScrollTop(COVER_GONE);
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
@@ -475,7 +481,8 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <CoverStatusBar ink={headerInk} gone={clock.far} />
+      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
           {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

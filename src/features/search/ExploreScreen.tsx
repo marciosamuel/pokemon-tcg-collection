@@ -66,9 +66,10 @@ import { useVersions } from '../cards/useVersions';
 import type { Version } from '../cards/versions';
 import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
-import { fold, hasText } from '../../lib/text';
+import { byText, fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
 import { TERMS } from '../../ui/terms';
+import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -192,7 +193,7 @@ export function ExploreScreen() {
   // The cards of an Asian database are checked one by one, by the mark each one has.
   const standardOnly = !!deckId && filters.standard;
   const asianStandard = standardOnly && db !== 'en';
-  const standard = useStandard(standardOnly, idx, !loading);
+  const standard = useStandard(standardOnly, idx, !loading, results);
   // A filter picked among the expansions asks for the cards it is about.
   const narrow = (next: CardFilters) => {
     setFilters(next);
@@ -697,11 +698,14 @@ export function ExploreScreen() {
   const has = (c: Card) => (idx.get(c.id)?.qty ?? 0) > 0 || isBasicEnergy(c);
   // As in TCG Live, the foil and reverse foil of a card are cards of their own, beside it.
   // The stamped prints were never made in Chinese, Japanese or Korean, so marking in those shows only the finishes.
-  const printsOf = (c: Card) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], prizes));
+  // An open expansion leaves the Prize Pack prints out: they have expansions of their own, and the search by name or number finds them.
+  const inSet = !!openSet && !query.trim();
+  const finder = inSet ? undefined : prizes;
+  const printsOf = (c: Card) => (['ZH', 'JP', 'KO'].includes(langOf(c) ?? '') ? withFoils([c]) : withPrints([c], finder));
   const every = useMemo(
     () => listed.flatMap(printsOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, prizes, asLang, db, found],
+    [listed, finder, asLang, db, found],
   );
   // The stamped prints sit beside their card, but an expansion is complete without them.
   const ofSet = every.filter((c) => !c.origin || !c.stamp || isPatternStamp(c.stamp) || !!prizeNumber(openSet?.id ?? ''));
@@ -717,7 +721,7 @@ export function ExploreScreen() {
     if (order === 'default') return kept;
     const by: Record<Exclude<Order, 'default'>, (a: Card, b: Card) => number> = {
       owned: (a, b) => Number(has(b)) - Number(has(a)),
-      name: (a, b) => localName(a).localeCompare(localName(b), 'pt') || numberOf(a) - numberOf(b),
+      name: (a, b) => byText(localName(a), localName(b)) || numberOf(a) - numberOf(b),
       number: (a, b) => numberOf(a) - numberOf(b) || a.setId.localeCompare(b.setId),
     };
     // Array.prototype.sort is stable, so cards that tie keep the order they came in.
@@ -754,7 +758,9 @@ export function ExploreScreen() {
   // The card page can go on to the next card of what is listed here.
   const around = cells.map((c) => c.id);
   const haveCount = ofSet.filter(has).length;
-  const inSet = !!openSet && !query.trim();
+  // The cards of the list whatever their print, which is what an expansion says it has.
+  const setCards = new Set(ofSet.map((c) => baseId(c.id))).size;
+  const cellCount = cells.length === 1 ? '1 carta' : `${cells.length} ${inSet && !grouped && every.length > setCards ? 'versões' : 'cartas'}`;
   const browsing = !query.trim() && !openSet && (!active || bySet);
   const chosen = activeCardFilters(f);
   const dbLabel = (CARD_DBS.find((d) => d.id === db)?.label ?? '').toLowerCase();
@@ -939,7 +945,7 @@ export function ExploreScreen() {
   // Building a deck, the top is only what narrows the search: the rest of the screen is for the cards
   // that can go in and for the deck itself.
   const kind = kindOf(filters);
-  const countText = loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`;
+  const countText = loading ? 'Buscando…' : cellCount;
   const setTitle = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : '';
   const extras = chosen.filter((c) => (trayOpen ? c.key !== 'std' : !(c.key === 'std' || c.key.startsWith('t:') || (kind && /^(c|tr|e):/.test(c.key)))));
   const kindRow = (
@@ -1056,7 +1062,22 @@ export function ExploreScreen() {
           {browsing ? null : <Muted>{countText}</Muted>}
         </View>
       )}
-      {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
+      {inSet && !loading && ofSet.length ? (
+        <View style={{ gap: 2 }}>
+          <ProgressBar value={haveCount} total={ofSet.length} what={ofSet.length > setCards ? 'versões' : undefined} />
+          {every.length > setCards ? (
+            <Muted style={{ fontSize: 12 }}>
+              {[
+                count(setCards, 'carta', 'cartas'),
+                ofSet.length > setCards ? `${ofSet.length} versões com foil e reverse` : '',
+                every.length > ofSet.length ? `${every.length - ofSet.length} com selo, fora desta conta` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Muted>
+          ) : null}
+        </View>
+      ) : null}
       {db === 'en' ? (
         // Before anything is asked for, the types are places to walk into; after that, one row of buttons.
         browsing && !picker && !openSerie ? <TypeScenes onPick={(t) => setFilters({ ...filters, types: [t] })} /> : <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />

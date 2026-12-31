@@ -23,13 +23,16 @@ const sets = [
 // Classic Collection cards keep the numbers of their original prints in the database.
 const classic = [['4', 'Charizard'], ['19', 'Dark Tyranitar'], ['99', 'Darkrai & Cresselia LEGEND'], ['100', 'Darkrai & Cresselia LEGEND']].map(([n, name]) => ({ id: `me03c-${n}`, localId: n, name }));
 const names = ['Inkay', 'Mega Malamar ex', 'Sableye', 'Umbreon', 'Ultra Ball', 'Boss\'s Orders', 'Darkness Energy', 'Murkrow', 'Honchkrow', 'Absol', 'Zorua', 'Zoroark', 'Deino', 'Hydreigon'];
-const pt = { 'Mega Evolution': 'Megaevolução', "Boss's Orders": 'Ordens do Chefe', 'Darkness Energy': 'Energia de Escuridão' };
+const pt = { "Colress's Tenacity": 'Tenacidade do Colress', 'Mega Evolution': 'Megaevolução', "Boss's Orders": 'Ordens do Chefe', 'Darkness Energy': 'Energia de Escuridão' };
 // An expansion out of Standard, answered from the step that needs it on: one card reprinted since, one never.
-const oldCards = [{ id: 'swsh1-001', localId: '001', name: 'Dubwool' }, { id: 'swsh1-062', localId: '062', name: 'Sableye' }];
-const setCards = (id) => id === 'swsh1' ? oldCards : id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
+const oldCards = [{ id: 'swsh1-001', localId: '001', name: 'Dubwool' }, { id: 'swsh1-062', localId: '062', name: 'Sableye' }, { id: 'swsh1-065', localId: '065', name: "Boss's Orders" }];
+// The card whose league print the app knows, answered from the step that looks for it on.
+const fable = [{ id: 'sv06.5-057', localId: '057', name: "Colress's Tenacity" }];
+const setCards = (id) => id === 'swsh1' ? oldCards : id === 'sv06.5' ? fable : id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
 const detail = (id) => {
   const [sid, num] = id.split('-');
-  if (sid === 'swsh1') return { ...detail('me01-062'), id, localId: num, name: oldCards.find((c) => c.id === id)?.name, regulationMark: 'D', set: { id: sid, name: 'Sword & Shield' } };
+  if (sid === 'swsh1') return { ...detail(num === '065' ? 'me01-065' : 'me01-062'), id, localId: num, name: oldCards.find((c) => c.id === id)?.name, regulationMark: 'D', set: { id: sid, name: 'Sword & Shield' } };
+  if (sid === 'sv06.5') return { ...detail('me01-065'), id, localId: num, name: fable[0].name, rarity: 'Uncommon', regulationMark: 'H', set: { id: sid, name: 'Shrouded Fable' } };
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
   return { id, localId: num, name: sid === 'M6a' ? 'メタモン' : (sid === 'me03c' && classic.find((c) => c.id === id)?.name) || (names[i] ?? 'Card'), category: i === 4 || i === 5 ? 'Trainer' : i === 6 ? 'Energy' : 'Pokemon', rarity: sid === 'me05' && i === 9 ? 'Double rare' : i === 2 ? 'Common' : undefined, regulationMark: i % 3 === 0 ? 'H' : 'J', types: [i === 13 ? 'Dragon' : 'Darkness'], dexId: [600 + i], hp: i === 13 ? 160 : 70, abilities: i === 3 ? [{ type: 'Ability', name: 'Dark Shade', effect: 'Test.' }] : undefined, trainerType: i === 4 ? 'Item' : i === 5 ? 'Supporter' : undefined, energyType: i === 6 ? 'Normal' : undefined, variants: sid === 'me05' && i === 2 ? { normal: true, holo: false, reverse: true } : i === 1 ? { normal: false, holo: true, reverse: false } : { normal: true, holo: false, reverse: false }, stage: i === 13 ? 'Stage2' : i === 1 || i === 8 || i === 11 ? 'Stage1' : 'Basic', illustrator: 'Test', attacks: [{ cost: [i === 13 ? 'Psychic' : 'Darkness', 'Colorless'], name: 'Night Slash', damage: 60, effect: 'Switch this Pokémon with 1 of your Benched Pokémon.' }], weaknesses: [{ type: i === 13 ? 'Fighting' : 'Grass', value: '×2' }], retreat: i === 13 ? 3 : i === 3 ? undefined : 1, set: { id: sid, name: s?.name ?? 'Set JA' }, pricing: { cardmarket: { unit: 'EUR', trend: 1.23, low: 0.5 }, tcgplayer: { unit: 'USD', normal: { marketPrice: 2.5 } } } };
@@ -37,6 +40,8 @@ const detail = (id) => {
 
 // The list of series is only answered from the step that checks it on: until then the expansions come in one list.
 let seriesOn = false;
+// A name the card database does not answer for, as when the internet drops in the middle of an import.
+let dropped = '';
 const browser = await chromium.launch();
 const T = 6000;
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: process.argv[2] ?? 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -68,6 +73,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
     else if (p.startsWith('/cards/')) { const d = detail(p.split('/')[2]); body = { ...d, name: pt[d.name] ?? d.name, stage: 'Básico', attacks: [{ cost: ['Escuridão', 'Incolor'], name: 'Corte Noturno', damage: 60, effect: 'Troque este Pokémon por 1 dos seus Pokémon no Banco.' }] }; }
     return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', body: JSON.stringify(body ?? {}) });
   }
+  if (dropped && decodeURIComponent(u.search).includes(`like:${dropped}`)) return route.abort();
   const asian = !u.pathname.startsWith('/v2/en');
   const p = u.pathname.replace(/^\/v2\/[a-z-]+/, '');
   let body;
@@ -78,7 +84,7 @@ await page.route('https://api.tcgdex.net/**', (route) => {
   else if (p === '/cards' && lang === 'zh-cn') body = [];
   else if (p === '/series') body = seriesOn && !asian ? [{ id: 'me', name: 'Mega Evolution' }, { id: 'cel', name: 'Celebrations' }] : undefined;
   else if (p.startsWith('/series/')) body = { sets: seriesOn ? sets.filter((x) => (p.endsWith('/me') ? ['me01', 'me05'] : p.endsWith('/cel') ? ['me03c'] : []).includes(x.id)) : [] };
-  else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : id === 'swsh1' ? 'SSH' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
+  else if (p.startsWith('/sets/')) { const id = p.split('/')[2]; const s = sets.find((x) => x.id === id); body = { ...s, releaseDate: '2026-11-06', abbreviation: { official: id === 'me05' ? 'DLR' : id === 'swsh1' ? 'SSH' : id === 'sv06.5' ? 'SFA' : 'MEG' }, serie: { id: 'me', name: 'Mega Evolution' }, cards: setCards(id) }; }
   else if (p === '/cards') {
     // The filters of the database: a contains test without capitals, `|` between the values that will do.
     const any = (k) => { const v = (u.searchParams.get(k) ?? '').replace(/^(like|eq):/, '').toLowerCase(); return v ? v.split('|') : null; };
@@ -190,10 +196,10 @@ await step('05a-next-card', async () => {
   await page.getByText('Cotação', { exact: true }).waitFor({ state: 'detached' });
 });
 await step('04d-collection-view', async () => {
-  // A list, then five in a row, then the three it starts with; the choice outlives the screen.
+  // A list, then four in a row, then the three it starts with; the choice outlives the screen.
   await cardsAs('Ver em lista'); await page.getByLabel('Atalhos de Ultra Ball').filter({ visible: true }).waitFor(); await shot('04d-list');
   await page.getByLabel('Atalhos de Ultra Ball').filter({ visible: true }).click(); await seen('Abrir a carta').waitFor(); await tapSeen('Fechar'); await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
-  await cardsAs('5 cartas por linha'); await shot('04d-five');
+  await cardsAs('4 cartas por linha'); await shot('04d-four');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção');
   const five = await seen('Ultra Ball').boundingBox(); if (five.width > 80) throw new Error('five in a row should be kept');
   await cardsAs('3 cartas por linha');
@@ -915,7 +921,7 @@ await step('21-quote-all', async () => {
   await seen('Cotar as que faltam').waitFor(); await seen(`Carta 1 de ${all - had}`).waitFor(); await shot('21-quoting');
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
-  await seen('A tela do celular fica ligada enquanto a cotação roda', false).waitFor();
+  await seen('Pode usar o resto do app, minimizar ou bloquear a tela', false).waitFor();
   await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
@@ -948,6 +954,38 @@ await step('21b-quote-old', async () => {
   await tapSeen('Preço com mais de 7 dias'); await seen('Tudo cotado').waitFor();
   await tapSeen('Lista de desejos'); await seen('Cotar a lista de desejos').waitFor();
   await tapSeen('Faltantes dos decks'); await seen('Cotar faltantes dos decks').waitFor(); await shot('21b-decks');
+});
+await step('21c-quote-alone', async () => {
+  // The app quotes by itself a while after it opens, on any screen, with the service that keeps it going.
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1'));
+    for (const q of Object.values(raw.state.liga)) if (q.auto) q.at = Date.now() - 9 * 86400000;
+    raw.state.autoAt = 0; raw.state.tried = {};
+    localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw));
+    localStorage.setItem('smoke-auto', '1'); localStorage.setItem('smoke-block', '1');
+  });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Cotação automática').waitFor({ timeout: 15000 }); await shot('21c-told');
+  // Closed without an answer: nothing is quoted, and it asks again when the next run is due.
+  await page.keyboard.press('Escape'); await seen('Cotação automática').waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  if (await page.evaluate(() => globalThis.__BEHIND__?.held)) throw new Error('quoted without an answer');
+  await page.evaluate(() => { const raw = JSON.parse(localStorage.getItem('pokedeck-quotes-v1')); raw.state.autoAt = 0; localStorage.setItem('pokedeck-quotes-v1', JSON.stringify(raw)); });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await seen('Cotação automática').waitFor({ timeout: 15000 }); await tapSeen('Pode cotar');
+  await page.waitForFunction(() => globalThis.__BEHIND__?.held === true);
+  // The store asks for its check: the run stops, lets the service go, and the home screen leads to it.
+  await seen('Verificar na Liga').waitFor({ timeout: 25000 }); await shot('21c-check');
+  await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
+  // Tapping the notice opens the page of the card; past the check, the run goes on by itself.
+  await page.evaluate(() => { localStorage.removeItem('smoke-block'); globalThis.__BEHIND__.tap(Object.keys(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga)[0]); });
+  await seen('Cotar na Liga').waitFor(); await page.waitForFunction(() => globalThis.__BEHIND__.held === true, undefined, { timeout: 15000 });
+  await page.getByLabel('Voltar').filter({ visible: true }).last().click();
+  await seen(/^Cotando \d+ de \d+$/).waitFor(); await shot('21c-home');
+  await seen(/^Cotando \d+ de \d+$/).click(); await seen('Pausar').waitFor(); await shot('21c-run');
+  await tapSeen('Pausar'); await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
+  await page.evaluate(() => localStorage.removeItem('smoke-auto'));
 });
 await step('22-series', async () => {
   // The expansions come grouped: a list of series, and each series opens its expansions.
@@ -1274,8 +1312,8 @@ await step('31-finishes', async () => {
   if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await tapSeen('Delta Reign'); await seen('Sableye').waitFor();
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
-  await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints of the cards are beside them too: Umbreon, Sableye and the two of Absol.
-  await seen('19 cartas').waitFor(); await seen('Prize Pack 8 · Foil').waitFor();
+  await seen('Reverse foil').waitFor({ timeout: 10000 }); // The Prize Pack prints have expansions of their own, so this one leaves them out.
+  await seen('15 versões').waitFor(); if (await seen('Prize Pack', false).count()) throw new Error('Prize Pack inside the expansion');
   await shot('31-reverse-tile');
   // Marking fast: a tap on the reverse foil counts that print.
   await tapSeen('Marcar rápido'); await seen('Reverse foil').click(); await seen('Sableye: 1 na coleção').waitFor();
@@ -1391,7 +1429,7 @@ await step('34-prize-packs', async () => {
   if (await seen('Séries').count()) { await seen('Play! Pokémon Prize Pack').waitFor({ timeout: 10000 }); await shot('34-prize-serie'); await tapSeen('Play! Pokémon Prize Pack'); }
   await seen('Prize Pack 8').waitFor({ timeout: 10000 });
   await tapSeen('Prize Pack 9'); await seen('Absol').first().waitFor({ timeout: 10000 });
-  await seen('3 cartas').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
+  await seen('3 versões').waitFor(); await seen('Prize Pack 9 · Foil').waitFor();
   await shot('34-prize-cards');
   await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: 1 na coleção').waitFor();
   await tapSeen('✓ Marcando rápido');
@@ -1726,7 +1764,7 @@ await step('49-standard-deck', async () => {
     await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(what); await tap('Procurar cartas');
     await page.getByText('encontrada', { exact: false }).first().waitFor({ timeout: 10000 });
   };
-  await open('2 Sableye SSH 62'); await tapSeen('Na coleção'); await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await open("2 Sableye SSH 62\n3 Boss's Orders SSH 65"); await tapSeen('Na coleção'); await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await open('# Deck: Rotação\n1 Ultra Ball DLR 64'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor(); await tapSeen('Adicionar cartas');
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   const input = page.getByPlaceholder('Carta, expansão', { exact: false }).filter({ visible: true }).last();
@@ -1734,6 +1772,9 @@ await step('49-standard-deck', async () => {
   await count(1);
   await input.fill('Dubwool'); await seen('Nenhuma carta válida no Standard').waitFor(); await shot('49-none-legal');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor(); await shot('49-out');
+  // An old Trainer the person has is the print shown, though the format has newer ones.
+  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await seen('Coleção 3', false).waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
+  await input.fill('SSH 1'); await seen('Fora do Standard').waitFor();
   await tapSeen('Mostrar mesmo assim'); await seen('SSH 001', false).waitFor();
   await tapSeen('Standard'); await seen('Fora do Standard').waitFor();
   await input.fill('SSH 62'); await seen('SSH 062', false).waitFor();
@@ -1797,7 +1838,21 @@ await step('50-deck-prints', async () => {
   await page.getByLabel('Umbreon no deck').filter({ visible: true }).first().click(); await tapSeen('Trocar por outra versão');
   const print = page.getByLabel('Umbreon DLR 063 Prize Pack 8 · Foil', { exact: true }).filter({ visible: true }).last();
   await print.waitFor({ timeout: 10000 }); await shot('50-deck-picker'); await print.click(); await seen('4x').waitFor();
-  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]); await shot('50-deck-chosen');
+  await is([{ cardId: 'me05-063', qty: 4, prints: { 'me05-063~pp8f': 4 } }]);
+  // A Trainer whose card was never read, only its print, still goes to its own section of the list.
+  // The saved data is changed from an empty page, where the app does not write over it.
+  await page.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p>blank</p>' })); await page.goto('http://localhost:8099/blank.html');
+  await page.evaluate(() => {
+    const key = 'pokedeck-store-v1'; const saved = JSON.parse(localStorage.getItem(key)); const { cards, decks } = saved.state;
+    const { category, trainerType, detailed, ...brief } = cards['me05-064']; cards['me05-064'] = brief;
+    cards['me05-064~pp9'] = { ...brief, id: 'me05-064~pp9', origin: 'me05-064', stamp: 'Prize Pack Series Nine' };
+    decks.push({ id: 'live', name: 'Seções', cards: [{ cardId: 'me05-064', qty: 1, prints: { 'me05-064~pp9': 1 } }], createdAt: 1, updatedAt: Date.now() });
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Decks' }).click();
+  await seen('formato Standard', false).waitFor(); await page.waitForTimeout(500); await tapSeen('Seções'); await tapSeen('Exportar ou compartilhar'); await tapSeen('Copiar para o TCG Live'); await seen('Lista copiada. Cole em Importar no TCG Live.').waitFor();
+  const sections = await page.evaluate(() => navigator.clipboard.readText());
+  if (!/^Trainer: 1\n1 Ultra Ball/m.test(sections) || /Pokémon:/.test(sections)) throw new Error('sections: ' + sections); await shot('50-deck-chosen');
 });
 
 await step('51-trade-binder', async () => {
@@ -1831,7 +1886,48 @@ await step('51-trade-binder', async () => {
   if (!(sent.indexOf('Zorua') >= 0 && sent.indexOf('Zorua') < sent.indexOf('Zoroark'))) throw new Error('the list is not in the order of the binder: ' + sent);
 });
 
-await step('52-whats-new-once', async () => {
+await step('52-league-print', async () => {
+  // The league print of Colress's Tenacity: found by its name and in its expansion, and marked from there.
+  sets.unshift({ id: 'sv06.5', name: 'Shrouded Fable', cardCount: { total: 99, official: 64 } });
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('tcgdex')) localStorage.removeItem(k); });
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Buscar' }).click();
+  const field = page.getByPlaceholder('Carta, expansão ou código').filter({ visible: true }).last();
+  // Grouped, the print is behind the card with the others; loose, it is in the list by itself.
+  await field.fill('Colress'); await seen('SFA 057', false).waitFor({ timeout: 10000 });
+  const group = page.getByLabel('Agrupar as versões da mesma carta', { exact: true }).filter({ visible: true }).last();
+  const loose = page.getByLabel('Mostrar cada versão solta', { exact: true }).filter({ visible: true }).last();
+  if (await group.count()) await group.click();
+  await seen('3 versões').click(); await seen('Play! Pokémon · Reverse foil').waitFor(); await shot('52-league-sheet'); await page.keyboard.press('Escape');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.getByRole('tab', { name: 'Buscar' }).click();
+  await field.fill('Colress'); await loose.click();
+  for (const words of ['Colress', 'Tenacidade do Colress', 'SFA 57']) {
+    await field.fill(words); await shot('52-search-' + words.replace(/ /g, '-')); await seen('Play! Pokémon · Reverse foil').waitFor({ timeout: 10000 });
+  }
+  await shot('52-league-search');
+  await seen('Play! Pokémon · Reverse foil').click(); await seen('Selo Play! Pokémon · Reverse foil').waitFor(); await shot('52-league-card');
+  await page.getByLabel('toque para abrir a expansão', { exact: false }).or(page.getByLabel('Abrir a expansão Shrouded Fable')).filter({ visible: true }).last().click();
+  // Open, the expansion still has it, and a tap marks it.
+  await seen('Play! Pokémon · Reverse foil').waitFor({ timeout: 10000 }); await seen('1 com selo, fora desta conta', false).waitFor(); await shot('52-league-expansion');
+  await tapSeen('Marcar rápido'); await seen('Play! Pokémon · Reverse foil').click(); await seen('Tenacidade do Colress: 1 na coleção', false).waitFor();
+  await page.waitForTimeout(1200);
+  const owned = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.owned).filter((o) => o.cardId.startsWith('sv06.5')).map((o) => `${o.qty} ${o.cardId} ${o.lang}`).join());
+  if (owned !== '1 sv06.5-057~playpokmonr PT') throw new Error('league print marked: ' + owned);
+});
+
+await step('90-import-no-answer', async () => {
+  // A card the internet failed for is not "not found": it is asked again, by itself and then by the button.
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+  await page.getByText('Importar lista', { exact: true }).last().click();
+  await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill('1 Zoroark\n1 Murkrow DLR 67\n1 Naoexiste');
+  dropped = 'Zoroark';
+  await tap('Procurar cartas'); await seen('A internet falhou ao procurar:').waitFor({ timeout: 15000 });
+  await seen('1 de 3 encontradas').waitFor(); await seen('Não encontrei:').waitFor(); await shot('90-no-answer');
+  dropped = '';
+  await tapSeen('Tentar de novo'); await seen('2 de 3 encontradas').waitFor({ timeout: 10000 });
+  if (await page.getByText('A internet falhou', { exact: false }).filter({ visible: true }).count()) throw new Error('the notice should be gone');
+});
+
+await step('54-whats-new-once', async () => {
   // Leaving with the back button counts as having read it.
   const seenV3 = (value) => page.evaluate((v) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); if (v !== undefined) s.state.settings.seenV3 = v; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); return s.state.settings.seenV3; }, value);
   await seenV3(false);
@@ -1842,13 +1938,17 @@ await step('52-whats-new-once', async () => {
   if (await seen('O que mudou').count()) throw new Error('shown again');
 });
 
-await step('53-share-whole-collection', async () => {
-  // The whole collection is what the person has, not what they look for.
+await step('55-share-whole-collection', async () => {
+  // The whole collection is what the person has: a card only on the wish list is not offered, and the menu says how many go.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); const one = Object.values(s.state.cards)[0];
+    s.state.cards['me05-999'] = { ...one, id: 'me05-999', number: '999', name: 'So Desejo' }; s.state.states['me05-999'] = { want: 1, lists: [], addedAt: 1 };
+    localStorage.setItem('pokedeck-store-v1', JSON.stringify(s));
+  });
   await page.goto('http://localhost:8099/collection'); await seen('Enviar').click(); await page.waitForTimeout(500);
-  await seen('Enviar todas', false).or(seen('Imagem e mensagem para o WhatsApp')).first().waitFor();
-  if (!(await seen('Imagem e mensagem para o WhatsApp').count())) await seen('Enviar todas', false).click();
-  await tapSeen('Imagem e mensagem para o WhatsApp'); await seen('TENHO').waitFor();
+  await page.getByText(/^Imagem e mensagem das \d+ na coleção$/).filter({ visible: true }).last().click(); await seen('TENHO').waitFor();
   if (await seen('PROCURO').count()) throw new Error('the image asks for cards the person has');
+  if (await seen('So Desejo').count()) throw new Error('a card on the wish list is offered');
 });
 
 await step('60-binder-drag', async () => {

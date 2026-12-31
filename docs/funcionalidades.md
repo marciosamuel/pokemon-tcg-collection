@@ -35,7 +35,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Linha de tipos para filtrar com um toque.
 - Ordenar e filtrar: idioma da cópia, expansão, marca de regulação, e os filtros de carta da seção 5.
 - Agrupar por expansão, com progresso de cada uma.
-- Lista, ou grade de 2 a 5 cartas por linha (3.0.0, `ViewOptions.tsx`). Os filtros ligados aparecem embaixo da busca, cada um com o seu X, e "Limpar" tira todos.
+- Lista, ou grade de 2 a 4 cartas por linha (3.0.0, `ViewOptions.tsx`). Os filtros ligados aparecem embaixo da busca, cada um com o seu X, e "Limpar" tira todos.
 - Coleção por expansão (1.51.0): ver todas as cartas ou a lista das expansões de onde elas vêm, cada expansão abrindo as suas cartas.
 - Preço da cotação na miniatura; marcadores de Coleção, Troca e Desejos sobre a carta; energia básica normal aparece como "∞".
 - Cada filtro (Na coleção, Lista de desejos, Troca e venda) mostra quantas cartas diferentes tem (2.1.0).
@@ -70,7 +70,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
 
 - Tipos como cenários na entrada da busca, um toque para ver os Pokémon do tipo (3.0.0, `TypeScenes.tsx`).
-- Cartas em lista ou em grade de 2 a 5 por linha; expansões em lista ou em grade (3.0.0).
+- Cartas em lista ou em grade de 2 a 4 por linha; expansões em lista ou em grade (3.0.0).
 
 ## 6. Escanear (`ScanScreen`, `scan.ts`)
 
@@ -121,6 +121,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Arquivo de fichário ou de deck com tudo: nome, bolsos, páginas e títulos, cor, capa, modelo, shield, deckbox, montado ou não. O formato está no `README.md`.
 - Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Na coleção, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
 - Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.
+- Falha de internet não conta como carta que não existe: a linha é procurada de novo duas vezes e, se continuar sem resposta, aparece à parte com "Tentar de novo" (`NoAnswerError` em `tcgdex.ts`).
 - Em fichário existente: substituir pelo arquivo ou acrescentar no fim.
 
 ## 10. Compartilhar (`ShareScreen`)
@@ -146,6 +147,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - O app abre a página da carta na Liga Pokémon dentro dele e lê os preços: por estado e por acabamento, com mínimo, médio e máximo.
 - Cotar em fila: cartas da coleção sem preço, cotações com mais de 7 dias, Lista de desejos ou faltantes dos decks, uma após a outra, com a tela ligada e pausa quando o aparelho bloqueia.
 - Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
+- Cotação automática (2.11.0): até 60 cartas por vez, a cada 12 horas, com o app aberto, minimizado ou com a tela bloqueada (serviço em primeiro plano com notificação). Fechado na lista de apps recentes, para. Notificação quando a Liga pede a verificação. Desliga em Ajustes.
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).

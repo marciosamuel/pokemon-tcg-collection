@@ -56,6 +56,12 @@ type QuoteState = {
    * app builds from the name and the numbering. Later readings of the price load this page instead.
    */
   pages: Record<string, string>;
+  /** When a card was last read without finding a price, so the app does not insist on it by itself. */
+  tried: Record<string, number>;
+  setTried: (cardId: string) => void;
+  /** When the app last finished quoting by itself. */
+  autoAt?: number;
+  setAutoAt: (at: number) => void;
   setPage: (cardId: string, url?: string) => void;
 };
 
@@ -89,6 +95,9 @@ export const useQuotes = create<QuoteState>()(
           return { prints };
         }),
       pages: {},
+      tried: {},
+      setTried: (cardId) => set((s) => ({ tried: { ...s.tried, [cardId]: Date.now() } })),
+      setAutoAt: (autoAt) => set({ autoAt }),
       setPage: (cardId, url) =>
         set((s) => {
           if (s.pages[cardId] === url) return s;
@@ -102,7 +111,7 @@ export const useQuotes = create<QuoteState>()(
       name: 'pokedeck-quotes-v1',
       storage: lazyStorage(),
       // Only the quotes are kept; what earlier versions stored about other stores is dropped.
-      partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds, pages: s.pages }),
+      partialize: (s) => ({ liga: s.liga, prints: s.prints, conds: s.conds, pages: s.pages, tried: s.tried, autoAt: s.autoAt }),
     },
   ),
 );

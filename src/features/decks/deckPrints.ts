@@ -145,3 +145,21 @@ export function printRows(line: DeckCard, owned: OwnedPrints, use: { avail: numb
   });
   return rows;
 }
+
+export type DeckLine = { card: Card; qty: number };
+
+/**
+ * The cards of a deck whatever their print. A card that was not read yet, and so has no kind, borrows
+ * what is known of a print of it: the deck screen reads the prints it shows.
+ */
+export function linesOf(deck: Pick<Deck, 'cards'>, cards: Record<string, Card>): DeckLine[] {
+  return deck.cards.flatMap((line) => {
+    const card = cards[line.cardId];
+    if (card?.category) return [{ card, qty: line.qty }];
+    const print = Object.keys(line.prints ?? {})
+      .map((id) => cards[id])
+      .find((c) => c?.category);
+    const known = print ? (print.origin ? plainPrint(print) : print) : card;
+    return known ? [{ card: known, qty: line.qty }] : [];
+  });
+}

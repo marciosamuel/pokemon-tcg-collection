@@ -11,7 +11,7 @@ import { Button, Muted, Screen, Title } from '../../ui/ui';
 const MOVES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'star', title: 'Marca nova', text: 'O mesmo Pokédeck com logo e ícone novos: um leque de cartas com uma Poké Bola na frente.' },
   { icon: 'image', title: 'Cada tipo é um lugar', text: 'Água é o mar, Planta é a floresta, Escuridão é a cidade à noite. O lugar vem da cor que você escolheu para a capa ou do tipo da carta principal.' },
-  { icon: 'grid', title: 'Você escolhe como ver as cartas', text: 'O botão da grade mostra as cartas em lista ou de 2 a 5 por linha, na Coleção, na Buscar, no deck, nos Faltantes e no Abrir booster.' },
+  { icon: 'grid', title: 'Você escolhe como ver as cartas', text: 'O botão da grade mostra as cartas em lista ou de 2 a 4 por linha, na Coleção, na Buscar, no deck, nos Faltantes e no Abrir booster.' },
   { icon: 'filter', title: 'Filtros iguais em toda tela', text: 'O que está ligado aparece embaixo da busca: toque num filtro para remover, ou em Limpar para remover todos.' },
   { icon: 'collection', title: 'Tocar e segurar são sempre iguais', text: 'Tocar abre. Segurar mostra os atalhos, que também estão nos três pontos de cada linha. No Marcar rápido e ao montar deck, tocar soma 1.' },
   { icon: 'plus', title: 'Contadores com − e +', text: 'Na página da carta e no Abrir booster, remover uma cópia agora é um botão. Antes era segurar.' },

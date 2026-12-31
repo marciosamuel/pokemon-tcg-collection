@@ -6,6 +6,7 @@ import { useStore } from '../../store';
 import { deep, EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../../ui/theme';
 import type { Accessory, Card } from '../../types';
 import { CoverBack } from '../../ui/Scene';
+import { CoverStatusBar } from '../../ui/CoverStatusBar';
 import { DEFAULT_COVER, onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
 import { cardCode } from '../../lib/format';
@@ -285,6 +286,7 @@ export function CoverHeader({
   title,
   subtitle,
   onBack,
+  gone,
   right,
   children,
   sleeve,
@@ -305,6 +307,8 @@ export function CoverHeader({
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  /** The page was scrolled past the cover, which is no longer behind the clock. */
+  gone?: boolean;
   right?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -326,6 +330,7 @@ export function CoverHeader({
         gap: 12,
       }}
     >
+      <CoverStatusBar ink={fg} gone={!!gone} />
       <CoverBack color={color} type={place} dim />
       <View style={{ position: 'absolute', right: art ? 12 : 22, top: insets.top + 18 }}>
         {art ?? <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />}
