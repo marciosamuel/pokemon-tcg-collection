@@ -7,6 +7,7 @@ import { useOpenings } from '../openings/store';
 import { useStore } from '../../store';
 import type { Card, Deck, Lang, UserList } from '../../types';
 import { exportTcgLive } from '../../lib/format';
+import { copiedNote, readDeckLines } from '../decks/deckLines';
 import { alert, menu, toast, type DialogAction } from '../../ui/Dialog';
 import { thud } from '../../ui/haptics';
 import { openCardActions } from './CardActions';
@@ -38,6 +39,12 @@ export function binderMenu(list: UserList, nav: Nav) {
       ? [
           { text: 'Adicionar cartas', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
           { text: 'Importar lista para ele', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: `list:${list.id}` }) },
+        ]
+      : []),
+    ...(list.kind === 'trade'
+      ? [
+          { text: 'Pôr cartas para troca ou venda', icon: 'plus' as const, onPress: () => nav.navigate('Search', { listId: list.id }) },
+          { text: 'Importar lista para troca', icon: 'download' as const, onPress: () => nav.navigate('Import', { target: 'trade' }) },
         ]
       : []),
     { text: 'Editar nome, bolsos e ordem', icon: 'edit', onPress: () => nav.navigate('ListEdit', { listId: list.id }) },
@@ -73,10 +80,9 @@ export function deckMenu(deck: Deck, nav: Nav) {
         text: 'Copiar para o TCG Live',
         icon: 'copy',
         onPress: async () => {
-          const cards = useStore.getState().cards;
-          const entries = deck.cards.flatMap((c) => (cards[c.cardId] ? [{ card: cards[c.cardId], qty: c.qty }] : []));
-          await Clipboard.setStringAsync(exportTcgLive(entries));
-          toast('Lista copiada. Cole em Importar no TCG Live.', true);
+          const { lines, unread } = await readDeckLines(deck);
+          await Clipboard.setStringAsync(exportTcgLive(lines));
+          toast(copiedNote(unread), true);
         },
       },
       {

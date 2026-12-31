@@ -14,7 +14,7 @@ import { Logo } from '../../ui/Logo';
 import { alert, toast } from '../../ui/Dialog';
 import { binderMenu, deckMenu } from '../cards/quickMenu';
 import { Body, Button, Empty, H2, Muted, ProgressBar, Screen, Title } from '../../ui/ui';
-import { binderLabel, useDeckNeeds, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../../hooks';
+import { binderLabel, binderProgress, useDeckNeeds, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../../hooks';
 import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
@@ -32,7 +32,7 @@ export function BinderTile({ list, width }: { list: UserList; width?: number }) 
   const nav = useNavigation();
   const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   const [owned, total] = useListProgress(list);
-  const kind = list.kind === 'master' ? 'Master set' : `${owned} de ${total}`;
+  const kind = list.kind === 'master' ? 'Master set' : binderProgress(list, owned, total);
   return (
     <CoverTile
       color={list.color || DEFAULT_COVER}
@@ -40,7 +40,7 @@ export function BinderTile({ list, width }: { list: UserList; width?: number }) 
       sleeve={list.sleeve?.color}
       title={list.name}
       meta={`${list.kind === 'master' && total ? `${owned} de ${total}` : kind} · ${list.binder?.name || binderLabel(list)}`}
-      progress={total ? owned / total : 0}
+      progress={total && list.kind !== 'trade' ? owned / total : 0}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}
       style={width ? { width } : undefined}
@@ -232,9 +232,9 @@ function BinderCard({ list, width }: { list: UserList; width: number }) {
       color={list.color || DEFAULT_COVER}
       art={<FeaturedCard card={cover} width={72} sleeve={list.sleeve?.color} />}
       title={list.name}
-      status={total ? `${owned} de ${total}` : 'Sem cartas'}
+      status={total ? binderProgress(list, owned, total) : 'Sem cartas'}
       progress={total ? owned / total : 0}
-      full={!!total && owned === total}
+      full={!!total && owned === total && list.kind !== 'trade'}
       width={width}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}

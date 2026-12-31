@@ -52,6 +52,8 @@ export function inDeck(deck: Pick<Deck, 'cards'>, cards: Record<string, Card>): 
 
 /** Tells whether a card belongs to a binder: put in it by hand, or part of the expansion of a master set. */
 export function inBinder(list: Pick<UserList, 'id' | 'kind' | 'setId'>, states: Record<string, CardState>): (card: Card) => boolean {
+  // Every card of a trade or sale list is in the trade binder: it would narrow nothing.
+  if (list.kind === 'trade') return () => false;
   if (list.kind === 'master' && list.setId) return (card) => card.setId === list.setId;
   return (card) => !!states[card.id]?.lists.includes(list.id) || (!!card.origin && !!states[card.origin]?.lists.includes(list.id));
 }

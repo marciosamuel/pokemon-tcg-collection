@@ -48,3 +48,10 @@ export function englishAccents(query: string): string | undefined {
   const out = query.replace(/poke/gi, (m) => `${m.slice(0, 3)}é`).replace(/flabebe/gi, (m) => `${m.slice(0, 4)}é${m[5]}é`);
   return out === query ? undefined : out;
 }
+
+/** A title as the name of a file, in letters any app and phone takes: "Ficha Mega Gallade ex" gives "ficha-mega-gallade-ex". */
+export const fileName = (title: string): string =>
+  fold(title)
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-|-$/g, '') || 'pokedeck';

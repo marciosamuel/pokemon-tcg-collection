@@ -64,6 +64,7 @@ import { VersionsButton, VersionsSheet } from '../cards/VersionsSheet';
 import { splitStandard, useStandard } from '../decks/legality';
 import { fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
+import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
@@ -93,6 +94,8 @@ export function ExploreScreen() {
   const slot = route.params?.slot;
   const tempFor = route.params?.tempFor;
   const picker = !!deckId || !!listId;
+  // The trade binder has no list of its own: a card goes into it by having a copy offered.
+  const toTrade = useStore((s) => !!listId && s.lists.find((l) => l.id === listId)?.kind === 'trade');
   const [query, setQuery] = useState(route.params?.initial ?? '');
   const [results, setResults] = useState<Card[]>([]);
   const [loading, setLoading] = useState(false);
@@ -180,7 +183,7 @@ export function ExploreScreen() {
   // The cards of an Asian database are checked one by one, by the mark each one has.
   const standardOnly = !!deckId && filters.standard;
   const asianStandard = standardOnly && db !== 'en';
-  const standard = useStandard(standardOnly, idx, !loading);
+  const standard = useStandard(standardOnly, idx, !loading, results);
   // A filter picked among the expansions asks for the cards it is about.
   const narrow = (next: CardFilters) => {
     setFilters(next);
@@ -649,6 +652,14 @@ export function ExploreScreen() {
       useStore.getState().arrangeList(listId, order);
       toast(`${localName(c)} no bolso`);
       nav.goBack();
+    } else if (listId && toTrade) {
+      keepPrint(c);
+      useStore.getState().upsertCards([c]);
+      // A copy at hand is the one offered; with none left, the card in the binder is one more in the collection.
+      const free = Object.values(useStore.getState().owned).find((o) => o.cardId === c.id && o.qty > o.trade);
+      const offered = (idx.get(c.id)?.trade ?? 0) + 1;
+      useStore.getState().addTrade(c.id, free?.lang ?? langOf(c) ?? defaultLang, 1);
+      toast(`${localName(c)}: ${offered} para troca${free ? '' : ', também em Tenho'}`);
     } else if (listId) {
       const on = !states[c.id]?.lists.includes(listId);
       useStore.getState().toggleList(c.id, listId, on);
@@ -741,6 +752,9 @@ export function ExploreScreen() {
   const around = cells.map((c) => c.id);
   const haveCount = ofSet.filter(has).length;
   const inSet = !!openSet && !query.trim();
+  // The cards of the list whatever their print, which is what an expansion says it has.
+  const setCards = new Set(ofSet.map((c) => baseId(c.id))).size;
+  const cellCount = cells.length === 1 ? '1 carta' : `${cells.length} ${inSet && !grouped && every.length > setCards ? 'versões' : 'cartas'}`;
   const browsing = !query.trim() && !openSet && (!active || bySet);
   const chosen = activeCardFilters(f);
   // The types are already lit in their own row.
@@ -970,7 +984,7 @@ export function ExploreScreen() {
       ) : (
         // The buttons go to a second line before they squeeze the count.
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Muted numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
+          <Muted numberOfLines={1} style={{ flexGrow: 1, flexShrink: 0 }}>{loading ? 'Buscando…' : cellCount}</Muted>
           {everywhere ? (
             <Chip
               compact
@@ -997,8 +1011,8 @@ export function ExploreScreen() {
           <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para ver a carta.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : toTrade ? 'Pôr para troca' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para ver a carta.' : toTrade ? 'Toque põe 1 cópia para troca. Segure para ver a carta.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -1033,13 +1047,28 @@ export function ExploreScreen() {
       {notes}
       {!browsing ? (
         <View style={{ gap: 10 }}>
-          {inSet && !loading && ofSet.length ? <ProgressBar value={haveCount} total={ofSet.length} /> : null}
+          {inSet && !loading && ofSet.length ? (
+            <View style={{ gap: 2 }}>
+              <ProgressBar value={haveCount} total={ofSet.length} what={ofSet.length > setCards ? 'versões' : undefined} />
+              {every.length > setCards ? (
+                <Muted style={{ fontSize: 12 }}>
+                  {[
+                    count(setCards, 'carta', 'cartas'),
+                    ofSet.length > setCards ? `${ofSet.length} versões com foil e reverse` : '',
+                    every.length > ofSet.length ? `${every.length - ofSet.length} com selo, fora desta conta` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Muted>
+              ) : null}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Chip label="Todas" active={own === 'all'} onPress={() => setOwn('all')} />
             <Chip label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn('have')} />
             <Chip label="Não tenho" color="pink" active={own === 'missing'} onPress={() => setOwn('missing')} />
             <View style={{ flex: 1 }} />
-            <Muted>{loading ? 'Buscando…' : cells.length === 1 ? '1 carta' : `${cells.length} cartas`}</Muted>
+            <Muted>{loading ? 'Buscando…' : cellCount}</Muted>
           </View>
           {shown.length > 1 || !picker ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -1,6 +1,6 @@
 // Checks of the search without accents.
 // Run: npx tsx scripts/text-test.ts
-import { accentedForms, englishAccents, fold, hasText } from '../src/lib/text';
+import { accentedForms, englishAccents, fileName, fold, hasText } from '../src/lib/text';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -12,6 +12,7 @@ const eq = (name: string, got: unknown, want: unknown) => {
 eq('accents and capitals fold away', fold('Poção de Energia DE ÁGUA'), 'pocao de energia de agua');
 eq('a folded text keeps its length', fold('Flabébé').length, 'Flabébé'.length);
 eq('a name written apart from its accents folds the same', fold('Poção'), 'pocao');
+eq('a title as the name of a file', [fileName('Lista de torneio Poção/ex!'), fileName('★')], ['lista-de-torneio-pocao-ex', 'pokedeck']);
 eq('found without the accent', [hasText('Energia de Água', 'agua'), hasText('Pokémon Catcher', 'POKEMON'), hasText('Ultra Ball', 'bóla'), hasText(undefined, 'a')], [true, true, false, false]);
 
 const names = ['Energia de Água', 'Energia de Água Básica', 'Poção', 'Ordens do Chefe', 'Bola Rápida', 'Água Borbulhante', 'Aguav Berry'];
