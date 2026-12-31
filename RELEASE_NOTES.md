@@ -1,12 +1,13 @@
-Pokédeck 2.5.1: consertos achados no teste em Android.
+Pokédeck 2.6.0: montar deck só com o que vale, e versões agrupadas.
 
-- Restaurar aceita também o arquivo .json de dentro do backup, e diz em português quando o arquivo não é um backup
-- Montar deck: o aviso com "Desfazer" fica acima do deck, sem cobrir o botão Pronto, e devolve todas as cópias que você tirou em seguida
-- Montar deck: buscar uma expansão pelo nome não diz mais "Nada com esses filtros"
-- Tema claro: a tela não escurece mais quando a carta abre da miniatura
-- O fundo dos quadros da página da carta vai até o fim, e os símbolos de energia do texto aparecem por extenso
+Montar deck no Standard
 
-Desempenho, medido com uma coleção de 1.500 cartas
+- Só aparecem cartas válidas na rotação atual, agora também quando você busca pelo código e quando procura por expansão
+- Carta fora da rotação diz "Fora do Standard", com um botão para mostrar mesmo assim
+- Impressão antiga que você tem continua valendo quando a carta foi reimpressa, e não aparece mais como "Fora do Standard" no deck, na lista de torneio e na página da carta
 
-- Somar uma cópia, pôr carta no deck e abrir expansões ficou bem mais leve: só a tela que você está vendo é refeita, e as outras se atualizam quando você volta a elas
-- O app abre lendo a coleção uma vez só, e não três
+Agrupadas ou Soltas
+
+- Na busca e ao montar deck, um botão junta as versões da mesma carta em uma só, com o número de versões embaixo
+- Toque em "versões" para ver todas e escolher qual usar. No deck, as cópias que já estavam lá trocam junto, com Desfazer
+- Montar deck começa agrupado, já na versão que você tem. A Buscar começa com cada versão solta. O app lembra a sua escolha
