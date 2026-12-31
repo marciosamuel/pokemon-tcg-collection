@@ -226,12 +226,21 @@ export function setIdFromCardId(cardId: string): string {
 }
 
 export const normNumber = (s: string) => s.trim().toUpperCase().replace(/^0+(?=\d)/, '');
-const normName = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/g, '');
+const normed = new Map<string, string>();
+/** Only letters and digits, without accents. Kept by name: comparing a deck with the collection asks for thousands of them. */
+const normName = (s: string): string => {
+  let out = normed.get(s);
+  if (out === undefined) {
+    out = s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+    if (normed.size > 20000) normed.clear();
+    normed.set(s, out);
+  }
+  return out;
+};
 
 let digitalSets: Set<string> | null = null;
 

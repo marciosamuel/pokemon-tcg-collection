@@ -1,6 +1,8 @@
-import { create } from 'zustand';
+import { createStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ShareItem } from '../navigation';
+import { once } from '../lib/once';
+import { useOnScreen } from './onScreen';
 import { lazyStorage } from './storage';
 import { addsNothing } from './cardMerge';
 import { isReady } from '../features/decks/deckState';
@@ -78,7 +80,7 @@ export const initialData = (): PersistedData => ({
   },
 });
 
-export const useStore = create<Store>()(
+const store = createStore<Store>()(
   persist(
     (set, get) => ({
       ...initialData(),
@@ -292,6 +294,9 @@ export const useStore = create<Store>()(
   ),
 );
 
+/** The collection, for components (a screen out of sight waits, see ./onScreen) and, by `getState`, for everything else. */
+export const useStore = Object.assign(<T>(selector: (s: Store) => T): T => useOnScreen(store, selector), store);
+
 /**
  * The cards worth writing to the phone: the ones the person has, wants, or put in a binder or a
  * deck. Every card that passed on the screen is in memory too, and writing them all made each
@@ -355,7 +360,7 @@ export function tradeCount(owned: Record<string, Owned>, cardId: string): number
 }
 
 /** Owned copies indexed by card id (sum across languages). */
-export function ownedIndex(owned: Record<string, Owned>): Map<string, { qty: number; trade: number; langs: Set<Lang> }> {
+export const ownedIndex = once((owned: Record<string, Owned>): Map<string, { qty: number; trade: number; langs: Set<Lang> }> => {
   const m = new Map<string, { qty: number; trade: number; langs: Set<Lang> }>();
   for (const o of Object.values(owned)) {
     const cur = m.get(o.cardId) ?? { qty: 0, trade: 0, langs: new Set<Lang>() };
@@ -365,4 +370,4 @@ export function ownedIndex(owned: Record<string, Owned>): Map<string, { qty: num
     m.set(o.cardId, cur);
   }
   return m;
-}
+});

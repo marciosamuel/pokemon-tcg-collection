@@ -44,6 +44,7 @@ export function lazyStorage<S>(prepare: (state: S) => S = (s) => s): PersistStor
   const text = (value: StorageValue<S>) => JSON.stringify({ ...value, state: prepare(value.state) });
   return {
     getItem: async (name) => {
+      if (slots) return (await slots.getValue(name)) as StorageValue<S> | null;
       const raw = await appStorage.getItem(name);
       return raw ? (JSON.parse(raw) as StorageValue<S>) : null;
     },
