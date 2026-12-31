@@ -28,8 +28,8 @@ import { FOIL_LABELS, extraFoils, foilCard, foilId, isPatternStamp, ligaFinish, 
 import { isReady } from '../decks/deckState';
 import { cardCode, categoryLabel, fmtBRL, fmtMoney, mypUrl, rarityLabel, stamp } from '../../lib/format';
 import { fillEmptyPrices } from '../collection/offers';
-import { anniversaryPrint } from './anniversary';
-import { ANNIVERSARY, restamp, stampedCard } from './stamps';
+import { knownStamps } from './knownStamps';
+import { ANNIVERSARY, LEAGUE, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
@@ -133,7 +133,7 @@ function TurnButton({ icon, label, color, onPress }: { icon: 'chevron' | 'chevro
 }
 
 // Stamps a card can come with, for the prints the app does not know by itself.
-const STAMPS = [ANNIVERSARY, 'Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', 'Play! Pokémon', 'Promo'];
+const STAMPS = [ANNIVERSARY, 'Prize Pack', 'Pré-lançamento', 'Staff', 'Pokémon Center', LEAGUE, 'Promo'];
 
 export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const p = usePalette();
@@ -298,9 +298,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     // A card printed in two reverse foils shows both; the second keeps the name of its pattern once a list gave it one.
     const second = secondReverse(card);
     const out = [...kinds.map((k) => allCards[foilId(card.id, k)] ?? foilCard(card, k)), ...(second ? [allCards[second.id] ?? second] : [])];
-    const anniversary = anniversaryPrint(card);
-    if (anniversary) out.push(anniversary);
-    out.push(...packs);
+    out.push(...knownStamps(card), ...packs);
     return [...out, ...stamped.filter((c) => !out.some((o) => o.id === c.id))];
   }, [card, allCards, stamped, packs]);
   const known = !!card && !card.origin && !card.db;

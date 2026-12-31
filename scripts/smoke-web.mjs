@@ -118,6 +118,7 @@ await page.route('https://bulbapedia.bulbagarden.net/**', (route) => {
 await page.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ date: '2026-12-11', base: 'USD', quote: 'BRL', rate: 5.5 }) }));
 await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tag_name: 'v1.0.0', assets: [] }) }));
 await page.route('https://assets.tcgdex.net/**', (r) => r.abort());
+await page.route('https://d1wx537rtdixyy.cloudfront.net/**', (r) => r.abort());
 await page.route('https://raw.githubusercontent.com/**', (r) => r.abort());
 await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**', (r) => r.abort());
 
