@@ -2,6 +2,7 @@ import type { QuoteScope } from './features/quotes/queue';
 import { router, useLocalSearchParams, useNavigation as useRouterNavigation, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { hasOrigin } from './ui/flight';
+import type { InsightTab } from './features/insights/InsightsScreen';
 import type { Condition, Finish, Lang, ViewKey } from './types';
 
 export type ShareKind = 'want' | 'trade' | 'sell' | 'have';
@@ -47,6 +48,8 @@ export type RootStackParamList = {
   Openings: undefined;
   /** One opening, where the cards that came out are marked. */
   Opening: { openingId: string };
+  /** The charts: value, money, tournaments and cards. */
+  Insights: { tab?: InsightTab } | undefined;
 };
 
 export type TabParamList = {
@@ -87,6 +90,7 @@ const PATHS: Record<RouteName, string> = {
   QuoteAll: '/quote-all',
   Openings: '/openings',
   Opening: '/opening',
+  Insights: '/insights',
 };
 
 const TABS: readonly RouteName[] = ['Home', 'Collection', 'Explore', 'Decks', 'Lists'];
