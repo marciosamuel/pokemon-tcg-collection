@@ -18,6 +18,12 @@ export const LEAGUE = 'Play! Pokémon';
 /** The stamps lists name in more than one way, under the one name the app keeps. */
 export const stampName = (series: string): string => (/^(pok[eé]mon )?(30 anos|30th( (anniversary|celebration|stamp(ed)?))?)$/i.test(series.trim()) ? ANNIVERSARY : series.trim());
 
+/**
+ * True when the picture of the card already shows its stamp: the cards of 30th Celebration carry the
+ * "30" in every print, so the picture of the expansion has it and the print without it does not exist.
+ */
+export const stampInPicture = (card: Partial<Pick<Card, 'setCode' | 'stamp'>>): boolean => card.setCode === '30C' && !!card.stamp && stampName(card.stamp) === ANNIVERSARY;
+
 /** "Prize Pack Series Nine" -> "pp9": the short mark of a series in a card id. */
 export function stampSlug(series: string): string {
   const word = series.trim().split(/\s+/).pop()?.toLowerCase() ?? '';

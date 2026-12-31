@@ -11,7 +11,7 @@ import type { Card } from '../../types';
 import { cardCode } from '../../lib/format';
 import { knownStamps } from './knownStamps';
 import { printLabel } from './finishes';
-import { stampedCard } from './stamps';
+import { stampInPicture, stampedCard } from './stamps';
 import { Icon } from '../../ui/Icon';
 import { Body, CardImage, Muted } from '../../ui/ui';
 
@@ -116,7 +116,7 @@ export function CardPlace({
   const stamped = [...knownStamps(plainCard).filter((c) => c.id !== card.id), ...packs];
   // Every other print, in one row: the card without the stamp, the other expansions, the stamped ones.
   const others: { id: string; card: Card; label: string; open: () => Card }[] = [
-    ...(card.origin ? [{ id: card.origin, card: plainCard, label: card.stamp ? `${cardCode(card)} sem selo` : `${cardCode(card)} normal`, open: () => plainCard }] : []),
+    ...(card.origin ? [{ id: card.origin, card: plainCard, label: card.stamp && !stampInPicture(card) ? `${cardCode(card)} sem selo` : `${cardCode(card)} normal`, open: () => plainCard }] : []),
     ...prints.map((c) => ({ id: c.id, card: c, label: cardCode(c), open: () => c })),
     ...stamped.map((c) => ({ id: c.id, card: c, label: printLabel(c)!, open: () => c })),
   ];

@@ -1,6 +1,4 @@
-Pokédeck 2.11.1: consertos na importação e na Coleção.
+Pokédeck 2.11.2: dois ajustes nas cartas com selo.
 
-- Importar lista tenta de novo quando a internet falha no meio da busca. Antes, uma falha rápida deixava a carta em "Não encontrei" e o bolso vago
-- Carta que ficou sem resposta aparece separada das que não existem, com o botão "Tentar de novo", que procura só essas
-- Carta de coleção antiga (XY, Fates Collide e outras) não é mais trocada por outra versão quando a internet falha
-- A Coleção não pula mais sozinha para baixo depois de abrir
+- As cartas da Celebração de 30 Anos não ganham mais um segundo selo por cima do que a figura já traz
+- Com uma expansão aberta, as cartas de Prize Pack não aparecem mais; elas continuam nas expansões Prize Pack e na busca por nome ou número
