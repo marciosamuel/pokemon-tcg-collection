@@ -1,6 +1,6 @@
-Pokédeck 2.6.0: o app começa a guardar o histórico de preços.
+Pokédeck 2.7.0: selo e brilho na própria carta.
 
-- Cada cotação da Liga passa a ficar guardada com a data, sem apagar a anterior
-- O valor total da coleção é anotado uma vez por dia em que o app é aberto
-- O histórico entra no backup e volta com ele
-- Ainda não há tela para isso: é o que os gráficos da próxima versão vão mostrar
+- O selo do Prize Pack e o de 30 anos aparecem como o símbolo de verdade, no lugar em que vêm na carta, em vez da etiqueta
+- Foil brilha na ilustração, reverse foil brilha em volta dela, e o foil do Prize Pack tem pontinhos na carta toda
+- Promos de Liga Pokémon com o logo atrás do texto: Colress's Tenacity SFA 057 e Pidgey 151 já aparecem ao lado da carta normal; as outras você marca em "+ Marcar uma com selo", Play! Pokémon
+- As cartas do Prize Pack 9 usam a imagem oficial da Pokémon, em português quando houver
