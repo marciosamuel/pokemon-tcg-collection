@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { refreshClassicCards } from '../data/tcgdex';
 import { useQuotes } from '../features/quotes/quotes';
+import { QuoteRunner } from '../features/quotes/QuoteRunner';
 import { alert, DialogHost, toast } from '../ui/Dialog';
 import { CardActionsHost } from '../features/cards/CardActions';
 import { useStore } from '../store';
@@ -96,6 +97,7 @@ export default function RootLayout() {
         }} />
       </Stack>
       <CardActionsHost />
+      <QuoteRunner />
       <DialogHost />
     </ThemeProvider>
   );

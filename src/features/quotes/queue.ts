@@ -46,3 +46,21 @@ export function quoteQueue(scope: QuoteScope, input: QueueInput): Card[] {
     .filter((c): c is Card => !!c && (scope === 'missing' ? !liga[c.id] : scope === 'old' ? old(c) : !liga[c.id] || old(c)))
     .sort((a, b) => (liga[a.id]?.at ?? 0) - (liga[b.id]?.at ?? 0) || (states[a.id]?.addedAt ?? 0) - (states[b.id]?.addedAt ?? 0));
 }
+
+/** How often the app quotes by itself, how many cards at a time, and how long it leaves alone a card that had no price. */
+export const AUTO_EVERY = 12 * 60 * 60 * 1000;
+export const AUTO_MANY = 60;
+const TRY_AGAIN = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The cards the app quotes by itself: the owned and the wanted ones it can read alone, first the ones
+ * with no quote, then the ones whose quote is old, from the most valuable down.
+ */
+export function autoQueue(input: QueueInput, tried: Record<string, number>): Card[] {
+  const { liga, now, alone } = input;
+  const all = [...quoteQueue('missing', input), ...quoteQueue('old', input), ...quoteQueue('want', input)];
+  return Array.from(new Set(all))
+    .filter((c) => alone(c) && !(now - (tried[c.id] ?? 0) < TRY_AGAIN))
+    .sort((a, b) => Number(!!liga[a.id]) - Number(!!liga[b.id]) || (liga[b.id]?.brl ?? 0) - (liga[a.id]?.brl ?? 0))
+    .slice(0, AUTO_MANY);
+}

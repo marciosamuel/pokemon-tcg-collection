@@ -1,5 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
-import { withGradleProperties } from 'expo/config-plugins';
+import { withAndroidManifest, withGradleProperties } from 'expo/config-plugins';
 import pkg from './package.json';
 
 // The app version drives both the GitHub release tag and the in-app updater.
@@ -23,12 +23,13 @@ const config: ExpoConfig = {
       foregroundImage: './assets/android-icon-foreground.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    permissions: ['android.permission.CAMERA', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.VIBRATE'],
+    permissions: ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.CAMERA', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.VIBRATE'],
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
   },
   // The web build only serves the screen check: one page, no server.
   web: { output: 'single' },
   plugins: [
+    'expo-notifications',
     'expo-router',
     'expo-image',
     'expo-font',
@@ -67,9 +68,20 @@ const config: ExpoConfig = {
 
 // AsyncStorage on Android is a database that refuses to grow past 6 MB unless told otherwise. It
 // holds the cache of the card searches, which passed that in a few days of use.
-export default withGradleProperties(config, (cfg) => {
+const sized = withGradleProperties(config, (cfg) => {
   const key = 'AsyncStorage_db_size_in_MB';
   cfg.modResults = cfg.modResults.filter((item) => !(item.type === 'property' && item.key === key));
   cfg.modResults.push({ type: 'property', key, value: '64' });
+  return cfg;
+});
+
+// The service that keeps the quotes going with the app minimized. Android 14 and later only run it
+// with its kind declared, which the library leaves to the app.
+export default withAndroidManifest(sized, (cfg) => {
+  const app = cfg.modResults.manifest.application?.[0];
+  if (!app) return cfg;
+  const name = 'com.asterinet.react.bgactions.RNBackgroundActionsTask';
+  app.service = (app.service ?? []).filter((s) => s.$['android:name'] !== name);
+  app.service.push({ $: { 'android:name': name, 'android:exported': 'false', 'android:foregroundServiceType': 'dataSync' } });
   return cfg;
 });

@@ -139,6 +139,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - O app abre a página da carta na Liga Pokémon dentro dele e lê os preços: por estado e por acabamento, com mínimo, médio e máximo.
 - Cotar em fila: cartas que tenho sem preço, cotações com mais de 7 dias, Quero ou faltantes dos decks, uma após a outra, com a tela ligada e pausa quando o aparelho bloqueia.
 - Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
+- Cotação automática (2.6.0): até 60 cartas por vez, a cada 12 horas, com o app aberto, minimizado ou com a tela bloqueada (serviço em primeiro plano com notificação). Fechado na lista de apps recentes, para. Notificação quando a Liga pede a verificação. Desliga em Ajustes.
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).

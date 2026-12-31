@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { isExact, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
 import { ligaEdition, readsAlone } from '../src/features/quotes/edition';
 import { finishSiblings, foilCard, ligaFinish } from '../src/features/cards/finishes';
-import { quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
+import { AUTO_MANY, autoQueue, quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -146,6 +146,13 @@ eq('queue: owned with no quote', queued('missing'), ['none']);
 eq('queue: old quotes, oldest first, a price picked by hand only with its page', queued('old'), ['older', 'linked', 'old']);
 eq('queue: wanted', queued('want'), ['want']);
 eq('queue: missing from the decks', queued('decks'), ['lack', 'old']);
+
+// What the app quotes by itself: no quote first, then the old ones from the most valuable down.
+const rich = { ...input, liga: { ...input.liga, old: { brl: 50, at: now - 8 * DAY, auto: true } } };
+eq('by itself: missing, then old by value', autoQueue(rich, {}).map((c) => c.id), ['none', 'want', 'old', 'older', 'linked']);
+eq('by itself: a card tried this week waits', autoQueue(rich, { none: now - DAY, want: now - 8 * DAY }).map((c) => c.id), ['want', 'old', 'older', 'linked']);
+const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`m${i}`, mk(`m${i}`)]));
+eq('by itself: a few at a time', autoQueue({ ...input, cards: many, owned: Object.fromEntries(Object.keys(many).map((id) => [id, own(id, 'PT')])) }, {}).length, AUTO_MANY);
 
 // The finishes that share a page.
 const common = mk('c', { rarity: 'Common' });
