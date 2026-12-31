@@ -1,6 +1,6 @@
 {
   "name": "pokedeck",
-  "version": "2.11.2",
+  "version": "2.11.3",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/space-grotesk": "^0.4.1",
