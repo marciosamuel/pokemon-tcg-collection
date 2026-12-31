@@ -1,3 +1,5 @@
-Pokédeck 3.1.1: relógio legível sobre as capas.
+Pokédeck 3.2.0: ícones no lugar das palavras.
 
-- No tema claro, o relógio e os ícones do celular só voltam a ficar escuros quando a capa do deck, do fichário, da carta ou do Início sai de trás deles
+- Coleção, desejos e troca têm cada um o seu ícone, igual no app todo: camadas, coração e setas
+- Sobre as cartas, nas listas e nos contadores fica só o ícone com o número, e a figura aparece mais
+- Na Coleção, os filtros dos três cabem na tela de uma vez. O que está ligado mostra também o nome

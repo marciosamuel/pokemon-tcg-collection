@@ -176,8 +176,8 @@ await step('04b-quick-menu', async () => {
 await step('04c-collection-quick-mark', async () => {
   // Quick marking in the collection: a tap adds one copy, and "Desfazer" takes it back.
   await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
-  await seen('Ultra Ball').click(); await seen('Ultra Ball: 5 na coleção').waitFor(); await seen('Coleção 5', false).waitFor();
-  await tapSeen('Desfazer'); await seen('Coleção 5', false).waitFor({ state: 'detached' });
+  await seen('Ultra Ball').click(); await seen('Ultra Ball: 5 na coleção').waitFor(); await page.getByLabel('Coleção 5', { exact: true }).filter({ visible: true }).first().waitFor();
+  await tapSeen('Desfazer'); await page.getByLabel('Coleção 5', { exact: true }).filter({ visible: true }).first().waitFor({ state: 'detached' });
   await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
 });
 await step('05a-next-card', async () => {
@@ -373,7 +373,7 @@ await step('09c-quick-mark', async () => {
   await tap('Marcar rápido');
   await page.getByText('Toque soma 1 na coleção. Segure para os atalhos.').waitFor();
   await tapSeen('Deino'); await tapSeen('Deino');
-  await page.getByText('Coleção 2', { exact: true }).waitFor();
+  await page.getByLabel('Coleção 2', { exact: true }).filter({ visible: true }).first().waitFor();
   await tap('✓ Marcando rápido');
 });
 await step('09d-classic-collection', async () => {
@@ -1334,7 +1334,7 @@ await step('31-finishes', async () => {
   await tapSeen('Staff'); await seen('Staff: qual acabamento?').waitFor(); await tapSeen('Sem foil'); await label('Aumentar Staff').waitFor();
   await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').first().waitFor();
   // Basic Energy: nothing to count for the normal print, its foil is offered on its page.
-  await seen('Coleção ∞').waitFor(); await shot('31-energy-tile');
+  await page.getByLabel('Coleção ∞', { exact: true }).filter({ visible: true }).first().waitFor(); await shot('31-energy-tile');
   await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor();
   await label('Aumentar Foil').click(); await seen('Foil: 1 na coleção').waitFor(); await shot('31-energy-card');
   // The collection lists the reverse foil as a card of its own.
@@ -1773,7 +1773,7 @@ await step('49-standard-deck', async () => {
   await input.fill('Dubwool'); await seen('Nenhuma carta válida no Standard').waitFor(); await shot('49-none-legal');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor(); await shot('49-out');
   // An old Trainer the person has is the print shown, though the format has newer ones.
-  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await seen('Coleção 3', false).waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
+  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await page.getByLabel('Coleção 3', { exact: true }).filter({ visible: true }).first().waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor();
   await tapSeen('Mostrar mesmo assim'); await seen('SSH 001', false).waitFor();
   await tapSeen('Standard'); await seen('Fora do Standard').waitFor();

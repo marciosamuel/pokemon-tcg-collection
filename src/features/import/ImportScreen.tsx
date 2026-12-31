@@ -17,7 +17,7 @@ import { cardCode, count } from '../../lib/format';
 import { binderConfig, configSummary, deckConfig } from './listFile';
 import { parseList } from './parseList';
 import { resolveAll, unanswered, type Resolved } from './resolve';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 const EXAMPLE = `Pokémon: 7
 4 Inkay DLR 68
@@ -276,9 +276,9 @@ export function ImportScreen({ route, navigation }: StackProps<'Import'>) {
         <Card_>
           <H2>Para onde vai</H2>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label={TERMS.have} color="green" active={target === 'have'} onPress={() => setTarget('have')} />
-            <Chip label={TERMS.want} color="blue" active={target === 'want'} onPress={() => setTarget('want')} />
-            <Chip label="Troca" color="orange" active={target === 'trade'} onPress={() => setTarget('trade')} />
+            <Chip icon={MARKS.have} label={TERMS.have} color="green" active={target === 'have'} onPress={() => setTarget('have')} />
+            <Chip icon={MARKS.want} label={TERMS.want} color="blue" active={target === 'want'} onPress={() => setTarget('want')} />
+            <Chip icon={MARKS.trade} label="Troca" color="orange" active={target === 'trade'} onPress={() => setTarget('trade')} />
             {fromDeck ? <Chip label={`Deck ${fromDeck.name}`} color="yellow" active={target === `deck:${fromDeck.id}`} onPress={() => setTarget(`deck:${fromDeck.id}`)} /> : null}
             <Chip label="Novo deck" color="yellow" active={target === 'deck'} onPress={() => setTarget('deck')} />
             {lists.map((l) => (

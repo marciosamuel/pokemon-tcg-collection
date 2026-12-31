@@ -33,7 +33,7 @@ import { ensureDetails } from '../cards/details';
 import { listCsv, listDetailed, listLiga, listText, shareCsv, type ExportRow } from './exportList';
 import { count } from '../../lib/format';
 import { needsDetail, sortCards } from '../cards/sort';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 /** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
 type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
@@ -299,9 +299,9 @@ export function CollectionScreen() {
       <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip label="Todas" active={view === 'all'} onPress={() => setView('all')} />
-        <Chip label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
-        <Chip label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
-        <Chip label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
+        <Chip bare icon={MARKS.have} label={TERMS.have} color="green" count={counts.have} active={view === 'have'} onPress={() => setView('have')} />
+        <Chip bare icon={MARKS.want} label={TERMS.want} color="blue" count={counts.want} active={view === 'want'} onPress={() => setView('want')} />
+        <Chip bare icon={MARKS.trade} label="Troca e venda" color="orange" count={counts.trade} active={view === 'trade'} onPress={() => setView('trade')} />
         {/* The trade binder is the "Troca e venda" view itself. */}
         {lists.filter((l) => l.kind !== 'trade').map((l) => (
           <Chip

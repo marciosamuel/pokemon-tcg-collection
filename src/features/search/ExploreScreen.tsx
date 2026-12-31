@@ -69,7 +69,7 @@ import { splitStandard, useStandard } from '../decks/legality';
 import { databaseEnergyName } from '../../lib/energyNames';
 import { byText, fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
 
@@ -951,7 +951,7 @@ export function ExploreScreen() {
   const extras = chosen.filter((c) => (trayOpen ? c.key !== 'std' : !(c.key === 'std' || c.key.startsWith('t:') || (kind && /^(c|tr|e):/.test(c.key)))));
   const kindRow = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-      <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+      <Chip compact icon={MARKS.have} label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
       <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
       {KINDS.map((k) => (
         <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => narrow(toggleKind(filters, k.key))} />
@@ -1034,7 +1034,7 @@ export function ExploreScreen() {
             {/* What is switched on comes first: a tap takes one filter away, or all of them. */}
             <ActiveFilterChips items={chosen.map((c) => ({ key: c.key, label: c.label, dot: c.dot, onRemove: () => setFilters(c.without) }))} onClear={() => setFilters(noCardFilters)} />
             {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
-            <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+            <Chip compact icon={MARKS.have} label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
             <Chip compact label={TERMS.missing} color="pink" active={own === 'missing'} onPress={() => setOwn(own === 'missing' ? 'all' : 'missing')} />
             {shown.length > 1 ? orderChip : null}
             {shown.length > 1 ? groupChip : null}

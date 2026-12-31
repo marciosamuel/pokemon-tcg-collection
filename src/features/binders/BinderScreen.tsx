@@ -423,7 +423,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                 ...(temp
                   ? [
                       { text: `Ver a temporária: ${localName(temp.card)}`, icon: 'info' as const, onPress: () => navigation.navigate('Card', { cardId: temp.card.id }) },
-                      { text: 'Trocar a carta temporária', icon: 'repeat' as const, onPress: pickTemp },
+                      { text: 'Trocar a carta temporária', icon: 'refresh' as const, onPress: pickTemp },
                       { text: 'Remover a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária removida do bolso'); } },
                       {
                         text: 'A temporária vira a oficial deste bolso',
@@ -436,7 +436,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       },
                     ]
                   : [{ text: 'Adicionar uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
-                { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
+                { text: 'Trocar a carta deste bolso', icon: 'refresh' as const, onPress: () => placeCard(index) },
                 ...(list.coverCardId !== card.id
                   ? [{ text: 'Usar na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
                   : []),
@@ -497,7 +497,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             {nameOf(pickedSlot)} · bolso {picked + 1}
           </Text>
           <View style={{ flexDirection: 'row' }}>
-            {!auto ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
+            {!auto ? <BarBtn icon="refresh" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
             <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
             <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
             {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
