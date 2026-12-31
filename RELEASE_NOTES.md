@@ -1,12 +1,6 @@
-Pokédeck 2.5.1: consertos achados no teste em Android.
+Pokédeck 2.5.2: Prize Pack na busca.
 
-- Restaurar aceita também o arquivo .json de dentro do backup, e diz em português quando o arquivo não é um backup
-- Montar deck: o aviso com "Desfazer" fica acima do deck, sem cobrir o botão Pronto, e devolve todas as cópias que você tirou em seguida
-- Montar deck: buscar uma expansão pelo nome não diz mais "Nada com esses filtros"
-- Tema claro: a tela não escurece mais quando a carta abre da miniatura
-- O fundo dos quadros da página da carta vai até o fim, e os símbolos de energia do texto aparecem por extenso
-
-Desempenho, medido com uma coleção de 1.500 cartas
-
-- Somar uma cópia, pôr carta no deck e abrir expansões ficou bem mais leve: só a tela que você está vendo é refeita, e as outras se atualizam quando você volta a elas
-- O app abre lendo a coleção uma vez só, e não três
+- As versões de Prize Pack, com e sem foil, aparecem ao lado da carta na Buscar: pelo nome, pelos filtros e dentro da expansão
+- Vale também ao escolher cartas para um fichário
+- O progresso da expansão continua contando só as cartas dela, sem as de selo
+- Ao montar deck, cada carta aparece uma vez, contando todas as suas cópias, e mostra embaixo as versões especiais que você tem dela
