@@ -1968,7 +1968,7 @@ await step('53-coming', async () => {
   await is('me05-072', '4 0 0', 'wished');
   await home(); await bring('# Deck: A caminho\n3 Deino DLR 72\n1 Hydreigon DLR 73'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor();
   await page.getByLabel('Deino no deck').filter({ visible: true }).first().click(); await tapSeen('Já comprei, está a caminho');
-  await is('me05-072', '1 3 0', 'bought for the deck'); await seen('3 a caminho').waitFor(); await shot('53-deck');
+  await is('me05-072', '1 3 0', 'bought for the deck'); await seen(/^3 a caminho( · marcar)?$/).waitFor(); await shot('53-deck');
   // What was bought is not asked for again.
   await send('Pedir as faltantes (1)'); await seen('Já comprei estas cartas').scrollIntoViewIfNeeded(); await shot('53-share');
   await tapSeen('Já comprei estas cartas'); await tapSeen('Já comprei');
