@@ -17,25 +17,23 @@ import { imageCandidates } from '../data/tcgdex';
 import { twinImage } from '../data/twinImage';
 import { wikiImage } from '../data/wikiImage';
 import { useCardLang, useLocalName } from '../data/local';
-import { chip, onColor, typeColor, usePalette, inkOn } from './theme';
+import { chip, DISPLAY, HEADING, onColor, typeColor, usePalette, inkOn } from './theme';
 import { takeOff } from './flight';
 import type { Card } from '../types';
 import { cardCode, fmtBRL } from '../lib/format';
 import { FOIL_LABELS, onlyFoil, printLabel } from '../features/cards/finishes';
 import { isBasicEnergy } from '../features/cards/cardFilters';
 import { ANNIVERSARY, stampName, stampShort } from '../features/cards/stamps';
-import { EnergyPattern } from './EnergyPattern';
-import { SurfaceGradient } from './Gradient';
 import { Icon, type IconName } from './Icon';
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
-  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
+  return <Text style={[{ fontFamily: DISPLAY, fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
 }
 
 export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
-  return <Text style={[{ fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: p.text }, style]}>{children}</Text>;
+  return <Text style={[{ fontFamily: HEADING, fontSize: 18, color: p.text }, style]}>{children}</Text>;
 }
 
 export function Muted({ children, style, numberOfLines }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
@@ -58,6 +56,8 @@ export function Body({ children, style, numberOfLines }: { children: React.React
 
 type BtnProps = {
   label: string;
+  /** What a screen reader says, when the label alone does not tell. */
+  accessibilityLabel?: string;
   onPress?: () => void;
   icon?: IconName;
   variant?: 'primary' | 'secondary' | 'accent' | 'danger' | 'ghost';
@@ -67,18 +67,19 @@ type BtnProps = {
   small?: boolean;
 };
 
-export function Button({ label, onPress, icon, variant = 'primary', loading, disabled, style, small }: BtnProps) {
+export function Button({ label, accessibilityLabel, onPress, icon, variant = 'primary', loading, disabled, style, small }: BtnProps) {
   const p = usePalette();
   const colors = {
-    primary: { bg: p.primary, fg: p.onPrimary, border: p.primary },
-    accent: { bg: p.accent, fg: p.onAccent, border: p.accent },
-    secondary: { bg: p.surface, fg: p.text, border: p.border },
-    danger: { bg: p.surface, fg: p.danger, border: p.border },
-    ghost: { bg: 'transparent', fg: p.link, border: 'transparent' },
+    primary: { bg: p.primary, fg: p.onPrimary },
+    accent: { bg: p.accent, fg: p.onAccent },
+    secondary: { bg: p.surface2, fg: p.text },
+    danger: { bg: p.surface2, fg: p.danger },
+    ghost: { bg: 'transparent', fg: p.link },
   }[variant];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       hitSlop={small ? 5 : 0}
       onPress={onPress}
@@ -87,11 +88,9 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
         {
           minHeight: small ? 38 : 48,
           paddingVertical: 6,
-          paddingHorizontal: small ? 12 : 16,
-          borderRadius: 12,
+          paddingHorizontal: small ? 16 : 20,
+          borderRadius: 999,
           backgroundColor: colors.bg,
-          borderWidth: 1,
-          borderColor: colors.border,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -107,7 +106,7 @@ export function Button({ label, onPress, icon, variant = 'primary', loading, dis
   );
 }
 
-export function IconButton({ icon, onPress, label, color }: { icon: IconName; onPress: () => void; label: string; color?: string }) {
+export function IconButton({ icon, onPress, label, color, glass }: { icon: IconName; onPress: () => void; label: string; color?: string; /** On a dark round, to be seen over a picture. */ glass?: boolean }) {
   const p = usePalette();
   return (
     <Pressable
@@ -118,13 +117,14 @@ export function IconButton({ icon, onPress, label, color }: { icon: IconName; on
       style={({ pressed }) => ({
         width: 44,
         height: 44,
-        borderRadius: 12,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? p.surface2 : 'transparent',
+        backgroundColor: glass ? 'rgba(11,16,36,0.55)' : pressed ? p.surface2 : 'transparent',
+        opacity: glass && pressed ? 0.7 : 1,
       })}
     >
-      <Icon name={icon} size={22} color={color ?? p.text} />
+      <Icon name={icon} size={glass ? 20 : 22} color={color ?? p.text} />
     </Pressable>
   );
 }
@@ -210,10 +210,8 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
   const btn = {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: p.border,
-    backgroundColor: p.bg,
+    borderRadius: 18,
+    backgroundColor: p.surface2,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
@@ -223,7 +221,7 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
         accessibilityRole="button"
         accessibilityLabel={label ? `Diminuir ${label}` : 'Diminuir'}
         hitSlop={5}
-        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }, value <= min && { opacity: 0.4 }]}
+        style={({ pressed }) => [btn, pressed && { opacity: 0.6 }, value <= min && { opacity: 0.4 }]}
         onPress={() => step(-1)}
         onLongPress={() => repeat(-1)}
         onPressOut={stop}
@@ -231,12 +229,12 @@ export function Stepper({ value, onChange, min = 0, label }: { value: number; on
       >
         <Icon name="minus" size={16} color={p.text} />
       </Pressable>
-      <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: 'SpaceGrotesk_700Bold', fontSize: 17, color: p.text }}>{value}</Text>
+      <Text style={{ minWidth: 26, textAlign: 'center', fontFamily: HEADING, fontSize: 17, color: p.text }}>{value}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label ? `Aumentar ${label}` : 'Aumentar'}
         hitSlop={5}
-        style={({ pressed }) => [btn, pressed && { backgroundColor: p.surface2 }]}
+        style={({ pressed }) => [btn, pressed && { opacity: 0.6 }]}
         onPress={() => step(1)}
         onLongPress={() => repeat(1)}
         onPressOut={stop}
@@ -260,9 +258,7 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
         minHeight: 46,
         paddingHorizontal: 14,
         backgroundColor: p.surface,
-        borderWidth: 1,
-        borderColor: p.border,
-        borderRadius: 14,
+        borderRadius: 999,
       }}
     >
       {icon ? <Icon name={icon} size={18} color={p.muted} /> : null}
@@ -283,8 +279,7 @@ export function Input(props: TextInputProps & { icon?: IconName }) {
 export function Card_({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
-    <View style={[{ backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 14, gap: 10, overflow: 'hidden' }, style]}>
-      <SurfaceGradient />
+    <View style={[{ backgroundColor: p.surface, borderRadius: 20, padding: 16, gap: 10, overflow: 'hidden' }, style]}>
       {children}
     </View>
   );
@@ -606,7 +601,7 @@ export function ViewToggle({ layout, onToggle }: { layout: 'grid' | 'list'; onTo
       accessibilityLabel={layout === 'grid' ? 'Ver em lista' : 'Ver em grade'}
       onPress={onToggle}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
     >
       <Icon name={layout === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
     </Pressable>
@@ -627,12 +622,11 @@ export function Empty({ icon, title, text, children }: { icon: IconName; title: 
   );
 }
 
-/** Full-screen background with the energy pattern. */
+/** The background of a screen. It is one plain color: a drawing behind every screen was painted again on each of them. */
 export function Screen({ children }: { children: React.ReactNode }) {
   const p = usePalette();
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <EnergyPattern color={p.pattern} />
       {children}
     </View>
   );

@@ -5,13 +5,14 @@ import { useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
 import { deep, EXTRA_COLORS, HEADING, onColor, TYPE_COLORS, usePalette } from '../../ui/theme';
 import type { Accessory, Card } from '../../types';
-import { ColorGradient } from '../../ui/Gradient';
+import { CoverBack } from '../../ui/Scene';
+import { DEFAULT_COVER, onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
 import { cardCode } from '../../lib/format';
 import { Image } from 'expo-image';
 import { Body, Button, CardImage, Chip, H2, Input, Muted } from '../../ui/ui';
 
-export const DEFAULT_COVER = '#4C8DFF';
+export { DEFAULT_COVER };
 
 const ACCESSORY_COLORS = ['#0A0F1F', '#FFFFFF', '#C7CCD6', '#D4283C', '#F2603D', '#F2B705', '#3FA65A', '#19A7A0', '#2E90E6', '#1D3FA8', '#8A54E0', '#E0528F', '#7A4A2B', '#B8922A'];
 
@@ -219,6 +220,7 @@ export function CoverTile({
   progress,
   onPress,
   onLongPress,
+  onMore,
   style,
   sleeve,
 }: {
@@ -230,22 +232,31 @@ export function CoverTile({
   progress?: number;
   onPress?: () => void;
   onLongPress?: () => void;
+  /** The button that opens what holding the tile opens. */
+  onMore?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fg = onColor(color);
+  const type = card?.types?.[0];
+  const fg = onCover(color, type, onColor);
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       onLongPress={onLongPress}
+      delayLongPress={350}
       style={({ pressed }) => [
         { width: 150, height: 206, borderRadius: 22, backgroundColor: color, padding: 14, justifyContent: 'space-between', overflow: 'hidden', opacity: pressed ? 0.85 : 1 },
         style,
       ]}
     >
-      <ColorGradient color={color} />
+      <CoverBack color={color} type={type} />
       <View style={{ alignItems: 'flex-end', paddingTop: 6, paddingRight: 6 }}>
         <FeaturedCard card={card} width={74} sleeve={sleeve} />
+        {onMore ? (
+          <View style={{ position: 'absolute', left: -6, top: -6 }}>
+            <CoverButton icon="more" label={`Mais opções de ${title}`} color={color} type={type} onPress={onMore} />
+          </View>
+        ) : null}
       </View>
       <View style={{ gap: 6 }}>
         <Text numberOfLines={1} style={{ fontFamily: HEADING, fontSize: 18, color: fg }}>
@@ -279,8 +290,11 @@ export function CoverHeader({
   sleeve,
   art,
   textWidth = '64%',
+  type,
 }: {
   color: string;
+  /** The type of the main card, which gives the scene while no color was picked. */
+  type?: string;
   card?: Card;
   sleeve?: string;
   /** Drawing shown on the right in place of the featured card alone. */
@@ -295,8 +309,10 @@ export function CoverHeader({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const fg = onColor(color);
-  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
+  const place = type ?? card?.types?.[0];
+  const fg = onCover(color, place, onColor);
+  // Over a scene the buttons are dark glass, so they are seen on a bright sky too.
+  const soft = sceneOf(color, place) ? 'rgba(11,16,36,0.55)' : fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
   return (
     <View
       style={{
@@ -310,7 +326,7 @@ export function CoverHeader({
         gap: 12,
       }}
     >
-      <ColorGradient color={color} />
+      <CoverBack color={color} type={place} />
       <View style={{ position: 'absolute', right: art ? 12 : 22, top: insets.top + 18 }}>
         {art ?? <FeaturedCard card={card} width={96} tilt={9} sleeve={sleeve} />}
       </View>
@@ -320,7 +336,7 @@ export function CoverHeader({
             accessibilityRole="button"
             accessibilityLabel="Voltar"
             onPress={onBack}
-            style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name="back" size={20} color={fg} />
           </Pressable>
@@ -337,18 +353,30 @@ export function CoverHeader({
   );
 }
 
-export function CoverPill({ text, color, solid }: { text: string; color: string; solid?: boolean }) {
-  const fg = onColor(color);
+/** A round button over a cover. `on`: lit, for a mark that is set (a favorite). */
+export function CoverButton({ icon, label, onPress, color, type, on }: { icon: IconName; label: string; onPress: () => void; color: string; type?: string; on?: boolean }) {
+  const fg = onCover(color, type, onColor);
+  const back = sceneOf(color, type) ? 'rgba(11,16,36,0.55)' : fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: on ? '#FFD23F' : back, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={20} color={on ? '#0B1024' : fg} />
+    </Pressable>
+  );
+}
+
+export function CoverPill({ text, color, solid, type }: { text: string; color: string; solid?: boolean; type?: string }) {
+  const scene = sceneOf(color, type);
+  const fg = onCover(color, type, onColor);
   return (
     <View
       style={{
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 999,
-        backgroundColor: solid ? fg : fg === '#FFFFFF' ? 'rgba(10,15,31,0.3)' : 'rgba(255,255,255,0.45)',
+        backgroundColor: solid ? fg : fg === '#FFFFFF' ? `rgba(11,16,36,${scene ? 0.6 : 0.3})` : 'rgba(255,255,255,0.45)',
       }}
     >
-      <Text style={{ fontSize: 12, fontWeight: '700', color: solid ? deep(color) : fg }}>{text}</Text>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: solid ? (scene ? '#0B1024' : deep(color)) : fg }}>{text}</Text>
     </View>
   );
 }

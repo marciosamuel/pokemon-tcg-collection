@@ -9,6 +9,8 @@ import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pri
 import { ROTATING_NEXT, LEGAL_MARKS } from '../../data/setCodes';
 import { Icon } from '../../ui/Icon';
 import { ColorGradient } from '../../ui/Gradient';
+import { Scene } from '../../ui/Scene';
+import { sceneOf } from '../../ui/scenes';
 import { alert, menu, toast } from '../../ui/Dialog';
 import { haptic } from './quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../../ui/ui';
@@ -379,7 +381,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   };
 
   const tint = typeColor(card.types?.[0]) ?? (card.category === 'Energy' ? '#B8922A' : card.category === 'Trainer' ? '#3C4566' : '#26304F');
-  const onTint = onColor(tint);
+  // A Pokémon stands in the place of its type; other cards keep the wash of their kind.
+  const scene = card.types?.[0] ? sceneOf(undefined, card.types[0]) : undefined;
+  const onTint = scene ? '#FFFFFF' : onColor(tint);
   const heroW = Math.min(Math.round(width * 0.52), 300);
   const totalOwned = mine.reduce((a, o) => a + o.qty, 0);
   const endless = isBasicEnergy(card);
@@ -474,13 +478,13 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     <View ref={landing.root} collapsable={false} style={{ flex: 1, backgroundColor: p.bg }}>
     <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
       <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
-        <ColorGradient color={tint} />
+        {scene ? <Scene scene={scene} scrim /> : <ColorGradient color={tint} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
           {/* Both sides take the same room, so the code stays in the middle. */}
-          <View style={{ width: 92 }}>
-            <IconButton icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
+          <View style={{ width: 96 }}>
+            <IconButton glass={!!scene} icon="back" label="Voltar" color={onTint} onPress={() => navigation.goBack()} />
           </View>
-          <View style={{ alignItems: 'center' }}>
+          <View style={{ alignItems: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 999, backgroundColor: scene ? 'rgba(11,16,36,0.55)' : 'transparent' }}>
             <Text style={{ fontFamily: HEADING, fontSize: 15, color: onTint }}>{cardCode(card)}</Text>
             {at >= 0 && around!.length > 1 ? (
               <Text style={{ fontSize: 11, color: onTint, opacity: 0.75 }}>
@@ -488,9 +492,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
               </Text>
             ) : null}
           </View>
-          <View style={{ width: 92, flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <IconButton icon="share" label="Compartilhar esta carta" color={onTint} onPress={shareCard} />
-            <IconButton icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
+          <View style={{ width: 96, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+            <IconButton glass={!!scene} icon="share" label="Compartilhar esta carta" color={onTint} onPress={shareCard} />
+            <IconButton glass={!!scene} icon="search" label="Ver outras versões" color={onTint} onPress={() => navigation.navigate('Search', { initial: card.name })} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
@@ -551,37 +555,36 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                 ['Quero', st?.want ?? 0, '#4C8DFF', bumpWant],
               ] as const
             ).map(([label, value, color, bump]) => (
-              <Pressable
-                accessibilityRole="button"
-                key={label}
-                accessibilityLabel={`${label}: ${value}. Toque soma 1, segure tira 1.`}
-                onPress={() => bump(1)}
-                onLongPress={() => {
-                  haptic();
-                  bump(-1);
-                }}
-                delayLongPress={350}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: value ? color : p.border,
-                  backgroundColor: pressed ? p.surface2 : p.surface,
-                  paddingVertical: 10,
-                  alignItems: 'center',
-                  opacity: value ? 1 : 0.6,
-                })}
-              >
-                <Bump value={value}>
-                  <Text style={{ fontFamily: HEADING, fontSize: 22, color: value ? (p.dark || label === 'Tenho' ? color : label === 'Troca' ? '#9A4A0B' : '#2443B8') : p.muted }}>{value}</Text>
-                </Bump>
-                <Muted style={{ fontSize: 12 }}>{label}</Muted>
-              </Pressable>
+              <View key={label} style={{ flex: 1, borderRadius: 20, backgroundColor: p.surface, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 6, alignItems: 'center', gap: 6 }}>
+                <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center' }}>
+                  <Bump value={value}>
+                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: value ? (p.dark || label === 'Tenho' ? color : label === 'Troca' ? '#934708' : '#2447C9') : p.muted }}>{value}</Text>
+                  </Bump>
+                  <Muted style={{ fontSize: 12 }}>{label}</Muted>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([-1, 1] as const).map((d) => (
+                    <Pressable
+                      key={d}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${d > 0 ? 'Aumentar' : 'Diminuir'} ${label}`}
+                      disabled={d < 0 && (!value || value === '∞')}
+                      hitSlop={{ top: 4, bottom: 6, left: 3, right: 3 }}
+                      onPress={() => bump(d)}
+                      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: d > 0 ? p.accent : p.surface2, alignItems: 'center', justifyContent: 'center', opacity: d < 0 && (!value || value === '∞') ? 0.4 : pressed ? 0.7 : 1 })}
+                    >
+                      <Icon name={d > 0 ? 'plus' : 'minus'} size={18} color={d > 0 ? p.onAccent : p.text} />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
             ))}
           </View>
-          <Muted style={{ fontSize: 11, textAlign: 'center' }}>
-            {endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O quadro Tenho soma as foil. ' : ''}Toque num quadro para somar 1{askedLang ? ` em ${askedLang}` : ''}. Segure para tirar 1.
-          </Muted>
+          {endless || askedLang ? (
+            <Muted style={{ fontSize: 11, textAlign: 'center' }}>
+              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O quadro Tenho soma as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
+            </Muted>
+          ) : null}
         </View>
 
       <Card_>

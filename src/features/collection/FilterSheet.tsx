@@ -19,6 +19,8 @@ type Props = {
   setGroupBySet: (v: boolean) => void;
   availableSets: string[];
   availableMarks: string[];
+  /** How many cards pass, written on the button that closes the sheet. */
+  found: number;
 };
 
 const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -38,10 +40,10 @@ export function FilterSheet(props: Props) {
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: '#0008' }} onPress={props.onClose} />
       <View
         style={{
-          maxHeight: '80%',
-          backgroundColor: p.bg,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
+          maxHeight: '86%',
+          backgroundColor: p.surface,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
           paddingBottom: insets.bottom + 12,
         }}
       >
@@ -76,16 +78,16 @@ export function FilterSheet(props: Props) {
               ))}
             </Row>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+        </ScrollView>
+        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12 }}>
             <Button
               label="Limpar"
               variant="secondary"
               style={{ flex: 1 }}
               onPress={() => setFilters(emptyFilters)}
             />
-            <Button label="Pronto" style={{ flex: 1 }} onPress={props.onClose} />
-          </View>
-        </ScrollView>
+            <Button label={props.found === 1 ? 'Ver 1 carta' : `Ver ${props.found} cartas`} accessibilityLabel="Pronto" style={{ flex: 1.4 }} onPress={props.onClose} />
+        </View>
       </View>
     </Modal>
   );

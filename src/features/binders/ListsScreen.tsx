@@ -3,6 +3,7 @@ import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listSets, type SetBrief } from '../../data/tcgdex';
 import { AccessoryLine, CoverPicker, CoverTile, DEFAULT_COVER, FeaturedCard } from './Cover';
+import { CoverBack } from '../../ui/Scene';
 import { Icon } from '../../ui/Icon';
 import { alert } from '../../ui/Dialog';
 import { binderMenu } from '../cards/quickMenu';
@@ -17,7 +18,7 @@ import type { ListKind, SortKey, UserList } from '../../types';
 import { SORT_LABELS } from '../cards/sort';
 import { hasText } from '../../lib/text';
 
-function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: () => void; onEdit: () => void; onHold: () => void }) {
+function ListRow({ list, onPress, onHold }: { list: UserList; onPress: () => void; onHold: () => void }) {
   const p = usePalette();
   const cover = useStore((s) => (list.coverCardId ? s.cards[list.coverCardId] : undefined));
   const [owned, total] = useListProgress(list);
@@ -27,9 +28,10 @@ function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: (
       onPress={onPress}
       onLongPress={onHold}
       delayLongPress={350}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 20, padding: 10 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pressed ? p.surface2 : p.surface, borderRadius: 20, padding: 10 })}
     >
-      <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: list.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: list.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <CoverBack color={list.color} type={cover?.types?.[0]} />
         <FeaturedCard card={cover} width={34} tilt={-6} sleeve={list.sleeve?.color} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
@@ -42,7 +44,7 @@ function ListRow({ list, onPress, onEdit, onHold }: { list: UserList; onPress: (
         </Muted>
         <AccessoryLine items={[['book', list.binder], ['shield', list.sleeve]]} />
       </View>
-      <IconButton icon="edit" label={`Editar ${list.name}`} onPress={onEdit} />
+      <IconButton icon="more" label={`Mais opções de ${list.name}`} onPress={onHold} />
     </Pressable>
   );
 }
@@ -69,7 +71,7 @@ export function ListsScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <View style={{ flex: 1 }}>
                 <Title>Fichários</Title>
-                <Muted>{grid ? 'Toque para abrir. Segure para editar e mais opções.' : 'Toque para abrir. Segure para mais opções.'}</Muted>
+                <Muted>Toque para abrir. Segure, ou toque nos três pontos, para editar e mais opções.</Muted>
               </View>
               {lists.length ? <ViewToggle layout={layout} onToggle={toggleLayout} /> : null}
             </View>
@@ -83,7 +85,6 @@ export function ListsScreen() {
           <ListRow
             list={item}
             onPress={() => navigation.navigate('Binder', { listId: item.id })}
-            onEdit={() => navigation.navigate('ListEdit', { listId: item.id })}
             onHold={() => binderMenu(item, navigation)}
           />
           )

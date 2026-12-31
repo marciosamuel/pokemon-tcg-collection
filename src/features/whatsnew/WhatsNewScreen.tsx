@@ -9,31 +9,31 @@ import { GUTTER, radius, space, type as text } from '../../ui/tokens';
 import { Button, Muted, Screen, Title } from '../../ui/ui';
 
 const MOVES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'book', title: 'Fichários ganharam aba', text: 'Estão na barra de baixo, ao lado de Decks. No Início ficam os quatro primeiros.' },
-  { icon: 'scan', title: 'Escanear saiu da barra', text: 'Agora é um atalho no Início, ao lado de Abrir booster e Importar lista.' },
-  { icon: 'collection', title: 'Segurar a carta abre uma folha só', text: 'Tenho, Quero, Troca, deck, fichário, cotação e enviar no mesmo lugar, em qualquer tela.' },
-  { icon: 'home', title: 'Início virou painel', text: 'Valor da coleção, cartas sem cotação, o que falta para os decks, o que está para troca e o que você procura.' },
-  { icon: 'refresh', title: 'Desfazer no lugar de confirmar', text: 'Ao tirar uma carta de um deck ou de um fichário aparece "Desfazer" por alguns segundos.' },
+  { icon: 'image', title: 'Cada tipo é um lugar', text: 'Água é o mar, Planta é a floresta, Escuridão é a cidade à noite. O lugar vem da cor que você escolheu para a capa ou do tipo da carta principal.' },
+  { icon: 'grid', title: 'Você escolhe como ver as cartas', text: 'O botão da grade mostra as cartas em lista ou de 2 a 5 por linha, na Coleção, na Buscar, no deck, nos Faltantes e no Abrir booster.' },
+  { icon: 'filter', title: 'Filtros iguais em toda tela', text: 'O que está ligado aparece embaixo da busca: toque num filtro para tirar, ou em Limpar para tirar todos.' },
+  { icon: 'collection', title: 'Tocar e segurar são sempre iguais', text: 'Tocar abre. Segurar mostra os atalhos, que também estão nos três pontos de cada linha. No Marcar rápido e ao montar deck, tocar soma 1.' },
+  { icon: 'plus', title: 'Contadores com − e +', text: 'Na página da carta e no Abrir booster, tirar uma cópia agora é um botão. Antes era segurar.' },
 ];
 
-/** Shown once to who already used the app: where the things that moved in version 2 are now. */
+/** Shown once to who already used the app: the new look of version 3 and what the gestures do. */
 export function WhatsNewScreen() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const close = () => {
-    useStore.getState().setSettings({ seenV2: true });
+    useStore.getState().setSettings({ seenV3: true });
     nav.goBack();
   };
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 24, paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 24, gap: space.lg }}>
         <View style={{ gap: space.xs }}>
-          <Title>O que mudou de lugar</Title>
-          <Muted>Versão 2 do Pokédeck. Tudo o que o app fazia continua aqui, e as suas cartas, decks e fichários são os mesmos.</Muted>
+          <Title>O que mudou</Title>
+          <Muted>Versão 3 do Pokédeck, com visual novo. Tudo o que o app fazia continua aqui, e as suas cartas, decks e fichários são os mesmos.</Muted>
         </View>
         {MOVES.map((m) => (
-          <View key={m.title} style={{ flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface }}>
+          <View key={m.title} style={{ flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: p.surface }}>
             <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={m.icon} size={20} color={p.link} />
             </View>

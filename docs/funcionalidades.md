@@ -1,4 +1,4 @@
-# Funcionalidades do Pokédeck (v2.4.0)
+# Funcionalidades do Pokédeck (v3.0.0)
 
 Levantamento feito no código em 28/12/2026, na versão 1.47.1, e atualizado no mesmo dia com o que entrou até a 1.51.0. Cada item diz o que a pessoa consegue fazer e onde isso mora no código.
 
@@ -15,7 +15,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 ## 1. Navegação
 
 - Barra de baixo com cinco abas: Início, Coleção, Buscar, Decks e Fichários. O botão voltar do Android retorna à aba anterior (`src/app/(tabs)/_layout.tsx`).
-- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas, abertura, escanear e "o que mudou de lugar" (`src/navigation.ts`).
+- Telas abertas por cima das abas: carta, deck, faltantes dos decks, busca com destino (deck ou bolso de fichário), importar, compartilhar, proxy, lista de torneio, editar fichário, fichário, ajustes, cotação na Liga, cotar em fila, aberturas, abertura, escanear e "o que mudou" (`src/navigation.ts`).
 - Tema claro, escuro ou o do sistema.
 
 ## 2. Início (`HomeScreen`)
@@ -35,6 +35,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Linha de tipos para filtrar com um toque.
 - Ordenar e filtrar: idioma da cópia, expansão, marca de regulação, e os filtros de carta da seção 5.
 - Agrupar por expansão, com progresso de cada uma.
+- Lista, ou grade de 2 a 5 cartas por linha (3.0.0, `ViewOptions.tsx`). Os filtros ligados aparecem embaixo da busca, cada um com o seu X, e "Limpar" tira todos.
 - Coleção por edição (1.51.0): ver todas as cartas ou a lista das edições de onde elas vêm, cada edição abrindo as suas cartas.
 - Preço da cotação na miniatura; marcadores de Tenho, Troca e Quero sobre a carta; energia básica normal aparece como "∞".
 - Cada filtro (Tenho, Quero, Troca e venda) mostra quantas cartas diferentes tem (2.1.0).
@@ -66,6 +67,9 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Ordem dos resultados à escolha.
 - Modos com destino: montar deck (abre nas cartas do Standard com as suas primeiro, tipos de carta e tipos de Pokémon a um toque, `builderFilters.ts`; o deck embaixo em linha ou aberto sobre a parte de baixo da tela, com cópias, faltantes e abas, `DeckTray.tsx`; um toque põe, regra das 4 cópias), escolher carta para um bolso do fichário, escolher carta temporária de um bolso.
 - Segurar uma expansão: abrir, marcar rápido, criar fichário master set, abrir booster dela.
+
+- Tipos como cenários na entrada da busca, um toque para ver os Pokémon do tipo (3.0.0, `TypeScenes.tsx`).
+- Cartas em lista ou em grade de 2 a 5 por linha; expansões em lista ou em grade (3.0.0).
 
 ## 6. Escanear (`ScanScreen`, `scan.ts`)
 
@@ -161,7 +165,9 @@ Ordem de importância para quem usa o app, que guia a v2:
 
 - Tirar uma carta de um deck ou de um fichário mostra "Desfazer" por alguns segundos (2.0.0).
 - Vibração leve ao marcar pela folha de ações e ao segurar uma carta (2.0.0).
-- Na primeira abertura da 2.0.0, quem já tem cartas ou decks vê uma vez a tela "O que mudou de lugar".
+- Na primeira abertura da 3.0.0, quem já tem cartas ou decks vê uma vez a tela "O que mudou".
+- Tocar abre e segurar mostra os atalhos, em qualquer lista; todo gesto tem também um botão (3.0.0, ADR 0021).
+- O número de cartas por linha é um só para todas as telas de cartas (3.0.0).
 
 - Dados só no aparelho. Sem conta e sem servidor.
 - Energia básica normal é infinita; só a foil é contada.

@@ -4,7 +4,7 @@ import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, u
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { menu, toastUndo } from '../../ui/Dialog';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
-import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
+import { AccessoryLine, CoverButton, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
@@ -17,6 +17,7 @@ import { takeOff } from '../../ui/flight';
 import { lessMotion, SkeletonGrid } from '../../ui/motion';
 import { listLiga } from '../collection/exportList';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { onCover } from '../../ui/scenes';
 import { SORT_LABELS } from '../cards/sort';
 
 /** `temp`: the card that sits in the pocket until the person has the one the pocket is for. */
@@ -154,8 +155,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
 
   const color = list.color || DEFAULT_COVER;
-  const fg = onColor(color);
-  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
+  const coverType = list?.coverCardId ? cards[list.coverCardId]?.types?.[0] : undefined;
+  const fg = onCover(color, coverType, onColor);
   const master = list.kind === 'master';
   const owned = items.filter((i) => i.owned > 0).length;
   const missing = items.filter((i) => !i.owned);
@@ -372,11 +373,6 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       }),
     );
 
-  const HeaderBtn = ({ icon, label, onPress }: { icon: 'image' | 'edit' | 'plus'; label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={fg} />
-    </Pressable>
-  );
 
   const PageBtn = ({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) => (
     <Pressable
@@ -439,9 +435,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         onBack={() => navigation.goBack()}
         right={
           <>
-            <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
-            <HeaderBtn icon="edit" label="Editar fichário" onPress={() => navigation.navigate('ListEdit', { listId: list.id })} />
-            {!master ? <HeaderBtn icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
+            <CoverButton color={color} type={coverType} icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
+            <CoverButton color={color} type={coverType} icon="edit" label="Editar fichário" onPress={() => navigation.navigate('ListEdit', { listId: list.id })} />
+            {!master ? <CoverButton color={color} type={coverType} icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
           </>
         }
       >

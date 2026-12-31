@@ -173,6 +173,8 @@ export type Settings = {
   deckView?: 'grid' | 'list';
   /** Screens that can show their rows as a grid of pictures, and how each was left; each screen has its own default. */
   layouts?: Partial<Record<LayoutKey, Layout>>;
+  /** Cards in a row of every grid of cards, 2 to 5; 3 when unset. */
+  cardColumns?: number;
   /** The collection as all its cards together or as the editions they come from; cards when unset. */
   collectionBy?: 'cards' | 'sets';
   /** What is left out of the shared image and text (price, condition, language, finish, code); nothing when unset. */
@@ -196,11 +198,13 @@ export type Settings = {
   foilsSplit?: boolean;
   /** Set once the person saw where things went in version 2. */
   seenV2?: boolean;
+  /** The same for version 3: the new look and what the gestures do. */
+  seenV3?: boolean;
 };
 
 export type Layout = 'grid' | 'list';
 /** The screens with a grid and list switch of their own. */
-export type LayoutKey = 'decks' | 'binders' | 'needs' | 'series';
+export type LayoutKey = 'decks' | 'binders' | 'needs' | 'series' | 'sets' | 'collection' | 'search' | 'opening';
 
 export type ShareTextMode = 'full' | 'simple' | 'none' | 'custom';
 /** What a shared list can say about each card, besides its name and quantity. */

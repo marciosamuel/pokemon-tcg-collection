@@ -3,22 +3,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from 'react-native';
 import { LEGAL_MARKS, ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
-import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
+import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
 import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
-import { useDeckUsage, useGridWidth, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
+import { useDeckUsage, useOwnedIndex, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
 import type { StackProps } from '../../navigation';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
-import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { chip, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { deckCoverCards } from './deckCover';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
+import { cardQuickMenu } from '../cards/quickMenu';
+import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { useQuotes } from '../quotes/quotes';
 import { cardCode, categoryLabel, count, exportTcgLive, fmtBRL } from '../../lib/format';
 import { listLiga } from '../collection/exportList';
@@ -46,7 +48,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   // Foil, reverse foil and stamped copies count for the card they are a print of.
   const pool = usePlayPool();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
-  const tileW = useGridWidth(3, 20, 10);
+  const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const top = useScrollTop();
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
@@ -284,13 +286,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       },
     ]);
 
-  const fg = onColor(color);
-  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
-  const HeaderBtn = ({ icon, label, onPress, on }: { icon: 'edit' | 'more' | 'image' | 'star'; label: string; onPress: () => void; /** Lit, for a mark that is set. */ on?: boolean }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: on ? '#FFD23F' : soft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={on ? '#0A0F1F' : fg} />
-    </Pressable>
-  );
+  const type = cover?.types?.[0];
   const ok = chip('green', p);
   const miss = chip('blue', p);
   const warn = chip('yellow', p);
@@ -300,6 +296,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
           color={color}
+          type={type}
           art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
           textWidth="56%"
           eyebrow="Deck · Standard"
@@ -307,7 +304,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           onBack={() => navigation.goBack()}
           right={
             <>
-              <HeaderBtn
+              <CoverButton
+                color={color}
+                type={type}
                 icon="star"
                 on={!!deck.favorite}
                 label={deck.favorite ? 'Tirar dos favoritos' : 'Favoritar deck'}
@@ -316,18 +315,18 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   toast(deck.favorite ? 'Deck fora dos favoritos' : 'Deck favorito: fica no topo da lista de decks');
                 }}
               />
-              <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
-              <HeaderBtn icon="more" label="Mais opções" onPress={more} />
+              <CoverButton color={color} type={type} icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
+              <CoverButton color={color} type={type} icon="more" label="Mais opções" onPress={more} />
             </>
           }
         >
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {/* One label when there is nothing left to do; otherwise only what is still open. */}
-            {ready ? <CoverPill text="Pronto" color={color} solid /> : null}
-            {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} solid /> : null}
-            {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} solid /> : null}
-            {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} solid={total === 60} /> : null}
-            {total !== 60 && total > 0 && have === total ? <CoverPill text="Tenho todas" color={color} /> : null}
+            {ready ? <CoverPill text="Pronto" color={color} type={type} solid /> : null}
+            {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} type={type} solid /> : null}
+            {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} type={type} solid /> : null}
+            {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} type={type} solid={total === 60} /> : null}
+            {total !== 60 && total > 0 && have === total ? <CoverPill text="Tenho todas" color={color} type={type} /> : null}
           </View>
         </CoverHeader>
 
@@ -431,14 +430,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   <Chip key={t.id} label={t.label} active={at === t.id} onPress={() => setTab(t.id)} />
                 ))}
               </ScrollView>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver as figuras'}
-                onPress={() => setSettings({ deckView: view === 'grid' ? 'list' : 'grid' })}
-                style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
-              >
-                <Icon name={view === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
-              </Pressable>
+              <ViewOptions layout={view} onLayout={(deckView) => setSettings({ deckView })} />
             </View>
           ) : null}
 
@@ -451,13 +443,15 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   </Muted>
                 ) : null}
                 {view === 'grid' ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tileGap }}>
                     {shown(cat).map((r) => (
                       <Pressable
                         accessibilityRole="button"
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
+                        onLongPress={() => cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }))}
+                        delayLongPress={350}
                         style={({ pressed }) => ({ width: tileW, gap: 4, opacity: pressed ? 0.8 : 1 })}
                       >
                         <View>
@@ -484,7 +478,9 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
-                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 })}
+                        onLongPress={() => cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }))}
+                        delayLongPress={350}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderRadius: 18, padding: 8 })}
                       >
                         <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
                         <View style={{ flex: 1, gap: 3 }}>

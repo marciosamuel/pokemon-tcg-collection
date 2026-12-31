@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, CardImage, CardTile, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title, ViewToggle } from '../../ui/ui';
-import { useDeckNeeds, useGridWidth, useLayout } from '../../hooks';
+import { Button, CardImage, CardTile, Card_, Chip, Empty, H2, IconButton, Muted, Screen, Title } from '../../ui/ui';
+import { CardFilterSheet, activeCardFilters } from '../cards/CardFilterSheet';
+import { ActiveFilters, FilterButton } from '../cards/FilterControls';
+import { countCardFilters, noCardFilters, passes, type CardFilters } from '../cards/cardFilters';
+import { cardQuickMenu } from '../cards/quickMenu';
+import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
+import { useDeckNeeds, useLayout } from '../../hooks';
 import { useLocalNames } from '../../data/local';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import { chip, HEADING, usePalette } from '../../ui/theme';
-import type { Card } from '../../types';
+import type { Card, Layout } from '../../types';
 import { needTotals, type DeckNeed } from './deckNeeds';
 import { NEEDS_SAVE_KEY, useNeedsActions } from './needsActions';
 import { ensureDetails } from '../cards/details';
@@ -27,9 +32,12 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const { rows: needs, picked } = useDeckNeeds();
   const local = useLocalNames();
   const [only, setOnly] = useState(true);
-  const [layout, toggleLayout] = useLayout('needs');
+  const [layout] = useLayout('needs');
+  const setLayout = (l: Layout) => setSettings({ layouts: { ...useStore.getState().settings.layouts, needs: l } });
   const grid = layout === 'grid';
-  const w = useGridWidth(3);
+  const { columns, gap, width: w } = useCardColumns();
+  const [filters, setFilters] = useState<CardFilters>(noCardFilters);
+  const [showFilters, setShowFilters] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -46,7 +54,9 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
 
   const totals = needTotals(rows);
   const lacking = rows.filter((r) => r.missing > 0);
-  const shown = only && lacking.length ? lacking : rows;
+  // A card whose details are still being read stays out until they tell.
+  const shown = (only && lacking.length ? lacking : rows).filter((r) => !countCardFilters(filters) || passes(r.card, filters) === true);
+  const hold = (r: Row) => cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.cardId, around: shown.map((x) => x.cardId) }));
 
   const toggle = (id: string) => {
     const cur = off ?? [];
@@ -78,10 +88,10 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 60 }}
         data={shown}
         keyExtractor={(r) => r.cardId}
-        key={layout}
-        numColumns={grid ? 3 : 1}
-        columnWrapperStyle={grid ? { gap: 12 } : undefined}
-        ItemSeparatorComponent={() => <View style={{ height: grid ? 12 : 8 }} />}
+        key={grid ? `grid-${columns}` : 'list'}
+        numColumns={grid ? columns : 1}
+        columnWrapperStyle={grid ? { gap } : undefined}
+        ItemSeparatorComponent={() => <View style={{ height: grid ? gap : 8 }} />}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -138,13 +148,17 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                     </>
                   ) : null}
                 </View>
-                <ViewToggle layout={layout} onToggle={toggleLayout} />
+                <FilterButton count={countCardFilters(filters)} onPress={() => setShowFilters(true)} />
+                <ViewOptions layout={layout} onLayout={setLayout} />
               </View>
             ) : null}
+            <ActiveFilters items={activeCardFilters(filters).map((a) => ({ key: a.key, label: a.label, dot: a.dot, onRemove: () => setFilters(a.without) }))} onClear={() => setFilters(noCardFilters)} />
           </View>
         }
         ListEmptyComponent={
-          picked.length ? (
+          rows.length && countCardFilters(filters) ? (
+            <Empty icon="filter" title="Nenhuma carta com estes filtros" text="Tire um filtro ou toque em Limpar." />
+          ) : picked.length ? (
             <Empty icon="decks" title="Decks sem cartas" text="Ponha cartas nos decks para ver o que falta." />
           ) : (
             <Empty icon="decks" title="Nenhum deck na soma" text="Toque num deck acima para pôr na soma." />
@@ -159,6 +173,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 card={r.card}
                 width={w}
                 onPress={open}
+                onLongPress={() => hold(r)}
                 note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : `Tenho ${r.need === 1 ? 'a' : `as ${r.need}`}`}
               />
             );
@@ -166,8 +181,10 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
             <Pressable
               accessibilityRole="button"
               onPress={open}
+              onLongPress={() => hold(r)}
+              delayLongPress={350}
               accessibilityLabel={local.name(r.card)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 10 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderRadius: 18, padding: 10 })}
             >
               <View style={{ width: 44 }}>
                 <CardImage card={r.card} label={local.name(r.card)} style={{ borderRadius: 4 }} />
@@ -189,6 +206,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
           );
         }}
       />
+      <CardFilterSheet visible={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} />
     </Screen>
   );
 }

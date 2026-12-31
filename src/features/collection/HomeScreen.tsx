@@ -4,17 +4,17 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { deckCoverCards } from '../decks/deckCover';
-import { CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
-import { ColorGradient, Gradient, SurfaceGradient } from '../../ui/Gradient';
+import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
+import { CoverBack, Scene } from '../../ui/Scene';
+import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
-import { Logo } from '../../ui/Logo';
 import { alert, toast } from '../../ui/Dialog';
 import { binderMenu, deckMenu } from '../cards/quickMenu';
-import { Body, Button, Empty, H2, Muted, ProgressBar, Screen, Title } from '../../ui/ui';
+import { Body, Button, Empty, H2, IconButton, Muted, ProgressBar, Screen } from '../../ui/ui';
 import { binderLabel, useDeckNeeds, useDeckUsage, useGridWidth, useListProgress, useOwnedIndex, useSetProgress, useSets } from '../../hooks';
 import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
-import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { chip, DISPLAY, HEADING, onColor, usePalette } from '../../ui/theme';
 import { GUTTER, radius, space, type as text } from '../../ui/tokens';
 import { DeckNeedsCard } from '../decks/DeckNeedsCard';
 import { needTotals } from '../decks/deckNeeds';
@@ -40,6 +40,7 @@ export function BinderTile({ list, width }: { list: UserList; width?: number }) 
       progress={total ? owned / total : 0}
       onPress={() => nav.navigate('Binder', { listId: list.id })}
       onLongPress={() => binderMenu(list, nav)}
+      onMore={() => binderMenu(list, nav)}
       style={width ? { width } : undefined}
     />
   );
@@ -70,14 +71,12 @@ export function DeckRow({ deck }: { deck: Deck }) {
         alignItems: 'center',
         gap: 14,
         backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: p.border,
         borderRadius: 20,
         padding: 10,
       })}
     >
-      <SurfaceGradient />
-      <View style={{ width: 84, height: 72, borderRadius: 14, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 84, height: 72, borderRadius: 14, overflow: 'hidden', backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <CoverBack color={deck.color} type={cover?.types?.[0]} />
         <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={34} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
@@ -109,7 +108,7 @@ export function DeckRow({ deck }: { deck: Deck }) {
           ) : null}
         </View>
       </View>
-      <Icon name="chevron" size={18} color={p.muted} />
+      <IconButton icon="more" label={`Mais opções de ${deck.name}`} color={p.muted} onPress={() => deckMenu(deck, nav)} />
     </Pressable>
   );
 }
@@ -133,10 +132,14 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
       onLongPress={() => deckMenu(deck, nav)}
       delayLongPress={350}
       accessibilityLabel={deck.name}
-      style={({ pressed }) => ({ width, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: 20 })}
+      style={({ pressed }) => ({ width, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, overflow: 'hidden', borderRadius: 20 })}
     >
       <View style={{ height: 104, backgroundColor: deck.color || DEFAULT_COVER, alignItems: 'center', justifyContent: 'center' }}>
+        <CoverBack color={deck.color} type={cover?.types?.[0]} />
         <DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={46} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />
+        <View style={{ position: 'absolute', top: 6, right: 6 }}>
+          <IconButton glass icon="more" label={`Mais opções de ${deck.name}`} color="#FFFFFF" onPress={() => deckMenu(deck, nav)} />
+        </View>
       </View>
       <View style={{ padding: 10, gap: 6 }}>
         <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: 14, color: p.text, minHeight: 36 }}>
@@ -160,7 +163,8 @@ export function DeckTile({ deck, width }: { deck: Deck; width: number }) {
 }
 
 /** A deck or a binder on the home screen: its color, its name and how close to complete it is. */
-function CoverCard({ color, title, mark, tag, art, status, progress, full, width, onPress, onLongPress }: { color: string; title: string; /** A sign before the name: the star of a favorite deck. */ mark?: string; /** A word over the name: whether a deck is ready or being tested. */ tag?: string; /** The cover: the featured card of a binder, the deck box and sleeves of a deck. */ art?: React.ReactNode; status: string; progress: number; full: boolean; width: number; onPress: () => void; onLongPress: () => void }) {
+function CoverCard({ color, type, title, mark, tag, art, status, progress, full, width, onPress, onLongPress }: { color: string; /** Type of the main card: the scene, while no color was picked. */ type?: string; title: string; /** A sign before the name: the star of a favorite deck. */ mark?: string; /** A word over the name: whether a deck is ready or being tested. */ tag?: string; /** The cover: the featured card of a binder, the deck box and sleeves of a deck. */ art?: React.ReactNode; status: string; progress: number; full: boolean; width: number; onPress: () => void; onLongPress: () => void }) {
+  const fg = onCover(color, type, onColor);
   return (
     <Pressable
       accessibilityRole="button"
@@ -171,18 +175,18 @@ function CoverCard({ color, title, mark, tag, art, status, progress, full, width
       accessibilityHint={status}
       style={({ pressed }) => ({ width, height: 196, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color, padding: space.md, justifyContent: 'flex-end', gap: 6, opacity: pressed ? 0.85 : 1 })}
     >
-      <ColorGradient color={color} />
+      <CoverBack color={color} type={type} />
       {art ? <View pointerEvents="none" style={{ position: 'absolute', top: space.lg, right: space.md, left: space.md, height: 104, alignItems: 'flex-end', justifyContent: 'center' }}>{art}</View> : null}
-      {mark ? <Text style={{ position: 'absolute', top: space.sm + 26, left: space.md, fontSize: text.h2, color: onColor(color) }}>{mark}</Text> : null}
+      {mark ? <Text style={{ position: 'absolute', top: space.sm + 26, left: space.md, fontSize: text.h2, color: fg }}>{mark}</Text> : null}
       {tag ? (
-        <View style={{ position: 'absolute', top: space.md, left: space.md, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(10,15,31,0.45)' }}>
+        <View style={{ position: 'absolute', top: space.md, left: space.md, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(11,16,36,0.6)' }}>
           <Text style={{ fontSize: text.caption, fontWeight: '700', color: '#FFFFFF' }}>{tag}</Text>
         </View>
       ) : null}
-      <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: text.body, color: onColor(color) }}>
+      <Text numberOfLines={2} style={{ fontFamily: HEADING, fontSize: text.body, color: fg }}>
         {title}
       </Text>
-      <Text numberOfLines={1} style={{ fontSize: text.small, fontWeight: '600', color: onColor(color) }}>
+      <Text numberOfLines={1} style={{ fontSize: text.small, fontWeight: '600', color: fg }}>
         {status}
       </Text>
       <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)' }}>
@@ -206,6 +210,7 @@ function DeckCard({ deck, width }: { deck: Deck; width: number }) {
   return (
     <CoverCard
       color={deck.color || DEFAULT_COVER}
+      type={cover?.types?.[0]}
       title={deck.name}
       mark={deck.favorite ? '★' : undefined}
       tag={isReady(deck) ? 'Pronto' : 'Em teste'}
@@ -227,6 +232,7 @@ function BinderCard({ list, width }: { list: UserList; width: number }) {
   return (
     <CoverCard
       color={list.color || DEFAULT_COVER}
+      type={cover?.types?.[0]}
       art={<FeaturedCard card={cover} width={72} sleeve={list.sleeve?.color} />}
       title={list.name}
       status={total ? `${owned} de ${total}` : 'Sem cartas'}
@@ -247,7 +253,7 @@ function Shortcut({ icon, label, onPress, width }: { icon: IconName; label: stri
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ width, height: 68, borderRadius: radius.lg, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center', gap: 6 })}
+      style={({ pressed }) => ({ width, height: 68, borderRadius: radius.lg, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center', gap: 6 })}
     >
       <Icon name={icon} size={20} color={p.text} />
       <Text numberOfLines={1} style={{ color: p.text, fontWeight: '600', fontSize: text.small }}>
@@ -277,7 +283,7 @@ function Step({ n, icon, title, text: hint, onPress }: { n: number; icon: IconNa
 }
 
 /** What the collection is worth in reais, by the prices the person kept from Liga Pokémon. */
-function CollectionValue({ copies }: { copies: number }) {
+function CollectionValue({ copies, children }: { copies: number; /** The counts under the value. */ children: React.ReactNode }) {
   const p = usePalette();
   const nav = useNavigation();
   const idx = useOwnedIndex();
@@ -285,16 +291,15 @@ function CollectionValue({ copies }: { copies: number }) {
   const liga = useQuotes((s) => s.liga);
   const mine = useMemo(() => Array.from(idx.keys()).map((id) => cards[id]).filter((c) => !!c && (idx.get(c.id)?.qty ?? 0) > 0), [idx, cards]);
   const priced = mine.filter((c) => liga[c.id]);
-  if (!mine.length) return null;
+  if (!mine.length) return <View style={{ borderRadius: radius.lg, backgroundColor: p.surface, padding: space.lg }}>{children}</View>;
   const total = priced.reduce((a, c) => a + liga[c.id].brl * (idx.get(c.id)?.qty ?? 0), 0);
   // The newest quote among the cards counted tells how fresh the total is.
   const latest = Math.max(0, ...priced.map((c) => liga[c.id].at));
   const pending = mine.length - priced.length;
   return (
-    <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: p.dark ? '#33427A' : p.border, backgroundColor: p.surface, overflow: 'hidden', padding: space.lg, gap: 10 }}>
-      <Gradient colors={p.dark ? HERO_DARK : HERO_LIGHT} />
+    <View style={{ borderRadius: radius.lg, backgroundColor: p.surface, padding: space.lg, gap: 10 }}>
       <Text style={{ fontSize: text.small, fontWeight: '600', color: p.muted }}>Valor da coleção na Liga</Text>
-      <Text accessibilityLabel={priced.length ? `Cerca de ${fmtBRL(total)}` : 'Sem cotações ainda'} style={{ fontFamily: HEADING, fontSize: text.hero, color: p.dark ? p.accent : p.text }}>
+      <Text accessibilityLabel={priced.length ? `Cerca de ${fmtBRL(total)}` : 'Sem cotações ainda'} style={{ fontFamily: DISPLAY, fontSize: text.hero, color: p.text }}>
         {priced.length ? `≈ ${fmtBRL(total)}` : 'R$ —'}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -310,18 +315,16 @@ function CollectionValue({ copies }: { copies: number }) {
           <Pressable
             accessibilityRole="button"
             onPress={() => nav.navigate('QuoteAll')}
-            style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
+            style={({ pressed }) => ({ height: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
           >
             <Text style={{ color: p.onAccent, fontWeight: '700', fontSize: text.label }}>{pending === 1 ? 'Cotar a que falta' : `Cotar as ${pending}`}</Text>
           </Pressable>
         ) : null}
       </View>
+      {children}
     </View>
   );
 }
-
-const HERO_DARK = ['#1D2B5C', '#131A2E'];
-const HERO_LIGHT = ['#FFFFFF', '#E3EBFF'];
 
 /** After a save was lost: the cards that still have a quote but left the collection, to be marked again. */
 function StrayNote() {
@@ -347,7 +350,6 @@ function StrayNote() {
   };
   return (
     <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.accent, borderRadius: 18, padding: 14, gap: 10 }}>
-      <SurfaceGradient />
       <H2>Cartas que podem ter sumido</H2>
       <Muted>
         {`${count(n, 'carta tem', 'cartas têm')} cotação ou numeração guardada, mas não ${n === 1 ? 'está' : 'estão'} na coleção. Se alguma é das que não foram gravadas, abra e marque de novo. As cotadas por último vêm primeiro.`}
@@ -367,6 +369,7 @@ export function HomeScreen() {
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
+  const cards = useStore((s) => s.cards);
   const owned = useStore((s) => s.owned);
   const states = useStore((s) => s.states);
   const sets = useSets();
@@ -405,14 +408,14 @@ export function HomeScreen() {
     return { total, trade, want };
   }, [owned, states]);
 
-  // Who already used the app is told once where things went in version 2. The saved collection
+  // Who already used the app is told once what changed in version 3. The saved collection
   // loads a moment after the app opens, so the question waits for it.
   useEffect(() => {
     const check = () => {
       const s = useStore.getState();
-      if (s.settings.seenV2) return;
+      if (s.settings.seenV3) return;
       if (Object.keys(s.owned).length || s.decks.length) nav.navigate('WhatsNew');
-      else s.setSettings({ seenV2: true });
+      else s.setSettings({ seenV3: true });
     };
     if (useStore.persist.hasHydrated()) check();
     else return useStore.persist.onFinishHydration(check);
@@ -424,7 +427,7 @@ export function HomeScreen() {
       accessibilityRole="button"
       onPress={onPress}
       accessibilityLabel={`${value} ${label}`}
-      style={({ pressed }) => ({ width: third, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: radius.lg, padding: space.md, gap: 2 })}
+      style={({ pressed }) => ({ flex: 1, minHeight: 60, backgroundColor: p.surface2, opacity: pressed ? 0.7 : 1, borderRadius: radius.md, padding: 10, gap: 1 })}
     >
       <Text style={{ fontFamily: HEADING, fontSize: 22, color }}>{value}</Text>
       <Muted style={{ fontSize: text.small }}>{label}</Muted>
@@ -455,27 +458,50 @@ export function HomeScreen() {
       ? nav.navigate('Share', { kind, title: 'Cartas que procuro', items: Object.entries(states).filter(([, st]) => st.want > 0).map(([cardId, st]) => ({ cardId, qty: st.want })) })
       : nav.navigate('Share', { kind, title: kind === 'trade' ? 'Cartas para troca' : 'Cartas à venda', items: offerItems(owned) });
 
+  // The deck on the header: the first of the list, which puts the favorites on top.
+  const main = sortDecks(decks)[0];
+  const mainCards = main ? deckCoverCards(main, cards) : [];
+  const scene = sceneOf(main?.color, mainCards[0]?.types?.[0]);
+  const headerInk = onCover(main?.color, mainCards[0]?.types?.[0], onColor);
+
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: GUTTER, paddingBottom: 40, gap: space.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Logo size={36} />
-            <Title>Pokédeck</Title>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
+          {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text accessibilityRole="header" style={{ fontFamily: DISPLAY, fontSize: 24, letterSpacing: -0.5, color: headerInk }}>
+              Pokédeck
+            </Text>
+            <CoverButton icon="settings" label="Ajustes" color={main?.color ?? DEFAULT_COVER} type={mainCards[0]?.types?.[0]} onPress={() => nav.navigate('Settings')} />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ajustes"
-            onPress={() => nav.navigate('Settings')}
-            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
-          >
-            <Icon name="settings" size={20} color={p.text} />
-          </Pressable>
+          {main ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={main.name}
+              accessibilityHint="Abre o deck"
+              onPress={() => nav.navigate('Deck', { deckId: main.id })}
+              onLongPress={() => deckMenu(main, nav)}
+              delayLongPress={350}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-end', gap: space.md, opacity: pressed ? 0.85 : 1 })}
+            >
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={{ fontSize: text.small, fontWeight: '700', color: headerInk }}>{main.favorite ? 'Deck favorito' : 'Seu deck'}</Text>
+                <Text numberOfLines={2} style={{ fontFamily: DISPLAY, fontSize: 25, lineHeight: 29, letterSpacing: -0.5, color: headerInk }}>
+                  {main.name}
+                </Text>
+                <View style={{ alignSelf: 'flex-start', marginTop: 2, minHeight: 38, paddingHorizontal: 18, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: p.accent }}>
+                  <Text style={{ fontSize: text.label, fontWeight: '700', color: p.onAccent }}>Abrir deck</Text>
+                </View>
+              </View>
+              <DeckArt card={mainCards[0]} second={mainCards[1]} pokemon={main.coverStyle === 'pokemon'} width={68} sleeve={main.sleeve?.color} deckbox={main.deckbox?.color} />
+            </Pressable>
+          ) : null}
         </View>
-
+        {/* The page rises over the foot of the scene. */}
+        <View style={{ marginTop: -32, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: p.bg, paddingTop: GUTTER, paddingHorizontal: GUTTER, gap: space.xl }}>
         {update ? (
           <View style={{ backgroundColor: p.accent, borderRadius: radius.lg, padding: 14, gap: 10, overflow: 'hidden' }}>
-            <ColorGradient color={p.accent} />
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <Icon name="download" size={20} color={p.onAccent} />
               <Text style={{ flex: 1, color: p.onAccent, fontWeight: '700', fontSize: 15 }}>Versão {update.version} disponível</Text>
@@ -489,17 +515,17 @@ export function HomeScreen() {
           </View>
         ) : null}
 
-        <CollectionValue copies={stats.total} />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Stat value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF8FA0' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
-          <Stat value={stats.trade} label="para troca" color={p.dark ? '#FFB26B' : '#9A4A0B'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
-          <Stat value={stats.want} label="procuro" color={p.dark ? '#8FB6FF' : '#2443B8'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
-        </View>
+        <CollectionValue copies={stats.total}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF9AA6' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
+            <Stat value={stats.trade} label="para troca" color={p.dark ? '#FFB875' : '#934708'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
+            <Stat value={stats.want} label="procuro" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
+          </View>
+        </CollectionValue>
         <StrayNote />
 
         {stats.total === 0 ? (
-          <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: radius.lg, padding: 16, gap: 14 }}>
-            <SurfaceGradient />
+          <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderRadius: radius.lg, padding: 16, gap: 14 }}>
             <View>
               <H2>Comece a sua coleção</H2>
               <Muted>Três jeitos de colocar as cartas aqui.</Muted>
@@ -558,8 +584,7 @@ export function HomeScreen() {
         {topSets.length ? (
           <>
             <Section title="Progresso por expansão" link="Ver todas" onPress={() => nav.navigate('Tabs', { screen: 'Explore' })} />
-            <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderWidth: 1, borderColor: p.border, borderRadius: radius.lg, padding: 14, gap: 14 }}>
-              <SurfaceGradient />
+            <View style={{ backgroundColor: p.surface, overflow: 'hidden', borderRadius: radius.lg, padding: 14, gap: 14 }}>
               {topSets.map(({ set, owned: have, total }) => (
                 <Pressable accessibilityRole="button" key={set.id} onPress={() => nav.navigate('Tabs', { screen: 'Explore', params: { setId: set.id, at: Date.now() } })} style={{ gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -574,6 +599,7 @@ export function HomeScreen() {
             </View>
           </>
         ) : null}
+        </View>
       </ScrollView>
     </Screen>
   );

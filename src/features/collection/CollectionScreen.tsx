@@ -9,28 +9,30 @@ import { SetTile } from '../search/SetTile';
 import { alert, menu } from '../../ui/Dialog';
 import { FilterSheet } from './FilterSheet';
 import { TypeBar } from '../cards/TypeBar';
+import { activeCardFilters } from '../cards/CardFilterSheet';
+import { ActiveFilters, FilterButton, type ActiveFilter } from '../cards/FilterControls';
+import { CardRow } from '../../ui/CardRow';
+import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { Icon } from '../../ui/Icon';
-import { cardQuickMenu } from '../cards/quickMenu';
-import { Body, Button, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast } from '../../ui/ui';
+import { binderMenu, cardQuickMenu } from '../cards/quickMenu';
+import { Body, Button, Chip, Empty, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
 import { langForDb } from '../../data/tcgdex';
 import { localName } from '../../data/local';
 import { tick } from '../../ui/haptics';
 import { toastUndo } from '../../ui/Dialog';
 import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
-import { emptyFilters, useDeckCounts, useGridWidth, useStable, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../../hooks';
+import { emptyFilters, useDeckCounts, useGridWidth, useLayout, useStable, useSetOrder, useSetProgress, useSets, useViewItems, type Filters, type ViewItem } from '../../hooks';
 import type { TabParamList } from '../../navigation';
 import { useLocalSetNames } from '../../data/local';
 import { offerItems, useStore } from '../../store';
 import { usePalette } from '../../ui/theme';
-import type { SortKey, ViewKey, Card } from '../../types';
+import type { SortKey, ViewKey, Card, Layout } from '../../types';
 import { countCardFilters, readsCards } from '../cards/cardFilters';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
 import { ensureDetails } from '../cards/details';
 import { listCsv, listDetailed, listLiga, listText, shareCsv, type ExportRow } from './exportList';
 import { count } from '../../lib/format';
 import { needsDetail, sortCards } from '../cards/sort';
-
-const COLS = 3;
 
 /** One edition with cards on the screen: the set, the cards of it that are listed and their copies. */
 type Edition = { key: string; set: SetBrief; db: CardDb; cards: number; code: string };
@@ -99,8 +101,13 @@ export function CollectionScreen() {
   const allSets = useSets();
   const setTotals = useMemo(() => new Map(allSets.map((s) => [s.id, s.cardCount?.total ?? 0])), [allSets]);
   const setProgress = useSetProgress();
-  const w = useGridWidth(COLS);
+  const { columns, gap, width: w } = useCardColumns();
+  const layout = useStore((s) => s.settings.layouts?.collection) ?? 'grid';
+  const setLayout = (l: Layout) => useStore.getState().setSettings({ layouts: { ...useStore.getState().settings.layouts, collection: l } });
+  const perRow = layout === 'list' ? 1 : columns;
   const setW = useGridWidth(2);
+  const rowW = useGridWidth(1);
+  const [setsLayout, toggleSets] = useLayout('sets', 'grid');
   const inUse = useDeckCounts();
 
   const raw = useViewItems(view, query, filters);
@@ -164,10 +171,10 @@ export function CollectionScreen() {
     return keys.map((k) => {
       const its = by.get(k)!;
       const rows: ViewItem[][] = [];
-      for (let i = 0; i < its.length; i += COLS) rows.push(its.slice(i, i + COLS));
+      for (let i = 0; i < its.length; i += perRow) rows.push(its.slice(i, i + perRow));
       return { title: `${k} · ${setName(its[0].card.setId, its[0].card.setName ?? '')}`, count: its.length, setId: its[0].card.setId, data: rows };
     });
-  }, [grouped, items, order, setName]);
+  }, [grouped, items, order, setName, perRow]);
 
   // The card page can go on to the next card, in the order the cards are on this screen.
   const around = useMemo(() => (grouped ? sections.flatMap((s) => s.data.flat()) : items).map((it) => it.card.id), [grouped, sections, items]);
@@ -235,8 +242,12 @@ export function CollectionScreen() {
   const tile = (it: ViewItem) => {
     const on = !!picked?.has(it.card.id);
     return (
-      <View key={it.card.id}>
+      <View key={it.card.id} style={layout === 'list' ? { flex: 1 } : undefined}>
+        {layout === 'list' ? (
+          <CardRow card={it.card} owned={it.owned} trade={it.trade} want={it.want} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
+        ) : (
         <CardCell card={it.card} width={w} owned={it.owned} trade={it.trade} want={it.want} inUse={inUse.get(it.card.id)} dim={!!picked && !on} onPressCard={pressCard} onHoldCard={holdCard} />
+        )}
         {on ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="check" size={15} color={p.onAccent} />
@@ -245,6 +256,15 @@ export function CollectionScreen() {
       </View>
     );
   };
+
+  // Everything that narrows the list, each with its way off.
+  const without = (list: string[], v: string) => list.filter((x) => x !== v);
+  const chosen: ActiveFilter[] = [
+    ...activeCardFilters(filters).map((a) => ({ key: a.key, label: a.label, dot: a.dot, onRemove: () => setFilters({ ...filters, ...a.without }) })),
+    ...filters.langs.map((l) => ({ key: `l:${l}`, label: l, onRemove: () => setFilters({ ...filters, langs: without(filters.langs, l) }) })),
+    ...filters.marks.map((m) => ({ key: `m:${m}`, label: `Marca ${m}`, onRemove: () => setFilters({ ...filters, marks: without(filters.marks, m) }) })),
+    ...filters.sets.map((x) => ({ key: `x:${x}`, label: x, onRemove: () => setFilters({ ...filters, sets: without(filters.sets, x) }) })),
+  ];
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
@@ -263,24 +283,10 @@ export function CollectionScreen() {
         <View style={{ flex: 1 }}>
           <Input icon="search" placeholder="Nome ou código (ex.: DLR 69)" value={query} onChangeText={setQuery} autoCorrect={false} />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Ordenar e filtrar"
-          onPress={() => setShowFilters(true)}
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: activeFilters ? p.primary : p.border,
-            backgroundColor: p.surface,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name="filter" size={18} color={activeFilters ? p.primary : p.muted} />
-        </Pressable>
+        <FilterButton label="Ordenar e filtrar" count={activeFilters} onPress={() => setShowFilters(true)} />
+        {showSets ? <ViewToggle layout={setsLayout} onToggle={toggleSets} /> : <ViewOptions layout={layout} onLayout={setLayout} />}
       </View>
+      <ActiveFilters items={chosen} onClear={() => setFilters(emptyFilters)} />
       {/* The types in one row, as a deck builder has them: a tap keeps only the Pokémon of that type. */}
       <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -295,7 +301,7 @@ export function CollectionScreen() {
             dot={l.color}
             active={view === `list:${l.id}`}
             onPress={() => setView(`list:${l.id}`)}
-            onLongPress={() => nav.navigate('Lists')}
+            onLongPress={() => binderMenu(l, nav)}
           />
         ))}
         <Chip label="+ Fichário" onPress={() => nav.navigate('ListEdit', {})} />
@@ -360,9 +366,9 @@ export function CollectionScreen() {
           scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           data={editions}
-          key="editions"
-          numColumns={2}
-          columnWrapperStyle={{ gap: 12 }}
+          key={`editions-${setsLayout}`}
+          numColumns={setsLayout === 'grid' ? 2 : 1}
+          columnWrapperStyle={setsLayout === 'grid' ? { gap: 12 } : undefined}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           keyExtractor={(e) => e.key}
           ListHeaderComponent={header}
@@ -371,7 +377,8 @@ export function CollectionScreen() {
             <SetTile
               set={e.set}
               db={e.db}
-              width={setW}
+              width={setsLayout === 'grid' ? setW : rowW}
+              row={setsLayout !== 'grid'}
               owned={e.db === 'en' ? (setProgress.get(e.set.id) ?? 0) : 0}
               note={view === 'all' || view === 'have' ? undefined : count(e.cards, 'carta aqui', 'cartas aqui')}
               onPress={() => setOpenSet(e.key)}
@@ -407,7 +414,7 @@ export function CollectionScreen() {
               ) : null}
             </View>
           )}
-          renderItem={({ item: row }) => <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>{row.map(tile)}</View>}
+          renderItem={({ item: row }) => <View style={{ flexDirection: 'row', gap, marginBottom: gap }}>{row.map(tile)}</View>}
         />
       ) : (
         <CardGrid
@@ -417,8 +424,9 @@ export function CollectionScreen() {
           scrollEventThrottle={top.scrollEventThrottle}
           style={{ flex: 1 }}
           data={items}
-          key={`grid-${COLS}`}
-          columns={COLS}
+          key={`${layout}-${perRow}`}
+          columns={perRow}
+          gap={layout === 'list' ? 8 : gap}
           keyExtractor={(it) => it.card.id}
           // The cells of the cards being chosen change with the choice.
           extraData={picked}
@@ -458,6 +466,7 @@ export function CollectionScreen() {
         setGroupBySet={setGroupBySet}
         availableSets={availableSets}
         availableMarks={availableMarks}
+        found={items.length}
       />
     </Screen>
   );

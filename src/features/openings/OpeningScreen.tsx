@@ -5,14 +5,20 @@ import { useQuotes } from '../quotes/quotes';
 import { cardFromBrief, getSet, type SetBrief } from '../../data/tcgdex';
 import { alert, menu } from '../../ui/Dialog';
 import { Button, CardTile, Card_, Chip, Empty, H2, IconButton, Input, Muted, Screen, Stepper, Title, toast } from '../../ui/ui';
-import { useGridWidth, useSets } from '../../hooks';
+import { useSets } from '../../hooks';
+import { CardFilterSheet, activeCardFilters } from '../cards/CardFilterSheet';
+import { ActiveFilters, FilterButton } from '../cards/FilterControls';
+import { cardQuickMenu } from '../cards/quickMenu';
+import { Icon } from '../../ui/Icon';
+import { CardRow } from '../../ui/CardRow';
+import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { useLocalNames } from '../../data/local';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
 import { useOpenings } from './store';
 import { chip, HEADING, usePalette } from '../../ui/theme';
-import { LANGS, LANG_NAMES, OPENING_KINDS, type Card, type Opening } from '../../types';
-import { isBasicEnergy } from '../cards/cardFilters';
+import { LANGS, LANG_NAMES, OPENING_KINDS, type Card, type Layout, type Opening } from '../../types';
+import { countCardFilters, isBasicEnergy, noCardFilters, passes, type CardFilters } from '../cards/cardFilters';
 import { ensureDetails } from '../cards/details';
 import { printLabel, withFoils } from '../cards/finishes';
 import { cardCode, count, fmtBRL, stamp } from '../../lib/format';
@@ -60,7 +66,11 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const { openingId } = route.params;
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const width = useGridWidth(3, 20, 12);
+  const { columns, gap, width } = useCardColumns();
+  const layout = useStore((s) => s.settings.layouts?.opening) ?? 'grid';
+  const setLayout = (l: Layout) => useStore.getState().setSettings({ layouts: { ...useStore.getState().settings.layouts, opening: l } });
+  const [filters, setFilters] = useState<CardFilters>(noCardFilters);
+  const [showFilters, setShowFilters] = useState(false);
   const opening = useOpenings((s) => s.openings.find((o) => o.id === openingId));
   const update = useOpenings((s) => s.update);
   const liga = useQuotes((s) => s.liga);
@@ -136,7 +146,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
     toast(`${local.name(c)}: ${(pulled.get(c.id) ?? 0) + 1} nesta abertura`);
   };
   const takeOne = (c: Card) => {
-    if (!pulled.get(c.id)) return navigation.navigate('Card', { cardId: c.id });
+    if (!pulled.get(c.id)) return;
     useOpenings.getState().pull(opening.id, c.id, -1);
     // The copy leaves the collection too, from the language of the opening first.
     const mine = Object.values(useStore.getState().owned).filter((o) => o.cardId === c.id && o.qty > 0);
@@ -239,7 +249,14 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const fits = (c: Card) => !q || fold(c.number).replace(/^0+(?=\d)/, '') === number || hasText(c.name, q) || hasText(local.name(c), q);
   // The cards that came out, the dearest first, so what paid for the opening is on top.
   const mine = [...pulledCards].sort((a, b) => (pullPrice(b.id, liga) ?? 0) - (pullPrice(a.id, liga) ?? 0));
-  const shown = (tab === 'pulls' ? mine : every).filter(fits);
+  const shown = (tab === 'pulls' ? mine : every).filter((c) => fits(c) && (!countCardFilters(filters) || passes(c, filters) === true));
+  const open = (c: Card) => navigation.navigate('Card', { cardId: c.id, around: shown.map((x) => x.id) });
+  const press = (c: Card) => (tab === 'set' ? add(c) : open(c));
+  // Holding a card opens its shortcuts, as in every list; here they can also take it out of the opening.
+  const hold = (c: Card) => {
+    useStore.getState().upsertCards([c]);
+    cardQuickMenu(c, () => open(c), pulled.get(c.id) ? [{ text: 'Tirar 1 desta abertura', icon: 'minus', onPress: () => takeOne(c) }] : []);
+  };
   const priceNote = (c: Card) => {
     const price = pullPrice(c.id, liga);
     const print = printLabel(c);
@@ -249,13 +266,13 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   return (
     <Screen>
       <FlatList
-        key="cards"
+        key={`cards-${layout}-${columns}`}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 80 }}
         data={shown}
-        numColumns={3}
+        numColumns={layout === 'list' ? 1 : columns}
         keyExtractor={(c) => c.id}
-        columnWrapperStyle={{ gap: 12 }}
-        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+        columnWrapperStyle={layout === 'list' ? undefined : { gap }}
+        ItemSeparatorComponent={() => <View style={{ height: layout === 'list' ? 8 : 14 }} />}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={18}
         ListHeaderComponent={
@@ -335,8 +352,15 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
               <Chip label={`Tirei · ${totals.copies}`} active={tab === 'pulls'} onPress={() => setTab('pulls')} />
               <Chip color="blue" label={`Edição: ${opening.setName ?? '—'}`} accessibilityLabel="Trocar a edição" onPress={() => setPicking(true)} />
             </View>
-            <Input icon="search" placeholder="Número ou nome da carta" value={query} onChangeText={setQuery} autoCorrect={false} />
-            <Muted>{tab === 'set' ? 'Toque na carta que saiu: soma 1 nesta abertura e em Tenho. Segure para tirar 1. Combo com boosters de outra edição: troque a edição e continue marcando. O preço de cada carta fica em "Tirei".' : 'Toque abre a carta, para cotar. Segure para tirar 1.'}</Muted>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Input icon="search" placeholder="Número ou nome da carta" value={query} onChangeText={setQuery} autoCorrect={false} />
+              </View>
+              <FilterButton count={countCardFilters(filters)} onPress={() => setShowFilters(true)} />
+              <ViewOptions layout={layout} onLayout={setLayout} />
+            </View>
+            <ActiveFilters items={activeCardFilters(filters).map((a) => ({ key: a.key, label: a.label, dot: a.dot, onRemove: () => setFilters(a.without) }))} onClear={() => setFilters(noCardFilters)} />
+            <Muted>{tab === 'set' ? 'Toque na carta que saiu: soma 1 nesta abertura e em Tenho. O botão − tira 1. Combo com boosters de outra edição: troque a edição e continue marcando. O preço de cada carta fica em "Tirei".' : 'Toque abre a carta, para cotar. O botão − tira 1.'}</Muted>
           </View>
         }
         ListEmptyComponent={
@@ -350,18 +374,35 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
             <Empty icon="search" title="Nenhuma carta com esse número ou nome" />
           )
         }
-        renderItem={({ item: c }) => (
-          <CardTile
-            card={c}
-            width={width}
-            owned={pulled.get(c.id)}
-            ownedLabel="Tirei"
-            note={tab === 'pulls' ? priceNote(c) : undefined}
-            onPress={() => (tab === 'set' ? add(c) : navigation.navigate('Card', { cardId: c.id, around: shown.map((x) => x.id) }))}
-            onLongPress={() => takeOne(c)}
-          />
-        )}
+        renderItem={({ item: c }) => {
+          const n = pulled.get(c.id);
+          const note = tab === 'pulls' ? priceNote(c) : undefined;
+          const list = layout === 'list';
+          return (
+            <View style={list ? { flexDirection: 'row', alignItems: 'center', gap: 8 } : undefined}>
+              {list ? (
+                <View style={{ flex: 1 }}>
+                  <CardRow card={c} note={[n ? `Tirei ${n}` : '', note].filter(Boolean).join(' · ') || undefined} onPressCard={press} onHoldCard={hold} />
+                </View>
+              ) : (
+                <CardTile card={c} width={width} owned={n} ownedLabel="Tirei" note={note} onPress={() => press(c)} onLongPress={() => hold(c)} />
+              )}
+              {n ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tirar 1 ${local.name(c)}`}
+                  hitSlop={6}
+                  onPress={() => takeOne(c)}
+                  style={({ pressed }) => [{ width: 36, height: 36, borderRadius: 18, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, list ? null : { position: 'absolute', left: 4, top: 4 }]}
+                >
+                  <Icon name="minus" size={18} color={p.onAccent} />
+                </Pressable>
+              ) : null}
+            </View>
+          );
+        }}
       />
+      <CardFilterSheet visible={showFilters} onClose={() => setShowFilters(false)} filters={filters} onChange={setFilters} />
     </Screen>
   );
 }

@@ -1,4 +1,6 @@
-import { SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
+import { useFonts } from '@expo-google-fonts/rubik/useFonts';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
+import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
@@ -19,7 +21,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const p = usePalette();
-  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Rubik_700Bold, Rubik_800ExtraBold });
   useEffect(() => {
     // One-off repair of cards saved by older versions; it needs the set list, so it waits for the network.
     const run = () =>

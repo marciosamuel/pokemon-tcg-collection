@@ -123,6 +123,12 @@ const shot = async (name) => { await page.waitForTimeout(700); await page.screen
 const seen = (text, exact = true) => page.getByText(text, { exact }).filter({ visible: true }).last();
 const tap = async (text, opts = {}) => { await page.getByText(text, { exact: opts.exact ?? true }).first().click(); };
 const tapSeen = async (text) => { await seen(text).click(); };
+// How a screen shows its cards: the choice is behind one button, the same everywhere.
+const cardsAs = async (choice) => {
+  await page.getByLabel('Como ver as cartas').filter({ visible: true }).last().click();
+  await page.getByLabel(choice, { exact: true }).filter({ visible: true }).last().click();
+  await tapSeen('Fechar'); await page.getByText('Cartas por linha na grade').waitFor({ state: 'detached' }); await page.waitForTimeout(300);
+};
 // What leaves a deck, a binder or the collection is behind one button.
 const send = async (text) => { await seen('Exportar ou compartilhar').click(); await seen(text).click(); };
 const steps = [];
@@ -178,6 +184,19 @@ await step('05a-next-card', async () => {
   // "Back" returns to the list, not to the cards passed on the way.
   await page.getByLabel('Voltar').filter({ visible: true }).last().click();
   await page.getByText('Cotação', { exact: true }).waitFor({ state: 'detached' });
+});
+await step('04d-collection-view', async () => {
+  // A list, then five in a row, then the three it starts with; the choice outlives the screen.
+  await cardsAs('Ver em lista'); await page.getByLabel('Atalhos de Ultra Ball').filter({ visible: true }).waitFor(); await shot('04d-list');
+  await page.getByLabel('Atalhos de Ultra Ball').filter({ visible: true }).click(); await seen('Abrir a carta').waitFor(); await tapSeen('Fechar'); await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
+  await cardsAs('5 cartas por linha'); await shot('04d-five');
+  await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await tap('Coleção');
+  const five = await seen('Ultra Ball').boundingBox(); if (five.width > 80) throw new Error('five in a row should be kept');
+  await cardsAs('3 cartas por linha');
+  // A filter shows under the search, and one tap clears them all.
+  await page.getByLabel('Ordenar e filtrar').filter({ visible: true }).click(); await page.getByLabel('Pokémon ex', { exact: true }).filter({ visible: true }).click(); await tapSeen('Ver 0 cartas');
+  await page.getByLabel('Tirar o filtro ex').filter({ visible: true }).waitFor(); await shot('04d-filter');
+  await page.getByLabel('Limpar os filtros').filter({ visible: true }).click(); await seen('Ultra Ball').waitFor();
 });
 await step('05-card', async () => { await tap('Honchkrow'); await page.getByText('Cotação', { exact: true }).waitFor(); await page.getByText('≈ R$ 13,75', { exact: false }).first().waitFor(); });
 await step('05b-liga-quote', async () => {
@@ -342,7 +361,7 @@ await step('09c-quick-mark', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('DLR · 2026 · 250 cartas').waitFor(); await tapSeen('Delta Reign'); await page.getByText('Deino').first().waitFor();
   await tap('Marcar rápido');
-  await page.getByText('Toque soma 1 em Tenho. Segure para tirar 1.').waitFor();
+  await page.getByText('Toque soma 1 em Tenho. Segure para os atalhos.').waitFor();
   await tapSeen('Deino'); await tapSeen('Deino');
   await page.getByText('Tenho 2', { exact: true }).waitFor();
   await tap('✓ Marcando rápido');
@@ -371,7 +390,7 @@ await step('09e-chinese-card', async () => {
   await seen('Japonesa e chinesa').waitFor(); await seen('1 carta').waitFor();
   await shot('09e-japanese-print');
   await seen('メタモン').click(); await seen('Toque num quadro para somar 1 em ZH. Segure para tirar 1.').waitFor();
-  await page.getByLabel(/^Tenho: \d+/).click(); await seen('Tenho 1').waitFor();
+  await page.getByLabel('Aumentar Tenho', { exact: true }).filter({ visible: true }).first().click(); await seen('Tenho 1').waitFor();
   await back(); await seen('Chinês simplificado').waitFor();
   // A name the Chinese database does not know: the international prints come up on their own, kept as Chinese.
   await input.fill('Absol');
@@ -468,7 +487,7 @@ await step('09g-card-place', async () => {
   // The Prize Pack print of it is a card of its own, with its own count; the one without the stamp is a tap away.
   await page.getByLabel('Ir para Prize Pack 9', { exact: true }).filter({ visible: true }).last().click(); await seen('Selo Prize Pack Series Nine').waitFor();
   await seen('Na página da Liga, escolha a edição Prize Pack Series Nine', false).waitFor();
-  const owned = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
+  const owned = page.getByLabel('Aumentar Tenho', { exact: true }).filter({ visible: true }).first();
   await owned.click(); await seen('Tenho 1').first().waitFor(); await shot('09g-prize-pack');
   const box = await owned.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
   await seen('Tenho 0').first().waitFor();
@@ -522,8 +541,7 @@ await step('10b-deck', async () => {
   await tapSeen('Fechar');
   await page.getByText('Cópias no deck').waitFor({ state: 'detached' });
   // The steps below use the list, which keeps the buttons of each card in sight.
-  await page.getByLabel('Ver em lista').filter({ visible: true }).click();
-  await page.getByLabel('Ver as figuras').filter({ visible: true }).waitFor();
+  await cardsAs('Ver em lista');
 });
 await step('10b1-deck-colors', async () => {
   await page.getByLabel('Personalizar capa').filter({ visible: true }).click();
@@ -783,18 +801,19 @@ await step('11h-hold-everywhere', async () => {
   await seen('Importar lista para ele').waitFor(); await tapSeen('Abrir'); await seen('Página 1 de 1').waitFor({ timeout: 8000 });
   await hold(seen('Honchkrow'));
   await seen('Trocar a carta deste bolso').waitFor(); await seen('Tirar do fichário').waitFor(); await shot('11h-pocket-menu'); await tapSeen('Fechar'); await page.getByText('Abrir a carta').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
-  // The counters of the card page: a tap adds one, a long press takes it back.
+  // The counters of the card page: one button adds a copy, the other takes it back.
   await seen('Honchkrow').click(); await page.getByText('Cotação', { exact: true }).waitFor();
-  const want = page.getByLabel(/^Quero: \d+/);
+  const counter = (name) => page.getByLabel(name, { exact: true }).filter({ visible: true }).first();
+  const [want, lessWant] = [counter('Aumentar Quero'), counter('Diminuir Quero')];
   await want.click(); await seen('Quero 1').waitFor();
-  await page.waitForTimeout(500); await hold(want); await seen('Quero 0').waitFor();
+  await page.waitForTimeout(500); await lessWant.click(); await seen('Quero 0').waitFor();
   // A copy marked as owned takes one from the wanted two.
   await page.waitForTimeout(500); await want.click(); await seen('Quero 1').waitFor();
   await page.waitForTimeout(500); await want.click(); await seen('Quero 2').waitFor();
-  const have = page.getByLabel(/^Tenho: \d+/).filter({ visible: true }).last();
+  const [have, lessHave] = [counter('Aumentar Tenho'), counter('Diminuir Tenho')];
   await page.waitForTimeout(500); await have.click(); await seen(/^Tenho \d+, Quero 1$/).waitFor();
   await page.getByLabel('Quero: 1').filter({ visible: true }).last().waitFor(); await shot('11i-have-takes-from-want');
-  await page.waitForTimeout(500); await hold(have); await hold(want); await seen('Quero 0').waitFor();
+  await page.waitForTimeout(500); await lessHave.click(); await lessWant.click(); await seen('Quero 0').waitFor();
   // An expansion in the search.
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Megaevolução').waitFor(); await page.waitForTimeout(400);
@@ -993,7 +1012,7 @@ await step('25-deck-swap', async () => {
   await seen('falta DLR 070 · você tem MEG 070').waitFor();
   await shot('25-swap-offer');
   // One of them from the panel of the card.
-  await page.getByLabel('Ver as figuras').filter({ visible: true }).click();
+  await cardsAs('Ver em grade');
   await seen('Faltam · 3').waitFor();
   await page.getByLabel('Zoroark no deck').filter({ visible: true }).first().click();
   await seen('Trocar 1 por MEG 071').waitFor();
@@ -1168,7 +1187,7 @@ await step('28-filters', async () => {
   await tap('Coleção'); await seen('Inkay').waitFor();
   const inkays = () => page.getByText('Inkay', { exact: true }).filter({ visible: true }).count();
   const before = await inkays();
-  await label('Ordenar e filtrar').click(); await label('Pokémon de Dragão').click(); await label('Ataque com Psíquico').click(); await tapSeen('Pronto');
+  await label('Ordenar e filtrar').click(); await label('Pokémon de Dragão').click(); await label('Ataque com Psíquico').click(); await label('Pronto').click();
   await seen('Hydreigon').waitFor({ timeout: 10000 });
   for (let i = 0; i < 20 && (await inkays()) >= before; i++) await page.waitForTimeout(200);
   if ((await inkays()) >= before) throw new Error('the collection should leave Inkay out');
@@ -1236,7 +1255,7 @@ await step('31-finishes', async () => {
   await label('Aumentar Reverse foil').click();
   await shot('31-card-versions');
   await label('Abrir a versão Reverse foil').click();
-  await page.getByLabel('Tenho: 2. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  await page.getByLabel('Tenho: 2').filter({ visible: true }).waitFor();
   await seen('Sableye DLR 062 normal', false).waitFor().catch(() => undefined);
   await shot('31-reverse-card');
   // A stamped print is still marked from the page of the card.
@@ -1276,10 +1295,10 @@ await step('32-deck-builder', async () => {
   // A fifth copy of a name is refused.
   await tile('Sableye').click(); await seen('já tem 4 cópias no deck', false).waitFor();
   await count(6); await shot('32-deck-tray');
-  // One out from the card of the search, one out from the row of the deck.
+  // One out from the card of the search. The row of the deck only opens it, as a tap does everywhere.
   await label('Tirar 1 Sableye do deck').click(); await count(5);
-  await label('Sableye: 3 no deck. Toque tira 1.').click(); await count(4);
-  await label('Sableye: 2 no deck. Toque tira 1.').waitFor();
+  await label('Sableye: 3 no deck').click(); await label('Tirar 1 Sableye').click(); await count(4);
+  await page.getByLabel(/Fechar as cartas do deck$/).filter({ visible: true }).last().click(); await label('Sableye: 2 no deck').waitFor();
   // Basic Energy has no limit.
   for (let n = 5; n <= 9; n++) { await tile('Energia de Escuridão').click(); await count(n); }
   await seen('Pokémon 3 · Treinador 1 · Energia 5').waitFor(); await shot('32-deck-energy');
@@ -1342,7 +1361,7 @@ await step('34-prize-packs', async () => {
   await tapSeen('Marcar rápido'); await seen('Prize Pack 9 · Foil').click(); await seen('Sableye: tenho 1').waitFor();
   await tapSeen('✓ Marcando rápido');
   await page.getByText('Sableye', { exact: true }).filter({ visible: true }).first().click();
-  await seen('Prize Pack 9 · Foil').waitFor(); await page.getByLabel('Tenho: 1. Toque soma 1, segure tira 1.').filter({ visible: true }).waitFor();
+  await seen('Prize Pack 9 · Foil').waitFor(); await page.getByLabel('Tenho: 1').filter({ visible: true }).waitFor();
   await shot('34-prize-card');
 });
 
@@ -1509,10 +1528,10 @@ await step('43-grid-views', async () => {
   await page.getByLabel('Ver em grade').filter({ visible: true }).first().click(); await page.getByLabel('Ver em lista').filter({ visible: true }).first().waitFor();
   await shot('43-decks-grid');
   await tapSeen('Faltantes de todos os decks'); await seen('Faltantes dos decks').waitFor();
-  await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
+  await cardsAs('Ver em grade'); await seen(/^(Falta 1|Faltam \d+) de \d+$/).waitFor();
   await shot('43-needs-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
-  await page.getByLabel('Ver todos: Fichários').first().click(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await seen('Segure para editar', false).waitFor();
+  await page.getByLabel('Ver todos: Fichários').first().click(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click(); await page.getByLabel(/^Mais opções de/).filter({ visible: true }).first().waitFor();
   await shot('43-binders-grid');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Buscar'); await seen('Séries').waitFor(); await page.getByLabel('Ver em grade').filter({ visible: true }).last().click();
