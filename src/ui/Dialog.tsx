@@ -17,7 +17,7 @@ export type DialogAction = {
 };
 
 type DialogState = { title: string; message?: string; actions: DialogAction[]; menu: boolean };
-type ToastState = { id: number; message: string; long: boolean; undo?: () => void };
+type ToastState = { id: number; message: string; long: boolean; undo?: () => void; bottom?: number };
 
 let setDialog: ((d: DialogState | null) => void) | null = null;
 let setToast: ((t: ToastState | null) => void) | null = null;
@@ -33,14 +33,14 @@ export function menu(title: string, actions: DialogAction[], message?: string) {
   setDialog?.({ title, message, actions: actions.filter((a) => a.style !== 'cancel'), menu: true });
 }
 
-/** A short note near the bottom of the screen that goes away by itself. */
-export function toast(message: string, long = false) {
-  setToast?.({ id: ++toastId, message, long });
+/** A short note near the bottom of the screen that goes away by itself. `bottom` lifts it over what the screen has down there. */
+export function toast(message: string, long = false, bottom?: number) {
+  setToast?.({ id: ++toastId, message, long, bottom });
 }
 
 /** A note of something that was just done, with "Desfazer" beside it for a few seconds. */
-export function toastUndo(message: string, undo: () => void) {
-  setToast?.({ id: ++toastId, message, long: true, undo });
+export function toastUndo(message: string, undo: () => void, bottom?: number) {
+  setToast?.({ id: ++toastId, message, long: true, undo, bottom });
 }
 
 function ToastView({ state }: { state: ToastState | null }) {
@@ -64,7 +64,7 @@ function ToastView({ state }: { state: ToastState | null }) {
 
   if (!shown) return null;
   return (
-    <View pointerEvents={shown.undo ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 92, alignItems: 'center', paddingHorizontal: 24 }}>
+    <View pointerEvents={shown.undo ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, bottom: shown.bottom ?? insets.bottom + 92, alignItems: 'center', paddingHorizontal: 24 }}>
       <Animated.View
         style={{
           opacity,
