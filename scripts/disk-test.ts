@@ -21,6 +21,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   let s = mk();
   assert((await s.getItem('store')) === '{"old":169}', 'first run reads the old place');
+  assert(JSON.stringify(await mk().getValue('store')) === '{"old":169}', 'also when it is asked already read as JSON');
   s.setItem('store', '{"n":1}'); s.setItem('store', '{"n":2}');
   await wait(20); await s.flush();
   assert(files.size === 1, 'two quick saves make one write');
@@ -36,6 +37,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   assert(errors.length === 1, 'a failed save is reported');
   let r = mk();
   assert((await r.getItem('store')) === '{"n":4}', 'after an interrupted save the last good state is read');
+  assert(JSON.stringify(await r.getValue('store')) === '{"n":4}', 'and the same when it is asked already read as JSON');
   // The failed save is tried again with the next one.
   await s.getItem('other'); s.setItem('other', '{"q":1}'); await s.flush();
   r = mk();
