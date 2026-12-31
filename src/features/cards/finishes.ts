@@ -52,11 +52,14 @@ export const variantsOf = (card: Card): Variants | undefined => byRarity(card) ?
  * as the same buyer asked.
  */
 export function ligaFinish(card: Card): LigaFinish | undefined {
+  // A Prize Pack is an edition of its own at the store, with a plain and a foil print at most.
+  if (card.stamp) return card.foil ? 'foil' : onlyFoil({ ...card, origin: undefined }) ? 'only' : 'normal';
   const v = variantsOf(card);
   const kind = card.foil ?? (v && !v.normal && v.holo ? 'holo' : 'normal');
   if (!v) return kind;
   const printed = (['normal', 'holo', 'reverse'] as const).filter((k) => v[k]);
   if (printed.length === 3) return kind === 'normal' ? kind : undefined;
+  if (printed.length === 1 && printed[0] === kind) return 'only';
   const slot = printed.indexOf(kind);
   return slot === 1 ? 'foil' : 'normal';
 }
@@ -79,6 +82,16 @@ export function extraFoils(card: Card): FoilKind[] {
   if (v.normal && v.holo) out.push('holo');
   if (v.reverse) out.push('reverse');
   return out;
+}
+
+/**
+ * The other finishes of a card, normal, foil and reverse foil, which share one page at the store.
+ * None for a stamped print, a second reverse or a card of an Asian database.
+ */
+export function finishSiblings(card: Card, cards: Record<string, Card>): Card[] {
+  const base = card.origin ? cards[card.origin] : card;
+  if (!base || card.stamp || card.db) return [];
+  return [base, ...extraFoils(base).map((k) => foilCard(base, k))].filter((c) => c.id !== card.id);
 }
 
 /** A stamp that names a second reverse foil pattern ("Reverse Friend Ball"), not a stamp printed on the card. */

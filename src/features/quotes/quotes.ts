@@ -132,4 +132,4 @@ export async function brlRates(): Promise<Rates | null> {
   }
 }
 
-export { ligaPageToKeep, priceFor, quoteNote, sameLigaPage } from './ligaPage';
+export { isExact, ligaPageToKeep, priceFor, quoteNote, sameLigaPage } from './ligaPage';
