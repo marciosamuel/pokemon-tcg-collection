@@ -1290,6 +1290,7 @@ await step('32-deck-builder', async () => {
   const count = (n) => page.getByLabel(new RegExp(`^Montando: ${n} de 60`)).filter({ visible: true }).last().waitFor();
   // The builder opens on the cards of the format, with no expansion to choose first.
   await count(2); await seen('Pokémon 1 · Treinador 1').waitFor(); await seen('Sableye').first().waitFor(); await shot('32-deck-start');
+  const counter = await seen(/^\d+ cartas$/).boundingBox(); if (counter.height > 30) throw new Error('the count is squeezed: ' + JSON.stringify(counter));
   // One kind at a time.
   await label('Só Item').click(); await seen('Umbreon').waitFor({ state: 'detached' }); await tile('Ultra Ball').waitFor();
   await label('Só Energia básica').click(); await tile('Energia de Escuridão').waitFor(); await shot('32-deck-kind');
@@ -1710,7 +1711,10 @@ await step('49-standard-deck', async () => {
   const versions = () => page.getByLabel(/^Ver as \d+ versões de Sableye/).filter({ visible: true }).last();
   await input.fill('Sableye'); await versions().waitFor(); await seen('1 carta').waitFor(); await seen('SSH 062', false).waitFor(); await shot('49-grouped');
   await seen('Sableye').click(); await count(2); await seen('Sableye').click(); await count(3);
-  await versions().click(); await seen('2 no deck').waitFor(); await seen('DLR 062', false).waitFor(); await page.waitForTimeout(400); await shot('49-versions');
+  // The sheet opens on as many prints as its button says.
+  await page.waitForTimeout(800);
+  const said = (await versions().getAttribute('aria-label')).match(/\d+/)[0];
+  await versions().click(); await seen(`${said} versões. `, false).waitFor(); await seen('2 no deck').waitFor(); await seen('DLR 062', false).waitFor(); await page.waitForTimeout(400); await shot('49-versions');
   await seen('DLR 062', false).click(); await seen('Sableye: 2 cópias trocadas para DLR 062').waitFor(); await count(3);
   const held = () => page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state.decks.find((d) => d.name === 'Rotação').cards.map((c) => `${c.qty} ${c.cardId}`).sort().join(', '));
   await page.waitForTimeout(1200);

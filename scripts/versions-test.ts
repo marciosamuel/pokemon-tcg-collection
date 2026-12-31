@@ -1,6 +1,6 @@
 // Checks of the prints of one card put together.
 // Run: npx tsx scripts/versions-test.ts
-import { cardFromDetail } from '../src/data/tcgdex';
+import { byNumber, cardFromDetail } from '../src/data/tcgdex';
 import { faceOf, groupVersions, playKey, unreadTwins } from '../src/features/cards/versions';
 import type { Card } from '../src/types';
 
@@ -31,5 +31,8 @@ eq('the one picked by hand comes first', faceOf(prints, 'a-1', n({ 'b-1': 1 }), 
 const read = (damage: string | number) => playKey(cardFromDetail({ id: 'a-1', localId: '1', name: 'Pikachu', category: 'Pokemon', hp: 70, attacks: [{ name: 'Thunder', damage }], set: { id: 'a', name: 'A' } }, 'A'));
 eq('the damage reads the same however it is written', read('50+') === read(50), true);
 eq('another damage is another card', read(50) === read(60), false);
+
+eq('many prints of a name in one expansion wait to be read', ids(Array.from({ length: 5 }, (_, i) => card(`c-${i}`, 'Pikachu'))).length, 5);
+eq('the numbers of a set in order', ['TG02', '10', '2', '100', '10a', 'TG01'].sort(byNumber), ['2', '10', '10a', '100', 'TG01', 'TG02']);
 
 if (failed) process.exit(1);

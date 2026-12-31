@@ -5,7 +5,7 @@ import { useLocalName } from '../../data/local';
 import { useGridWidth } from '../../hooks';
 import { useStore } from '../../store';
 import type { Card } from '../../types';
-import { Body, CardTile, H2, Muted } from '../../ui/ui';
+import { Body, Button, CardTile, H2, Muted } from '../../ui/ui';
 import { Sheet } from '../../ui/Sheet';
 import { usePalette } from '../../ui/theme';
 import { ensureDetails } from './details';
@@ -13,7 +13,7 @@ import { groupVersions, playKey, type Version } from './versions';
 
 type Props = {
   version: Version;
-  /** The foil, reverse foil and stamped prints of a card. Not given for a deck, which counts them as that card. */
+  /** The foil, reverse foil and stamped prints of a card. */
   printsOf?: (card: Card) => Card[];
   hint: string;
   owned: (card: Card) => number;
@@ -30,6 +30,8 @@ export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, 
   const cards = useStore((s) => s.cards);
   const [more, setMore] = useState<string[]>([]);
   const [reading, setReading] = useState(true);
+  // The sheet opens on the prints the list counted; the ones from other expansions wait behind a button.
+  const [all, setAll] = useState(false);
   const face = version.face;
   useEffect(() => {
     let alive = true;
@@ -53,22 +55,25 @@ export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, 
     const key = playKey(cards[face.origin ?? face.id] ?? face);
     const ids = new Set(listed.map((c) => c.id));
     const others = more.map((id) => cards[id]).filter((c) => c && !ids.has(c.id) && key && playKey(c) === key);
-    const all = [...listed, ...others];
-    const wide = printsOf ? [...all, ...all.filter((c) => !c.origin).flatMap(printsOf)] : all;
+    const both = [...listed, ...others];
+    const wide = printsOf ? [...both, ...both.filter((c) => !c.origin).flatMap(printsOf)] : both;
     const once = [...new Map(wide.map((c) => [c.id, c])).values()];
     // Until they were read, the prints of the list may turn out to be another card.
     return key ? groupVersions(once, (_, g) => g[0]).find((g) => g.prints.some((c) => c.id === face.id))?.prints ?? once : once;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, cards, more, face, !!printsOf]);
+  const counted = useMemo(() => new Set(version.prints.map((c) => c.id)), [version]);
+  const rest = prints.filter((c) => !counted.has(c.id)).length;
+  const shown = all ? prints : prints.filter((c) => counted.has(c.id));
   return (
     <Sheet visible onClose={onClose}>
       <View style={{ gap: 12, paddingHorizontal: 2, paddingBottom: 8 }}>
         <View style={{ gap: 2 }}>
           <H2>{name}</H2>
-          <Muted>{prints.length === 1 ? '1 versão' : `${prints.length} versões`}. {hint}</Muted>
+          <Muted>{shown.length === 1 ? '1 versão' : `${shown.length} versões`}. {hint}</Muted>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 14 }}>
-          {prints.map((c) => {
+          {shown.map((c) => {
             const n = inDeck?.(c) ?? 0;
             return (
               <View key={c.id} style={{ borderRadius: 12 }}>
@@ -86,6 +91,7 @@ export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, 
             );
           })}
         </View>
+        {rest && !all ? <Button small variant="secondary" label={rest === 1 ? 'Ver mais 1 de outra edição' : `Ver mais ${rest} de outras edições`} onPress={() => setAll(true)} /> : null}
         {reading ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ActivityIndicator size="small" color={p.link} />
