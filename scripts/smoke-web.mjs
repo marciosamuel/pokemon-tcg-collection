@@ -1359,7 +1359,9 @@ await step('33-type-bar', async () => {
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   await label('Tipo Dragão').click();
   await seen('2 cartas').waitFor({ timeout: 10000 }); await seen('Hydreigon').first().waitFor(); await shot('33-type-search');
-  if (await page.getByLabel('Tirar o filtro Dragão', { exact: true }).filter({ visible: true }).count()) throw new Error('the type is already lit in its row');
+  // The chosen type can be out of sight in its row, so it is also among the active filters, like on every screen of cards.
+  await label('Tirar o filtro Dragão').click(); await browsing();
+  await label('Tipo Dragão').click(); await seen('2 cartas').waitFor({ timeout: 10000 });
   await label('Tipo Dragão').click(); await browsing();
   // The same row in the collection.
   await tap('Coleção'); await seen('Absol').first().waitFor();
@@ -1445,7 +1447,10 @@ await step('36-openings', async () => {
   await shot('36-opening-cards');
   await tapSeen('Tirei · 3'); await seen('Sem cotação').first().waitFor(); await seen('As 2 que faltam ainda não entraram na conta', false).waitFor(); await shot('36-opening-pulls');
   // Taking one copy back, from the opening and from the collection.
-  await seen('Honchkrow').click({ delay: 600 }); await seen('Tirei · 2').waitFor();
+  await label('Tirar 1 Honchkrow').click(); await seen('Tirei · 2').waitFor();
+  // Holding a card opens the same shortcuts as everywhere else.
+  await seen('Honchkrow').click({ delay: 600 }); await seen('Tirar 1 desta abertura').waitFor(); await tapSeen('Fechar');
+  await page.getByText('Tirar 1 desta abertura').waitFor({ state: 'detached' }); await page.waitForTimeout(400);
   // Only the two cards of the opening are quoted, at R$ 2,40 each.
   await tapSeen('Cotar 2 cartas na Liga'); await seen('2 cartas cotadas agora').waitFor({ timeout: 15000 });
   await label('Voltar').click(); await seen('Valeu a pena?').waitFor(); await seen('R$ 4,80').waitFor(); await seen('Prejuízo').waitFor(); await seen('R$ 20,10').waitFor(); await seen('2 de 2 cartas diferentes cotadas', false).waitFor(); await shot('36-opening-quoted');

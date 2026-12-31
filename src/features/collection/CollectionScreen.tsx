@@ -449,10 +449,11 @@ export function CollectionScreen() {
         />
       )}
       {/* Over the list, and above the bar of the cards being chosen when it is there. */}
-      <ScrollTopButton visible={top.far} onPress={toTop} bottom={picked ? 84 : 16} />
+      <ScrollTopButton visible={top.far} onPress={toTop} bottom={picked ? 100 : 16} />
       {picked ? (
         // While choosing, the bar keeps the count and the way out in reach of the thumb.
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderTopColor: p.border, backgroundColor: p.surface }}>
+        // The room under it is for the ball of the tab bar, which rises over its edge.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 26, borderTopWidth: 1, borderTopColor: p.border, backgroundColor: p.surface }}>
           <View style={{ flex: 1 }}>
             <Body style={{ fontWeight: '700' }}>{count(picked.size, 'escolhida', 'escolhidas')}</Body>
             <View style={{ flexDirection: 'row', gap: 14 }}>
