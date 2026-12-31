@@ -3,7 +3,7 @@ import { useNavigation, useRoute } from '../../navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CARD_DBS,
@@ -33,7 +33,8 @@ import { findEverywhere, type PrintHit } from '../../data/printed';
 import { CardFilterSheet, activeCardFilters, type OwnFilter } from '../cards/CardFilterSheet';
 import { DEFAULT_COVER } from '../binders/Cover';
 import { DeckTray } from '../decks/DeckTray';
-import { menu } from '../../ui/Dialog';
+import { menu, toastUndo } from '../../ui/Dialog';
+import { tick } from '../../ui/haptics';
 import { Icon } from '../../ui/Icon';
 import { LigaNames, lastLigaText, ligaPrintSearch } from '../quotes/LigaAuto';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
@@ -43,7 +44,7 @@ import { SerieTile } from './SerieTile';
 import { SetTile } from './SetTile';
 import { Body, Button, Chip, Empty, H2, IconButton, Input, Muted, ProgressBar, Screen, Title, toast, ViewToggle } from '../../ui/ui';
 import { CardCell, CardGrid, type CardGridRef } from '../../ui/CardGrid';
-import { useDeckCounts, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
+import { useDeckCounts, useDeckUsage, usePlayPool, useGridWidth, useLayout, useStable, useOwnedIndex, useSetProgress } from '../../hooks';
 import type { RootStackParamList } from '../../navigation';
 import { localName, useCardLang, useLocalSerieNames, useLocalSetNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -51,6 +52,7 @@ import { HEADING, usePalette } from '../../ui/theme';
 import { LANG_NAMES, type Card, type Lang } from '../../types';
 import { countCardFilters, filterParams, isBasicEnergy, isEx, isMega, noCardFilters, passes, readsCards, type CardFilters } from '../cards/cardFilters';
 import { COPY_LIMIT, fitsCopyLimit } from '../decks/deckRules';
+import { builderFilters, capMineFirst, KINDS, kindOf, toggleKind, toggleType } from '../decks/builderFilters';
 import { isReady } from '../decks/deckState';
 import { ensureDetails, skipDetails } from '../cards/details';
 import { withPrints } from '../cards/finishes';
@@ -96,11 +98,14 @@ export function ExploreScreen() {
   const [openSerie, setOpenSerie] = useState<Serie | null>(null);
   const serieName = useLocalSerieNames();
   const [own, setOwn] = useState<OwnFilter>('all');
-  const [order, setOrder] = useState<Order>('default');
+  // A deck is built first with the cards the person has.
+  const [order, setOrder] = useState<Order>(deckId ? 'owned' : 'default');
+  // The deck under the search, open over the lower part of the screen or closed to one line.
+  const [trayOpen, setTrayOpen] = useState(false);
   // How tall the deck being built stands at the bottom, so nothing is drawn under it.
   const [trayHeight, setTrayHeight] = useState(0);
   // Filters as in the deck builder of TCG Live: type, energy of the attacks, stage, Mega, ex, Standard.
-  const [filters, setFilters] = useState<CardFilters>(noCardFilters);
+  const [filters, setFilters] = useState<CardFilters>(deckId ? builderFilters : noCardFilters);
   const [showFilters, setShowFilters] = useState(false);
   // How the list on the screen was narrowed: by the database ('server'), or still to be checked card
   // by card as their details are read ('client'). Null for a list the filters do not apply to.
@@ -133,7 +138,10 @@ export function ExploreScreen() {
   // True while `asLang` was chosen by the app, for a numbering no database had; it leaves with that search.
   const autoLang = useRef(false);
   const markLang = asLang ?? langForDb(db);
-  const idx = useOwnedIndex();
+  const ownIdx = useOwnedIndex();
+  const pool = usePlayPool();
+  // To play, a foil or stamped copy counts for the card it is a print of.
+  const idx = deckId ? pool : ownIdx;
   const states = useStore((s) => s.states);
   const deck = useStore((s) => s.decks.find((d) => d.id === deckId));
   const w = useGridWidth(3);
@@ -142,6 +150,8 @@ export function ExploreScreen() {
   const f = db === 'en' ? filters : noCardFilters;
   const active = countCardFilters(f) > 0;
   const fKey = JSON.stringify(f);
+  // The filters a deck starts with are where "back" ends, not one more step of it.
+  const atStart = !!deckId && fKey === JSON.stringify(builderFilters);
   // Nothing typed and no expansion open: the filters alone ask the whole database.
   const everywhere = active && !query.trim() && !openSet;
 
@@ -226,9 +236,9 @@ export function ExploreScreen() {
   // "Back" first undoes what was typed or opened here, and only then leaves the screen.
   // One level at a time: the search or the expansion first, then the series.
   const searching = !!query || !!openSet;
-  const canReset = searching || active || !!openSerie;
+  const canReset = searching || (active && !atStart) || !!openSerie;
   const reset = useCallback(() => {
-    if (!searching) return active ? setFilters(noCardFilters) : setOpenSerie(null);
+    if (!searching) return active && !atStart ? setFilters(deckId ? builderFilters : noCardFilters) : setOpenSerie(null);
     setQuery('');
     setOpenSet(null);
     if (autoLang.current) {
@@ -236,16 +246,20 @@ export function ExploreScreen() {
       setAsLang(undefined);
       setPrint(undefined);
     }
-  }, [searching, active]);
+  }, [searching, active, atStart, deckId]);
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (trayOpen) {
+          setTrayOpen(false);
+          return true;
+        }
         if (!canReset) return false;
         reset();
         return true;
       });
       return () => sub.remove();
-    }, [canReset, reset]),
+    }, [trayOpen, canReset, reset]),
   );
   // Tapping the Buscar tab again while it is open goes back to the list of sets.
   useEffect(() => {
@@ -276,7 +290,7 @@ export function ExploreScreen() {
           const mine = (id: string) => (idx.get(id)?.qty ?? 0) > 0;
           const briefs = (await searchByFilters(filterParams(f))).filter((b) => (!f.mega || isMega(b.name)) && (!f.ex || isEx(b.name)) && (own === 'all' || mine(b.id) === (own === 'have')));
           all = briefs.length;
-          cards = await Promise.all(briefs.slice(0, LIST_CAP).map((b) => cardFromBrief(b)));
+          cards = await Promise.all((deckId ? capMineFirst(briefs, LIST_CAP, mine) : briefs.slice(0, LIST_CAP)).map((b) => cardFromBrief(b)));
           how = 'server';
           if (my === seq.current) {
             setFromJa(false);
@@ -375,8 +389,11 @@ export function ExploreScreen() {
             if (!cards.length && db !== 'en') missed = `${printed[2]}/${printed[3]}`;
           }
           if (!cards.length && name) {
-            let briefs = await searchByName(name, active ? 300 : 120, db, active ? filterParams(f, true) : '');
-            if (active) how = 'server';
+            // The mark that says "Standard" may be missing from a basic Energy, which is always legal:
+            // Energy cards are asked for without it and checked one by one.
+            const energy = f.standard && /energ/i.test(name);
+            let briefs = await searchByName(name, active ? 300 : 120, db, active ? filterParams(energy ? { ...f, standard: false } : f, true) : '');
+            if (active) how = energy ? 'client' : 'server';
             // Asian databases only know local names, so a name typed in English goes through the Pokédex number.
             if (!briefs.length && db !== 'en' && /^[\x20-\x7e]+$/.test(name)) briefs = await searchByEnglishName(name, db);
             cards = await Promise.all(briefs.map((b) => cardFromBrief(b, undefined, db)));
@@ -510,14 +527,29 @@ export function ExploreScreen() {
     setPrint(asked);
     setAsk(null);
   };
+  // As in a deck builder: a tap puts one copy in, up to four of the same name.
+  const putIn = (c: Card) => {
+    // Read from the store: taps can come faster than the screen is drawn.
+    const now = useStore.getState().decks.find((d) => d.id === deckId);
+    if (!now) return;
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
+    if (!fitsCopyLimit(now, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
+    tick();
+    useStore.getState().upsertCards([c]);
+    useStore.getState().setDeckQty(now.id, c.id, (now.cards.find((x) => x.cardId === c.id)?.qty ?? 0) + 1);
+  };
+  const takeOut = (c: Card) => {
+    const now = useStore.getState().decks.find((d) => d.id === deckId);
+    const cur = now?.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
+    if (!now || !cur) return;
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
+    tick();
+    useStore.getState().setDeckQty(now.id, c.id, cur - 1);
+    if (cur === 1) toastUndo(`${localName(c)} saiu do deck`, () => useStore.getState().setDeckQty(now.id, c.id, 1));
+  };
   const onTile = (c: Card) => {
     if (deckId && deck) {
-      if (isReady(deck)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
-      // As in a deck builder: a tap puts one copy in, up to four of the same name.
-      if (!fitsCopyLimit(deck, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
-      const cur = deck.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
-      useStore.getState().upsertCards([c]);
-      useStore.getState().setDeckQty(deckId, c.id, cur + 1);
+      putIn(c);
     } else if (listId && tempFor) {
       // Chosen to hold a pocket until its own card arrives.
       if (c.id === tempFor) return toast('Esta já é a carta oficial do bolso');
@@ -610,66 +642,58 @@ export function ExploreScreen() {
 
   const nameOfSerie = (g: Serie) => (g.id ? (db === 'en' ? serieName(g.id, g.name) : g.name) : 'Outras expansões');
 
-  const header = (
-    <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {picker || canReset ? (
-          <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
-        ) : null}
-        <View style={{ flex: 1 }}>
-          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
-          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para ver a carta.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Input
-            icon="search"
-            placeholder="Nome ou código (Umbreon, DLR 69, CSV4C 125)"
-            value={query}
-            onChangeText={setQuery}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-        </View>
-        {db === 'en' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={active ? `Filtros (${chosen.length})` : 'Filtros'}
-            onPress={() => setShowFilters(true)}
-            style={{ width: 46, height: 46, borderRadius: 14, borderWidth: 1, borderColor: active ? p.primary : p.border, backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name="filter" size={18} color={active ? p.primary : p.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      {db === 'en' ? (
-        // The types in one row, as a deck builder has them: a tap looks for the Pokémon of that type.
-        <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
-      ) : null}
-      {chips.length ? (
-        // What is switched on stays in sight, and a tap takes one filter away.
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {chips.map((c) => (
-            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
-          ))}
-        </View>
-      ) : null}
-      {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
-      {!inSet ? (
-        // Every database stays in sight: a row that scrolled sideways hid the way back to the first one.
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {CARD_DBS.map((d) => (
-            <Chip key={d.id} label={chipLabel(d)} active={db === d.id} onPress={() => changeDb(d.id)} />
-          ))}
-        </View>
-      ) : null}
-      {!inSet && !hits.length ? (
-        <Muted style={{ fontSize: 12 }}>
-          {db !== 'en' ? 'Busque pelo nome em inglês, no idioma da carta ou pelo código (SV9 001). ' : ''}A numeração do canto da carta (121/103) acha a carta em qualquer idioma, em todas as bases.
-        </Muted>
-      ) : null}
+  const searchField = (
+    <Input
+      icon="search"
+      placeholder="Nome ou código (Umbreon, DLR 69, CSV4C 125)"
+      value={query}
+      onChangeText={setQuery}
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+    />
+  );
+  const filterButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={active ? `Filtros (${chosen.length})` : 'Filtros'}
+      onPress={() => setShowFilters(true)}
+      style={{ width: 46, height: 46, borderRadius: 14, borderWidth: 1, borderColor: active ? p.primary : p.border, backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Icon name="filter" size={18} color={active ? p.primary : p.muted} />
+    </Pressable>
+  );
+  // Every database stays in sight: a row that scrolled sideways hid the way back to the first one.
+  const bases = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {CARD_DBS.map((d) => (
+        <Chip key={d.id} label={chipLabel(d)} active={db === d.id} onPress={() => changeDb(d.id)} />
+      ))}
+    </View>
+  );
+  const orderChip = (
+    <Chip
+      compact
+      label={`Ordem: ${ORDERS.find(([k]) => k === order)?.[1]}`}
+      accessibilityLabel="Ordenar as cartas"
+      onPress={() =>
+        menu(
+          'Ordenar as cartas',
+          ORDERS.map(([k, text]) => ({ text: k === order ? `✓ ${text}` : text, onPress: () => setOrder(k) })),
+          inSet ? 'Padrão é a ordem da expansão.' : 'Padrão é a ordem em que a base responde.',
+        )
+      }
+    />
+  );
+  const heading = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
+      {series && !openSerie ? <ViewToggle layout={seriesLayout} onToggle={toggleSeries} /> : null}
+    </View>
+  );
+  // What the search has to say about its answer.
+  const notes = (
+    <>
       {fromJa && !browsing && results.length ? (
         <Muted style={{ fontSize: 12 }}>Esta numeração não está na base chinesa. Abaixo está a impressão japonesa com a mesma numeração; ela entra na coleção como {markLang ?? 'JP'}.</Muted>
       ) : null}
@@ -708,6 +732,148 @@ export function ExploreScreen() {
           <Muted style={{ fontSize: 12, flex: 1 }}>O que você marcar entra como {LANG_NAMES[asLang]}.</Muted>
         </View>
       ) : null}
+    </>
+  );
+  // Cards still being read, and a list too long to be shown whole.
+  const status = (
+    <>
+      {unread.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {reading ? <ActivityIndicator size="small" color={p.link} /> : null}
+          <Muted style={{ fontSize: 12, flex: 1 }}>
+            {reading
+              ? `Lendo as cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
+              : `Não consegui ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
+          </Muted>
+          {!reading ? (
+            <Chip
+              compact
+              label="Tentar de novo"
+              onPress={() => {
+                tried.current = new Set();
+                readNow();
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {everywhere && !loading && total > results.length ? (
+        <Muted style={{ fontSize: 12 }}>
+          {readsCards(f)
+            ? `Olhei as ${results.length} cartas mais novas de ${total}. Escolha também tipo, estágio ou Standard, ou digite um nome, para chegar nas outras.`
+            : `Esses filtros acham ${total} cartas. Aqui estão as ${results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.`}
+        </Muted>
+      ) : null}
+    </>
+  );
+
+  // Building a deck, the top is only what narrows the search: the rest of the screen is for the cards
+  // that can go in and for the deck itself.
+  const kind = kindOf(filters);
+  const setTitle = openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : '';
+  const extras = chosen.filter((c) => (trayOpen ? c.key !== 'std' : !(c.key === 'std' || c.key.startsWith('t:') || (kind && /^(c|tr|e):/.test(c.key)))));
+  const builderHeader = (
+    <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: insets.top + 10, paddingBottom: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginLeft: -10 }}>
+        <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
+        <View style={{ flex: 1 }}>{searchField}</View>
+        {db === 'en' ? filterButton : null}
+      </View>
+      {db === 'en' && !trayOpen ? (
+        <>
+          <TypeBar active={filters.types} onToggle={(t) => setFilters(toggleType(filters, t))} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
+            <Chip compact label="Tenho" color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+            <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
+            {KINDS.map((k) => (
+              <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => setFilters(toggleKind(filters, k.key))} />
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+      {(extras.length || own === 'missing') && !browsing ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {own === 'missing' ? <Chip compact label="Não tenho  ✕" accessibilityLabel="Tirar o filtro Não tenho" onPress={() => setOwn('all')} /> : null}
+          {extras.map((c) => (
+            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
+          ))}
+        </View>
+      ) : null}
+      {(browsing || db !== 'en') && !inSet ? bases : null}
+      {setTitle ? <H2>{setTitle}</H2> : null}
+      {notes}
+      {browsing ? (
+        <>
+          {openSerie ? null : heading}
+          {/* The way back from the expansions to every card of the format. */}
+          {db === 'en' ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip compact label="Ver todas as cartas do Standard" onPress={() => setFilters(builderFilters)} />
+            </View>
+          ) : null}
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Muted style={{ flex: 1 }}>{loading ? 'Buscando…' : shown.length === 1 ? '1 carta' : `${shown.length} cartas`}</Muted>
+          {everywhere ? (
+            <Chip
+              compact
+              label="Por expansão"
+              accessibilityLabel="Procurar por expansão"
+              onPress={() => {
+                setTrayOpen(false);
+                setFilters(noCardFilters);
+              }}
+            />
+          ) : null}
+          {shown.length > 1 ? orderChip : null}
+        </View>
+      )}
+      {browsing ? null : status}
+    </View>
+  );
+
+  const classicHeader = (
+    <View style={{ gap: 12, paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {picker || canReset ? (
+          <IconButton icon="back" label="Voltar" onPress={() => (canReset ? reset() : nav.goBack())} />
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Title>{openSet && !query.trim() ? (db === 'en' ? setName(openSet.id, openSet.name) : openSet.name) : browsing && openSerie ? nameOfSerie(openSerie) : deckId ? 'Adicionar ao deck' : listId ? (tempFor ? 'Carta temporária' : slot !== undefined ? 'Carta para o bolso' : 'Adicionar ao fichário') : 'Buscar'}</Title>
+          <Muted>{picker ? (tempFor ? 'Toque na carta que fica no bolso até a oficial chegar.' : slot !== undefined ? 'Toque na carta que vai ocupar o bolso.' : deckId ? 'Toque põe 1 no deck. Segure para ver a carta.' : 'Toque para adicionar. Segure para ver a carta.') : quick && !browsing ? 'Toque soma 1 em Tenho. Segure para tirar 1.' : browsing && series && !openSerie ? 'Toque numa série para ver as expansões dela.' : browsing ? 'Toque numa expansão para abrir. Segure para mais opções.' : 'Toque abre a carta. Segure para os atalhos.'}</Muted>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <View style={{ flex: 1 }}>
+          {searchField}
+        </View>
+        {db === 'en' ? (
+          filterButton
+        ) : null}
+      </View>
+      {db === 'en' ? (
+        // The types in one row, as a deck builder has them: a tap looks for the Pokémon of that type.
+        <TypeBar active={filters.types} onToggle={(t) => setFilters({ ...filters, types: filters.types.includes(t) ? filters.types.filter((x) => x !== t) : [...filters.types, t] })} />
+      ) : null}
+      {chips.length ? (
+        // What is switched on stays in sight, and a tap takes one filter away.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {chips.map((c) => (
+            <Chip key={c.key} compact label={`${c.label}  ✕`} dot={c.dot} accessibilityLabel={`Tirar o filtro ${c.label}`} onPress={() => setFilters(c.without)} />
+          ))}
+        </View>
+      ) : null}
+      {/* Inside an expansion the database is already chosen, so the row gives its space to the cards. */}
+      {!inSet ? (
+        bases
+      ) : null}
+      {!inSet && !hits.length ? (
+        <Muted style={{ fontSize: 12 }}>
+          {db !== 'en' ? 'Busque pelo nome em inglês, no idioma da carta ou pelo código (SV9 001). ' : ''}A numeração do canto da carta (121/103) acha a carta em qualquer idioma, em todas as bases.
+        </Muted>
+      ) : null}
+      {notes}
       {!browsing ? (
         <View style={{ gap: 10 }}>
           {inSet && !loading && every.length ? <ProgressBar value={haveCount} total={every.length} /> : null}
@@ -721,58 +887,20 @@ export function ExploreScreen() {
           {shown.length > 1 || !picker ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {shown.length > 1 ? (
-                <Chip
-                  compact
-                  label={`Ordem: ${ORDERS.find(([k]) => k === order)?.[1]}`}
-                  accessibilityLabel="Ordenar as cartas"
-                  onPress={() =>
-                    menu(
-                      'Ordenar as cartas',
-                      ORDERS.map(([k, text]) => ({ text: k === order ? `✓ ${text}` : text, onPress: () => setOrder(k) })),
-                      inSet ? 'Padrão é a ordem da expansão.' : 'Padrão é a ordem em que a base responde.',
-                    )
-                  }
-                />
+                orderChip
               ) : null}
               {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
             </View>
           ) : null}
-          {unread.length ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              {reading ? <ActivityIndicator size="small" color={p.link} /> : null}
-              <Muted style={{ fontSize: 12, flex: 1 }}>
-                {reading
-                  ? `Lendo as cartas: ${unread.length === 1 ? 'falta 1' : `faltam ${unread.length}`}. As que passam nos filtros vão aparecendo.`
-                  : `Não consegui ler ${unread.length === 1 ? '1 carta' : `${unread.length} cartas`}, então ${unread.length === 1 ? 'ela ficou' : 'elas ficaram'} de fora.`}
-              </Muted>
-              {!reading ? (
-                <Chip
-                  compact
-                  label="Tentar de novo"
-                  onPress={() => {
-                    tried.current = new Set();
-                    readNow();
-                  }}
-                />
-              ) : null}
-            </View>
-          ) : null}
-          {everywhere && !loading && total > results.length ? (
-            <Muted style={{ fontSize: 12 }}>
-              {readsCards(f)
-                ? `Olhei as ${results.length} cartas mais novas de ${total}. Escolha também tipo, estágio ou Standard, ou digite um nome, para chegar nas outras.`
-                : `Esses filtros acham ${total} cartas. Aqui estão as ${results.length} mais novas: escolha mais filtros ou digite um nome para chegar nas outras.`}
-            </Muted>
-          ) : null}
+          {status}
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <H2>{series && !openSerie ? 'Séries' : 'Expansões'}</H2>
-          {series && !openSerie ? <ViewToggle layout={seriesLayout} onToggle={toggleSeries} /> : null}
-        </View>
+        heading
       )}
     </View>
   );
+
+  const header = deckId && deck ? builderHeader : classicHeader;
 
   // One list is on the screen at a time (series, expansions or cards): the button serves whichever it is.
   const listRef = useRef<FlatList<any>>(null);
@@ -783,6 +911,7 @@ export function ExploreScreen() {
   const topButton = <ScrollTopButton visible={top.far} bottom={16 + (deckId && deck ? trayHeight : 0)} onPress={() => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); gridRef.current?.scrollToOffset({ offset: 0, animated: true }); }} />;
   // The deck being built stays in sight under the search, as in a deck builder.
   const allCards = useStore((s) => (deckId ? s.cards : null));
+  const usage = useDeckUsage().get(deckId ?? '');
   const tray =
     deckId && deck ? (
       <View onLayout={(e) => setTrayHeight(e.nativeEvent.layout.height)}>
@@ -790,7 +919,11 @@ export function ExploreScreen() {
           deck={deck}
           cards={allCards ?? {}}
           color={deck.color || DEFAULT_COVER}
-          onRemove={(c, left) => useStore.getState().setDeckQty(deckId, c.id, left)}
+          usage={usage}
+          open={trayOpen}
+          onToggle={setTrayOpen}
+          onAdd={putIn}
+          onRemove={takeOut}
           onOpen={(c) => nav.navigate('Card', { cardId: c.id })}
           onDone={() => nav.goBack()}
         />
@@ -809,6 +942,7 @@ export function ExploreScreen() {
     />
   );
 
+  const held = useMemo(() => new Map([...inUse].filter(([, n]) => n.ready).map(([id, n]) => [id, { ready: n.ready, test: 0 }])), [inUse]);
   const pressCard = useStable(onTile);
   const holdCard = useStable(onHold);
   const cellData = useMemo(() => ({ idx, states, deck, inUse, found, mixed, inSet }), [idx, states, deck, inUse, found, mixed, inSet]);
@@ -921,7 +1055,7 @@ export function ExploreScreen() {
                 variant="secondary"
                 label="Limpar os filtros"
                 onPress={() => {
-                  setFilters(noCardFilters);
+                  setFilters(deckId ? builderFilters : noCardFilters);
                   setOwn('all');
                 }}
               />
@@ -1001,7 +1135,8 @@ export function ExploreScreen() {
                 dim={inSet && !has(item)}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
-                inUse={inUse.get(item.id)}
+                // Building a deck, what matters is what a ready deck already holds.
+                inUse={deckId ? held.get(item.id) : inUse.get(item.id)}
                 onPressCard={pressCard}
                 onHoldCard={holdCard}
                 note={mixed ? found?.[item.id]?.source : undefined}
@@ -1012,7 +1147,7 @@ export function ExploreScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Tirar 1 ${localName(item)} do deck`}
                   hitSlop={6}
-                  onPress={() => useStore.getState().setDeckQty(deckId, item.id, inDeck - 1)}
+                  onPress={() => takeOut(item)}
                   style={({ pressed }) => ({ position: 'absolute', left: 4, top: 4, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.accent, borderRadius: 999, paddingHorizontal: 9, height: 28, opacity: pressed ? 0.75 : 1 })}
                 >
                   <Body style={{ fontSize: 16, lineHeight: 18, fontWeight: '800', color: p.onAccent }}>−</Body>

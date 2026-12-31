@@ -1258,25 +1258,44 @@ await step('32-deck-builder', async () => {
   await tap('Criar deck'); await seen('Adicionar cartas').waitFor(); await tapSeen('Adicionar cartas');
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
   const tile = (name) => page.getByText(name, { exact: true }).filter({ visible: true }).first();
-  await seen('Montando · 2 de 60').waitFor(); await seen('Pokémon 1 · Treinador 1').waitFor();
+  const count = (n) => page.getByLabel(new RegExp(`^Montando: ${n} de 60`)).filter({ visible: true }).last().waitFor();
+  // The builder opens on the cards of the format, with no expansion to choose first.
+  await count(2); await seen('Pokémon 1 · Treinador 1').waitFor(); await seen('Sableye').first().waitFor(); await shot('32-deck-start');
+  // One kind at a time.
+  await label('Só Item').click(); await seen('Umbreon').waitFor({ state: 'detached' }); await tile('Ultra Ball').waitFor();
+  await label('Só Energia básica').click(); await tile('Energia de Escuridão').waitFor(); await shot('32-deck-kind');
+  await label('Só Energia básica').click();
+  // By expansion, and back from it.
+  await label('Procurar por expansão').click();
   if (await seen('Séries').count()) await tapSeen('Megaevolução');
   await tapSeen('Delta Reign'); await seen('Sableye').first().waitFor();
-  for (let n = 3; n <= 6; n++) { await tile('Sableye').click(); await seen(`Montando · ${n} de 60`).waitFor(); }
+  for (let n = 3; n <= 6; n++) { await tile('Sableye').click(); await count(n); }
   // A fifth copy of a name is refused.
   await tile('Sableye').click(); await seen('já tem 4 cópias no deck', false).waitFor();
-  await seen('Montando · 6 de 60').waitFor(); await shot('32-deck-tray');
+  await count(6); await shot('32-deck-tray');
   // One out from the card of the search, one out from the row of the deck.
-  await label('Tirar 1 Sableye do deck').click(); await seen('Montando · 5 de 60').waitFor();
-  await label('Sableye: 3 no deck. Toque tira 1.').click(); await seen('Montando · 4 de 60').waitFor();
+  await label('Tirar 1 Sableye do deck').click(); await count(5);
+  await label('Sableye: 3 no deck. Toque tira 1.').click(); await count(4);
   await label('Sableye: 2 no deck. Toque tira 1.').waitFor();
   // Basic Energy has no limit.
-  for (let n = 5; n <= 9; n++) { await tile('Energia de Escuridão').click(); await seen(`Montando · ${n} de 60`).waitFor(); }
+  for (let n = 5; n <= 9; n++) { await tile('Energia de Escuridão').click(); await count(n); }
   await seen('Pokémon 3 · Treinador 1 · Energia 5').waitFor(); await shot('32-deck-energy');
+  // The deck opens over the lower part, with the search still above it.
+  await page.getByLabel(/Abrir as cartas do deck$/).filter({ visible: true }).last().click();
+  await label('Pôr mais 1 Sableye').click(); await count(10); await label('Tirar 1 Sableye').click(); await count(9);
+  await label('Tirar 1 Inkay').click(); await count(8); await seen('Inkay saiu do deck').waitFor(); await tapSeen('Desfazer'); await count(9);
+  await shot('32-deck-open');
+  await page.getByLabel(/^Do deck: Energia/).filter({ visible: true }).last().click(); await label('Pôr mais 1 Sableye').waitFor({ state: 'detached' });
+  await page.getByLabel(/^Do deck: Faltam/).filter({ visible: true }).last().click(); await label('Pôr mais 1 Sableye').waitFor(); await shot('32-deck-missing');
+  await page.getByPlaceholder('Nome ou código', { exact: false }).filter({ visible: true }).last().fill('Umbreon'); await tile('Umbreon').click(); await count(10);
+  await label('Tirar 1 Umbreon do deck').click(); await count(9);
+  await label('Limpar').click(); await tile('Absol').waitFor();
+  await page.getByLabel(/Fechar as cartas do deck$/).filter({ visible: true }).last().click();
   // The cards of the search in another order.
   const above = async (a, b) => (await tile(a).boundingBox()).y < (await tile(b).boundingBox()).y;
-  if (await above('Absol', 'Inkay')) throw new Error('the expansion should open in its own order');
-  await label('Ordenar as cartas').click(); await seen('Padrão é a ordem da expansão.').waitFor(); await shot('32-order-menu');
-  await tapSeen('Nome'); await seen('Ordem: Nome').waitFor();
+  await label('Ordenar as cartas').click(); await shot('32-order-menu'); await tapSeen('Número'); await seen('Ordem: Número').waitFor();
+  if (await above('Absol', 'Inkay')) throw new Error('by number, Inkay comes before Absol');
+  await label('Ordenar as cartas').click(); await tapSeen('Nome'); await seen('Ordem: Nome').waitFor();
   if (!(await above('Absol', 'Inkay'))) throw new Error('by name, Absol comes before Inkay');
   await shot('32-order-name');
   await tapSeen('Pronto'); await seen('Adicionar cartas').waitFor();

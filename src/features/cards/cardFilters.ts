@@ -255,7 +255,8 @@ export function filterParams(f: CardFilters, named = false): string {
   if (categories.length) any('category', categories);
   if (f.types.length) any('types', f.types);
   if (f.stages.length) any('stage', f.stages);
-  if (f.standard) any('regulationMark', LEGAL_MARKS);
+  // A basic Energy is legal with any mark, or with none, so a list of them is not narrowed by it.
+  if (f.standard && f.energies.join() !== 'basic') any('regulationMark', LEGAL_MARKS);
   if (f.trainers.length) any('trainerType', TRAINERS.filter((t) => f.trainers.includes(t.key)).map((t) => t.term));
   if (f.energies.length === 1) any('energyType', [f.energies[0] === 'special' ? 'special' : 'not:special']);
   if (f.rarities.length) any('rarity', RARITIES.filter((r) => f.rarities.includes(r.key)).map((r) => r.term));
