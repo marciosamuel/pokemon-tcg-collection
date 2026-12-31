@@ -531,13 +531,18 @@ export function ExploreScreen() {
     setAsk(null);
   };
   // As in a deck builder: a tap puts one copy in, up to four of the same name.
+  // Notes stay above the deck, whose count and buttons they would cover.
+  const overTray = trayHeight ? trayHeight + 12 : undefined;
+  // Copies of one card taken out one tap after the other come back together.
+  const taking = useRef<{ cardId: string; qty: number; at: number } | null>(null);
   const putIn = (c: Card) => {
     // Read from the store: taps can come faster than the screen is drawn.
     const now = useStore.getState().decks.find((d) => d.id === deckId);
     if (!now) return;
-    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
-    if (!fitsCopyLimit(now, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`);
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.', false, overTray);
+    if (!fitsCopyLimit(now, useStore.getState().cards, c)) return toast(`${localName(c)} já tem ${COPY_LIMIT} cópias no deck, o máximo pelas regras.`, false, overTray);
     tick();
+    taking.current = null;
     useStore.getState().upsertCards([c]);
     useStore.getState().setDeckQty(now.id, c.id, (now.cards.find((x) => x.cardId === c.id)?.qty ?? 0) + 1);
   };
@@ -545,10 +550,13 @@ export function ExploreScreen() {
     const now = useStore.getState().decks.find((d) => d.id === deckId);
     const cur = now?.cards.find((x) => x.cardId === c.id)?.qty ?? 0;
     if (!now || !cur) return;
-    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.');
+    if (isReady(now)) return toast('Deck pronto: volte para Em teste para mexer nas cartas.', false, overTray);
     tick();
     useStore.getState().setDeckQty(now.id, c.id, cur - 1);
-    if (cur === 1) toastUndo(`${localName(c)} saiu do deck`, () => useStore.getState().setDeckQty(now.id, c.id, 1));
+    const run = taking.current;
+    const from = run && run.cardId === c.id && Date.now() - run.at < 4000 ? run.qty : cur;
+    taking.current = { cardId: c.id, qty: from, at: Date.now() };
+    if (cur === 1) toastUndo(from > 1 ? `${localName(c)} saiu do deck (${from} cópias)` : `${localName(c)} saiu do deck`, () => useStore.getState().setDeckQty(now.id, c.id, from), overTray);
   };
   const onTile = (c: Card) => {
     if (deckId && deck) {
@@ -1061,7 +1069,7 @@ export function ExploreScreen() {
             <Empty icon="alert" title="Sem conexão com a base de cartas" text={error} />
           ) : unread.length && reading ? (
             <ActivityIndicator color={p.link} style={{ marginTop: 24 }} />
-          ) : narrowed ? (
+          ) : narrowed && !setHits.length ? (
             <Empty icon="search" title="Nada com esses filtros" text={own !== 'all' ? `Nenhuma carta que você ${own === 'have' ? 'tem' : 'não tem'} passa nos filtros escolhidos${inSet ? ' nesta expansão' : ''}.` : `Nenhuma carta passa nos filtros escolhidos${inSet ? ' nesta expansão' : query.trim() ? ' com esse nome' : ''}.`}>
               <Button
                 small
