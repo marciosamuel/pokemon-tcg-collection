@@ -1,6 +1,7 @@
 # 0011. Identidade visual e limite para SVG de fundo
 
 - Estado: Aceito (10/12/2026; limite do SVG em 14/12/2026, v1.26.1). O ADR 0017 propõe a evolução.
+- Visual substituído pelo [0021](0021-v3-visual-e-gestos.md) (3.0.0).
 
 ## Contexto
 

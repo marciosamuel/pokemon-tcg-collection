@@ -1,0 +1,11 @@
+/**
+ * The words for where a card is, the same on every screen. The short ones are for the marks over a card.
+ * Only what the screen shows: storage keys, backups and the files the app reads keep their own names.
+ */
+export const TERMS = {
+  have: 'Na coleção',
+  haveShort: 'Coleção',
+  want: 'Lista de desejos',
+  wantShort: 'Desejos',
+  missing: 'Faltando',
+} as const;

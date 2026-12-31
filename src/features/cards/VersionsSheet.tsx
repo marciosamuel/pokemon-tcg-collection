@@ -93,11 +93,11 @@ export function VersionsSheet({ version, printsOf, hint, owned, inDeck, onPick, 
             );
           })}
         </View>
-        {rest && !all ? <Button small variant="secondary" label={rest === 1 ? 'Ver mais 1 de outra edição' : `Ver mais ${rest} de outras edições`} onPress={() => setAll(true)} /> : null}
+        {rest && !all ? <Button small variant="secondary" label={rest === 1 ? 'Ver mais 1 de outra expansão' : `Ver mais ${rest} de outras expansões`} onPress={() => setAll(true)} /> : null}
         {reading ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ActivityIndicator size="small" color={p.link} />
-            <Muted style={{ fontSize: 12 }}>Procurando outras edições…</Muted>
+            <Muted style={{ fontSize: 12 }}>Procurando em outras expansões…</Muted>
           </View>
         ) : null}
       </View>

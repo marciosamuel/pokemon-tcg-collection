@@ -1,4 +1,6 @@
-import { SpaceGrotesk_700Bold, useFonts } from '@expo-google-fonts/space-grotesk';
+import { useFonts } from '@expo-google-fonts/rubik/useFonts';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
+import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -23,7 +25,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const p = usePalette();
-  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Rubik_700Bold, Rubik_800ExtraBold });
   useEffect(() => {
     // One-off repair of cards saved by older versions; it needs the set list, so it waits for the network.
     const run = () =>
@@ -41,10 +43,10 @@ export default function RootLayout() {
       if (Date.now() - last < 5 * 60 * 1000) return;
       last = Date.now();
       alert(
-        'Não consegui gravar a coleção',
+        'Não foi possível gravar a coleção',
         `O aparelho recusou a gravação (${e.message}). O que você mudou agora vale só enquanto o app estiver aberto. Libere espaço no aparelho e, antes de fechar o app, guarde um backup.`,
         [
-          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não consegui criar o backup.', true)) },
+          { text: 'Guardar backup agora', onPress: () => void exportBackupZip().catch(() => toast('Não foi possível criar o backup.', true)) },
           { text: 'Fechar', style: 'cancel' },
         ],
       );

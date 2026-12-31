@@ -27,4 +27,4 @@ export async function readDeckLines(deck: Pick<Deck, 'cards'>, wait = 8000): Pro
 
 /** What to say after the list was copied. */
 export const copiedNote = (unread: number): string =>
-  unread ? `Lista copiada, mas não consegui ler ${unread === 1 ? '1 carta' : `${unread} cartas`}: confira a seção ${unread === 1 ? 'dela' : 'delas'} antes de importar.` : 'Lista copiada. Cole em Importar no TCG Live.';
+  unread ? `Lista copiada, mas não foi possível ler ${unread === 1 ? '1 carta' : `${unread} cartas`}: confira a seção ${unread === 1 ? 'dela' : 'delas'} antes de importar.` : 'Lista copiada. Cole em Importar no TCG Live.';

@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { TYPE_COLORS, inkOn, usePalette } from '../../ui/theme';
-import { mix } from '../../ui/Gradient';
+
 
 // Original line glyphs inspired by the energy types (not the official symbols).
 const GLYPHS: Record<string, React.ReactNode> = {
@@ -36,9 +36,9 @@ export function TypeBar({ active, onToggle, counts }: { active: string[]; onTogg
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
       {types.map((t) => {
         const on = active.includes(t.key);
-        // On the dark theme the deep colors (Darkness) are lifted, or the glyph sinks into the button.
-        const line = p.dark ? mix(t.color, '#FFFFFF', 0.3) : t.color;
-        const fg = on ? inkOn(t.color) : line;
+        const fg = inkOn(t.color);
+        // With a type chosen, the others step back.
+        const back = active.length > 0 && !on;
         const n = counts?.[t.key];
         return (
           <Pressable
@@ -49,18 +49,18 @@ export function TypeBar({ active, onToggle, counts }: { active: string[]; onTogg
             hitSlop={3}
             onPress={() => onToggle(t.key)}
             style={({ pressed }) => ({
-              height: 38,
-              minWidth: 38,
+              height: 44,
+              minWidth: 44,
               paddingHorizontal: n ? 10 : 0,
-              borderRadius: 19,
+              borderRadius: 22,
               flexDirection: 'row',
               gap: 5,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: on ? t.color : p.surface,
-              borderWidth: 1.5,
-              borderColor: on ? t.color : line,
-              opacity: pressed ? 0.75 : 1,
+              backgroundColor: t.color,
+              borderWidth: 3,
+              borderColor: on ? p.text : t.color,
+              opacity: pressed ? 0.75 : back ? 0.45 : 1,
             })}
           >
             <View style={{ width: 18, height: 18 }}>
@@ -68,7 +68,7 @@ export function TypeBar({ active, onToggle, counts }: { active: string[]; onTogg
                 {GLYPHS[t.key]}
               </Svg>
             </View>
-            {n ? <Text style={{ color: on ? fg : p.text, fontSize: 13, fontWeight: '700' }}>{n}</Text> : null}
+            {n ? <Text style={{ color: fg, fontSize: 13, fontWeight: '700' }}>{n}</Text> : null}
           </Pressable>
         );
       })}

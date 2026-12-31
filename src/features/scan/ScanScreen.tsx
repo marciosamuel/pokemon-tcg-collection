@@ -55,7 +55,7 @@ export function ScanScreen() {
       // An error of the phone's text reader comes with where it happened, which is what tells the cause.
       const frames = (e as { cause?: { stackElements?: { className?: string; methodName?: string; lineNumber?: number }[] } }).cause?.stackElements ?? [];
       const where = frames.slice(0, 3).map((f) => `${f.className?.split('.').slice(-2).join('.')}.${f.methodName}:${f.lineNumber}`).join(' < ');
-      alert('Não deu para ler a foto', `${(e as Error).message}${where ? `\n\n${where}` : ''}`);
+      alert('Não foi possível ler a foto', `${(e as Error).message}${where ? `\n\n${where}` : ''}`);
     } finally {
       setBusy(false);
     }
@@ -113,7 +113,7 @@ export function ScanScreen() {
         ) : null}
 
         {hits && !hits.length ? (
-          <Empty icon="scan" title="Não consegui identificar" text="Tente outra foto mais de perto do rodapé, ou busque pelo nome.">
+          <Empty icon="scan" title="Carta não identificada" text="Tente outra foto mais de perto do rodapé, ou busque pelo nome.">
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
               {guesses.map((g) => (
                 <Chip key={g} label={`Buscar "${g}"`} onPress={() => nav.navigate('Search', { initial: g })} />
@@ -136,8 +136,8 @@ export function ScanScreen() {
               </View>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button small label="+1 Tenho" icon="plus" style={{ flex: 1 }} onPress={() => add(h, 'have')} />
-              <Button small label="+1 Quero" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'want')} />
+              <Button small label="+1 Coleção" icon="plus" style={{ flex: 1 }} onPress={() => add(h, 'have')} />
+              <Button small label="+1 Desejos" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'want')} />
               <Button small label="+1 Troca" variant="secondary" style={{ flex: 1 }} onPress={() => add(h, 'trade')} />
             </View>
           </Card_>

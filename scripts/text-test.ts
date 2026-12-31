@@ -1,6 +1,6 @@
 // Checks of the search without accents.
 // Run: npx tsx scripts/text-test.ts
-import { accentedForms, englishAccents, fileName, fold, hasText } from '../src/lib/text';
+import { accentedForms, englishAccents, fileName, fold, hasText, byText } from '../src/lib/text';
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -27,5 +27,7 @@ eq('pokemon', englishAccents('pokemon catcher'), 'pokémon catcher');
 eq('poke ball, capitals kept', englishAccents('Poke Ball'), 'Poké Ball');
 eq('flabebe', englishAccents('flabebe'), 'flabébé');
 eq('nothing to change', [englishAccents('Ultra Ball'), englishAccents('Pokémon Center')], [undefined, undefined]);
+
+eq('names in order, whatever the accents and the capitals', ['Zubat', 'Évoli', 'eevee', 'Abra', 'Pokémon Catcher', 'Poke Pad'].sort(byText).join(), 'Abra,eevee,Évoli,Poke Pad,Pokémon Catcher,Zubat');
 
 if (failed) process.exit(1);

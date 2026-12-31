@@ -55,3 +55,21 @@ export const fileName = (title: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, 60)
     .replace(/^-|-$/g, '') || 'pokedeck';
+
+const sortKeys = new Map<string, string>();
+const sortKey = (text: string): string => {
+  let key = sortKeys.get(text);
+  if (key === undefined) sortKeys.set(text, (key = fold(text)));
+  return key;
+};
+
+/**
+ * Alphabetical order whatever the accents and the capitals. In place of `localeCompare`, which on
+ * Android leaves the engine at every call: a collection of 2,000 cards asks for 25,000 of them.
+ */
+export function byText(a: string, b: string): number {
+  if (a === b) return 0;
+  const x = sortKey(a);
+  const y = sortKey(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}

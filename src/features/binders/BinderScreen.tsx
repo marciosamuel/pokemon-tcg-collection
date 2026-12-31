@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { menu, toastUndo, type DialogAction } from '../../ui/Dialog';
 import type { Card, Owned } from '../../types';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
-import { AccessoryLine, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
+import { AccessoryLine, CoverButton, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
+import { COVER_GONE } from '../../ui/CoverStatusBar';
+import { useScrollTop } from '../../ui/ScrollTop';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
@@ -20,6 +22,7 @@ import { takeOff } from '../../ui/flight';
 import { lessMotion, SkeletonGrid } from '../../ui/motion';
 import { listLiga } from '../collection/exportList';
 import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { onCover } from '../../ui/scenes';
 import { SORT_LABELS } from '../cards/sort';
 
 /** `temp`: the card that sits in the pocket until the person has the one the pocket is for. */
@@ -47,6 +50,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // What a tap on a second pocket does while organizing.
   const [mode, setMode] = useState<'move' | 'swap'>('move');
   const insets = useSafeAreaInsets();
+  const clock = useScrollTop(COVER_GONE);
   // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
   const pos = useRef(new Animated.Value(0)).current;
   const pageRef = useRef(0);
@@ -160,8 +164,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   if (!list) return <Screen><Empty icon="book" title="Fichário não encontrado" /></Screen>;
 
   const color = list.color || DEFAULT_COVER;
-  const fg = onColor(color);
-  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
+  const coverType = list?.coverCardId ? cards[list.coverCardId]?.types?.[0] : undefined;
+  const fg = onCover(color, coverType, onColor);
   const master = list.kind === 'master';
   // The cards come by themselves: nothing is put in or taken out of a pocket by hand.
   const auto = isAutomatic(list);
@@ -245,16 +249,16 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     saveOrder(order);
     setPicked(null);
     // Taking a pocket out can be taken back for a few seconds.
-    toastUndo(leaveBlank ? 'Carta tirada, bolso vago' : 'Tirado do fichário', () => saveOrder(before));
+    toastUndo(leaveBlank ? 'Carta removida, bolso vago' : 'Removido do fichário', () => saveOrder(before));
   };
 
   const removeBlank = (index: number) => removeAt(index, false);
 
   /** Take a card out of the binder: its pocket either stays empty or closes up. */
   const removeCard = (slot: Slot, index: number) =>
-    menu(`Tirar ${nameOf(slot)} do fichário?`, [
-      { text: 'Tirar e deixar o bolso vago', icon: 'trash', onPress: () => removeAt(index, true) },
-      { text: 'Tirar e puxar as seguintes', icon: 'trash', style: 'destructive', onPress: () => removeAt(index, false) },
+    menu(`Remover ${nameOf(slot)} do fichário?`, [
+      { text: 'Remover e deixar o bolso vago', icon: 'trash', onPress: () => removeAt(index, true) },
+      { text: 'Remover e puxar as seguintes', icon: 'trash', style: 'destructive', onPress: () => removeAt(index, false) },
     ], 'A carta continua na sua coleção.');
 
   /** Pick a card in the search for this exact pocket. */
@@ -320,12 +324,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         },
       })),
       {
-        text: 'Tirar da troca',
+        text: 'Remover da troca',
         icon: 'trash' as const,
         onPress: () => {
           const now = useStore.getState().owned;
           const keys = mine.map((o) => ownedKey(o.cardId, o.lang)).filter((k) => now[k]);
-          changeOwned(keys, { ...now, ...Object.fromEntries(keys.map((k) => [k, { ...now[k], trade: 0 }])) }, `${localName(card)} saiu da troca e continua em Tenho`);
+          changeOwned(keys, { ...now, ...Object.fromEntries(keys.map((k) => [k, { ...now[k], trade: 0 }])) }, `${localName(card)} saiu da troca e continua na coleção`);
         },
       },
     ];
@@ -373,8 +377,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     if (!slot.item) {
       haptic();
       return menu(`Bolso vago · bolso ${index + 1}`, [
-        ...(!auto ? [{ text: 'Pôr uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
-        { text: 'Tirar o bolso vago', icon: 'trash', onPress: () => removeBlank(index) },
+        ...(!auto ? [{ text: 'Adicionar uma carta aqui', icon: 'plus' as const, onPress: () => placeCard(index) }] : []),
+        { text: 'Remover o bolso vago', icon: 'trash', onPress: () => removeBlank(index) },
         arrange,
       ]);
     }
@@ -391,7 +395,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                   ? [
                       { text: `Ver a temporária: ${localName(temp.card)}`, icon: 'info' as const, onPress: () => navigation.navigate('Card', { cardId: temp.card.id }) },
                       { text: 'Trocar a carta temporária', icon: 'repeat' as const, onPress: pickTemp },
-                      { text: 'Tirar a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária tirada do bolso'); } },
+                      { text: 'Remover a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária removida do bolso'); } },
                       {
                         text: 'A temporária vira a oficial deste bolso',
                         icon: 'check' as const,
@@ -402,12 +406,12 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                         },
                       },
                     ]
-                  : [{ text: 'Pôr uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
+                  : [{ text: 'Adicionar uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
                 { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
                 ...(list.coverCardId !== card.id
-                  ? [{ text: 'Pôr na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
+                  ? [{ text: 'Usar na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
                   : []),
-                { text: 'Tirar do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
+                { text: 'Remover do fichário', icon: 'trash' as const, onPress: () => removeCard(slot, index) },
               ]
             : []),
           arrange,
@@ -426,11 +430,6 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       }),
     );
 
-  const HeaderBtn = ({ icon, label, onPress }: { icon: 'image' | 'edit' | 'plus'; label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={fg} />
-    </Pressable>
-  );
 
   const PageBtn = ({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) => (
     <Pressable
@@ -464,11 +463,11 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             {nameOf(pickedSlot)} · bolso {picked + 1}
           </Text>
           <View style={{ flexDirection: 'row' }}>
-            {!auto ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Pôr carta'} onPress={() => placeCard(picked)} /> : null}
+            {!auto ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
             <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
             <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
             {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
-            {!pickedSlot.item ? <BarBtn icon="trash" label="Tirar bolso" danger onPress={() => removeBlank(picked)} /> : !auto ? <BarBtn icon="trash" label="Tirar" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
+            {!pickedSlot.item ? <BarBtn icon="trash" label="Remover bolso" danger onPress={() => removeBlank(picked)} /> : !auto ? <BarBtn icon="trash" label="Remover" danger onPress={() => removeCard(pickedSlot, picked)} /> : null}
           </View>
         </>
       ) : (
@@ -484,6 +483,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const header = (
     <View>
       <CoverHeader
+        gone={clock.far}
         color={color}
         card={list.coverCardId ? cards[list.coverCardId] : undefined}
         sleeve={list.sleeve?.color}
@@ -493,9 +493,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         onBack={() => navigation.goBack()}
         right={
           <>
-            <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
-            <HeaderBtn icon="edit" label="Editar fichário" onPress={() => navigation.navigate('ListEdit', { listId: list.id })} />
-            {!master ? <HeaderBtn icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
+            <CoverButton color={color} type={coverType} icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
+            <CoverButton color={color} type={coverType} icon="edit" label="Editar fichário" onPress={() => navigation.navigate('ListEdit', { listId: list.id })} />
+            {!master ? <CoverButton color={color} type={coverType} icon="plus" label="Adicionar cartas" onPress={() => navigation.navigate('Search', { listId: list.id })} /> : null}
           </>
         }
       >
@@ -617,13 +617,13 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
       {!trade && slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
       {missing.length ? (
         <Button
-          label="Faltantes → Quero"
+          label="Faltantes para a lista de desejos"
           icon="heart"
           variant="secondary"
           onPress={() => {
             const { setWant, states } = useStore.getState();
             for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-            toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
+            toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
           }}
         />
       ) : null}
@@ -639,6 +639,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   return (
     <Screen>
       <FlatList
+        onScroll={clock.onScroll}
+        scrollEventThrottle={clock.scrollEventThrottle}
         data={[0]}
         keyExtractor={() => 'binder'}
         contentContainerStyle={{ paddingBottom: organize ? 150 : 40 }}
@@ -650,7 +652,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
               <SkeletonGrid width={pocketW} columns={cols} rows={pageRows} gap={gap} />
             </View>
           ) : error ? (
-            <Empty icon="alert" title="Não deu para carregar a expansão" text={error} />
+            <Empty icon="alert" title="Não foi possível carregar a expansão" text={error} />
           ) : !pages.length ? (
             <Empty icon="book" title={onlyMissing ? 'Nada faltando aqui' : trade ? 'Nenhuma carta para troca' : 'Fichário vazio'} text={onlyMissing ? undefined : trade ? 'Marque cópias em "Para troca ou venda", na carta ou ao segurar uma carta, e elas aparecem aqui sozinhas.' : 'Adicione cartas pela busca, pelo scanner ou importando uma lista.'}>
               {!master && !onlyMissing ? (

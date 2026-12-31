@@ -207,7 +207,7 @@ export function DialogHost() {
   return (
     <>
       <ToastView state={toastState} />
-      <Modal visible={!!dialog} transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
+      <Modal visible={!!dialog} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={close}>
         <View style={{ flex: 1, backgroundColor: 'rgba(5,8,18,0.62)' }}>{dialog ? (dialog.menu ? sheet(dialog) : centered(dialog)) : null}</View>
       </Modal>
     </>

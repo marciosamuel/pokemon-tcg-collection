@@ -4,6 +4,7 @@ import { TYPE_COLORS } from '../../ui/theme';
 import { CATEGORIES, ENERGIES, HP_RANGES, RARITIES, STAGES, TRAINERS, countCardFilters, noCardFilters, type CardFilters } from './cardFilters';
 import { Sheet } from '../../ui/Sheet';
 import { Button, Chip, H2, Muted } from '../../ui/ui';
+import { TERMS } from '../../ui/terms';
 
 export type OwnFilter = 'all' | 'have' | 'missing';
 
@@ -118,7 +119,7 @@ export function CardFilterSheet({
   onClose,
   filters,
   onChange,
-  own,
+  own = 'all',
   onOwn,
   ownHint,
 }: {
@@ -126,8 +127,9 @@ export function CardFilterSheet({
   onClose: () => void;
   filters: CardFilters;
   onChange: (f: CardFilters) => void;
-  own: OwnFilter;
-  onOwn: (o: OwnFilter) => void;
+  own?: OwnFilter;
+  /** Left out where the list is of cards the person has or lacks already. */
+  onOwn?: (o: OwnFilter) => void;
   /** Said under "Na coleção" while no list of cards is open for it to act on. */
   ownHint?: string;
 }) {
@@ -136,11 +138,11 @@ export function CardFilterSheet({
       <View style={{ gap: 20, paddingHorizontal: 8, paddingBottom: 8 }}>
         <H2>Filtrar as cartas</H2>
         <CardFilterRows filters={filters} onChange={onChange} />
-        <FilterRow title="Na coleção" hint={ownHint}>
-          <Chip label="Todas" accessibilityLabel="Tenho ou não" active={own === 'all'} onPress={() => onOwn('all')} />
-          <Chip label="Tenho" accessibilityLabel="Só as que tenho" color="green" active={own === 'have'} onPress={() => onOwn('have')} />
-          <Chip label="Não tenho" accessibilityLabel="Só as que não tenho" color="pink" active={own === 'missing'} onPress={() => onOwn('missing')} />
-        </FilterRow>
+        {onOwn ? <FilterRow title={TERMS.have} hint={ownHint}>
+          <Chip label="Todas" accessibilityLabel="Todas, na coleção ou não" active={own === 'all'} onPress={() => onOwn('all')} />
+          <Chip label={TERMS.have} accessibilityLabel="Só as que estão na coleção" color="green" active={own === 'have'} onPress={() => onOwn('have')} />
+          <Chip label={TERMS.missing} accessibilityLabel="Só as que faltam na coleção" color="pink" active={own === 'missing'} onPress={() => onOwn('missing')} />
+        </FilterRow> : null}
         {countCardFilters(filters) || own !== 'all' ? (
           <Button
             small
@@ -148,7 +150,7 @@ export function CardFilterSheet({
             label="Limpar os filtros"
             onPress={() => {
               onChange(noCardFilters);
-              onOwn('all');
+              onOwn?.('all');
             }}
           />
         ) : null}

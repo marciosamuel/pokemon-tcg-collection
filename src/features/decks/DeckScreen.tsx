@@ -4,17 +4,18 @@ import { Pressable, ScrollView, Share as RNShare, Text, TextInput, View } from '
 import { useOutOfStandard } from './legality';
 import { ROTATING_NEXT } from '../../data/setCodes';
 import { CardPicker } from '../cards/CardPicker';
-import { CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
+import { CoverButton, CoverHeader, CoverPicker, CoverPill, DeckArt, DEFAULT_COVER } from '../binders/Cover';
 import { Icon } from '../../ui/Icon';
 import { alert, menu, toastUndo } from '../../ui/Dialog';
 import { ScrollTopButton, useScrollTop } from '../../ui/ScrollTop';
+import { COVER_GONE } from '../../ui/CoverStatusBar';
 import { Sheet, SheetAction } from '../../ui/Sheet';
 import { Body, Button, CardImage, Chip, Empty, Muted, PriceTag, Screen, Stepper, toast } from '../../ui/ui';
-import { useDeckUsage, useGridWidth, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
+import { useDeckUsage, useOwnedIndex, useOwnedPrintCounts, useOwnedPrints, usePlayPool, type DeckUse } from '../../hooks';
 import type { StackProps } from '../../navigation';
 import { localName, useLocalNames } from '../../data/local';
 import { useStore } from '../../store';
-import { chip, HEADING, onColor, usePalette } from '../../ui/theme';
+import { chip, HEADING, usePalette } from '../../ui/theme';
 import type { Card, Category } from '../../types';
 import { ensureDetails } from '../cards/details';
 import { printLabel } from '../cards/finishes';
@@ -23,10 +24,13 @@ import { copiedNote, readDeckLines } from './deckLines';
 import { linesOf, printRows } from './deckPrints';
 import { isReady } from './deckState';
 import { freeCopies, planSwaps, type Swap } from './deckSwap';
+import { cardQuickMenu } from '../cards/quickMenu';
+import { useCardColumns, ViewOptions } from '../../ui/ViewOptions';
 import { useQuotes } from '../quotes/quotes';
 import { cardCode, categoryLabel, count, exportTcgLive, fmtBRL } from '../../lib/format';
 import { listLiga } from '../collection/exportList';
 import { cardLine, deckHeader } from '../import/listFile';
+import { TERMS } from '../../ui/terms';
 
 /** "POR 086 · Prize Pack 9 · Foil": the print of a card in the deck. */
 const printName = (card: Card) => [cardCode(card), printLabel(card)].filter(Boolean).join(' · ');
@@ -54,9 +58,10 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const pool = usePlayPool();
   const printCounts = useOwnedPrintCounts();
   const view = useStore((s) => s.settings.deckView ?? 'grid');
-  const tileW = useGridWidth(3, 20, 10);
+  const { gap: tileGap, width: tileW } = useCardColumns();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const top = useScrollTop();
+  const clock = useScrollTop(COVER_GONE);
   // The cards on the screen: all of them, one kind, or the ones the collection does not cover.
   const [tab, setTab] = useState<'all' | 'missing' | Category>('all');
   // The card whose panel is open, with what can be done to it in this deck.
@@ -174,7 +179,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       const need = r.qty - r.owned;
       if (cur < need) addWant(r.card.id, need - cur);
     }
-    toast(`${count(missing.length, 'carta', 'cartas')} na lista Quero`);
+    toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
   };
 
   const proxy = (onlyMissing: boolean) =>
@@ -221,7 +226,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
   const lang = useStore.getState().settings.defaultLang;
   const markOwned = (r: Row, copies: number) => {
     addOwned(r.card.id, lang, copies);
-    toast(`${localName(r.card)}: tenho ${r.total + copies}`);
+    toast(`${localName(r.card)}: ${r.total + copies} na coleção`);
   };
   // "2 em uso em Mega Malamar": why a card the collection has still counts as missing here.
   const inUse = (r: Row) =>
@@ -236,30 +241,30 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
     menu(
       localName(r.card),
       [
-        ...(need > 1 ? [{ text: 'Tenho mais 1', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
-        { text: need > 1 ? `Tenho as ${need} que faltam` : 'Já tenho esta carta', icon: 'check' as const, onPress: () => markOwned(r, need) },
+        ...(need > 1 ? [{ text: 'Adicionar 1 à coleção', icon: 'plus' as const, onPress: () => markOwned(r, 1) }] : []),
+        { text: need > 1 ? `Adicionar as ${need} que faltam à coleção` : 'Adicionar à coleção', icon: 'check' as const, onPress: () => markOwned(r, need) },
         {
-          text: 'Pôr em Quero',
+          text: 'Adicionar à lista de desejos',
           icon: 'heart' as const,
           onPress: () => {
             const cur = useStore.getState().states[r.card.id]?.want ?? 0;
             if (cur < need) addWant(r.card.id, need - cur);
-            toast(`${localName(r.card)} na lista Quero`);
+            toast(`${localName(r.card)} na lista de desejos`);
           },
         },
       ],
-      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck${inUse(r) ? `: você tem ${r.total}, mas ${inUse(r)}` : ''}. Entra em Tenho como ${lang}.`,
+      `${need === 1 ? 'Falta 1 cópia' : `Faltam ${need} cópias`} para o deck${inUse(r) ? `: você tem ${r.total}, mas ${inUse(r)}` : ''}. Entra na coleção como ${lang}.`,
     );
   };
   const markAllOwned = () => {
     const copies = missing.reduce((a, r) => a + r.qty - r.owned, 0);
-    alert('Marcar as faltantes como Tenho?', `${copies} ${copies === 1 ? 'cópia entra' : 'cópias entram'} na coleção como ${lang}, só o que falta para completar o deck.`, [
+    alert('Adicionar as faltantes à coleção?', `${copies} ${copies === 1 ? 'cópia entra' : 'cópias entram'} na coleção como ${lang}, só o que falta para completar o deck.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Marcar',
         onPress: () => {
           for (const r of missing) addOwned(r.card.id, lang, r.qty - r.owned);
-          toast(`${copies} ${copies === 1 ? 'cópia marcada' : 'cópias marcadas'} como Tenho`);
+          toast(`${copies} ${copies === 1 ? 'cópia adicionada' : 'cópias adicionadas'} à coleção`);
         },
       },
     ]);
@@ -299,22 +304,18 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
       },
     ]);
 
-  const fg = onColor(color);
-  const soft = fg === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(10,15,31,0.12)';
-  const HeaderBtn = ({ icon, label, onPress, on }: { icon: 'edit' | 'more' | 'image' | 'star'; label: string; onPress: () => void; /** Lit, for a mark that is set. */ on?: boolean }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: on ? '#FFD23F' : soft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={on ? '#0A0F1F' : fg} />
-    </Pressable>
-  );
+  const type = cover?.types?.[0];
   const ok = chip('green', p);
   const miss = chip('blue', p);
   const warn = chip('yellow', p);
 
   return (
     <Screen>
-      <ScrollView ref={scroller} onScroll={top.onScroll} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
+      <ScrollView ref={scroller} onScroll={(e) => { top.onScroll(e); clock.onScroll(e); }} scrollEventThrottle={top.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }} stickyHeaderIndices={[]}>
         <CoverHeader
+          gone={clock.far}
           color={color}
+          type={type}
           art={<DeckArt card={cover} second={second} pokemon={deck.coverStyle === 'pokemon'} width={72} sleeve={deck.sleeve?.color} deckbox={deck.deckbox?.color} />}
           textWidth="56%"
           eyebrow="Deck · Standard"
@@ -322,27 +323,29 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
           onBack={() => navigation.goBack()}
           right={
             <>
-              <HeaderBtn
+              <CoverButton
+                color={color}
+                type={type}
                 icon="star"
                 on={!!deck.favorite}
-                label={deck.favorite ? 'Tirar dos favoritos' : 'Favoritar deck'}
+                label={deck.favorite ? 'Remover dos favoritos' : 'Favoritar deck'}
                 onPress={() => {
                   updateDeck(deck.id, { favorite: !deck.favorite });
                   toast(deck.favorite ? 'Deck fora dos favoritos' : 'Deck favorito: fica no topo da lista de decks');
                 }}
               />
-              <HeaderBtn icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
-              <HeaderBtn icon="more" label="Mais opções" onPress={more} />
+              <CoverButton color={color} type={type} icon="image" label="Personalizar capa" onPress={() => setShowCover(true)} />
+              <CoverButton color={color} type={type} icon="more" label="Mais opções" onPress={more} />
             </>
           }
         >
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {/* One label when there is nothing left to do; otherwise only what is still open. */}
-            {ready ? <CoverPill text="Pronto" color={color} solid /> : null}
-            {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} solid /> : null}
-            {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} solid /> : null}
-            {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} solid={total === 60} /> : null}
-            {total !== 60 && total > 0 && have === total ? <CoverPill text="Tenho todas" color={color} /> : null}
+            {ready ? <CoverPill text="Pronto" color={color} type={type} solid /> : null}
+            {total === 60 && have === total ? <CoverPill text="✓ Completo" color={color} type={type} solid /> : null}
+            {total !== 60 ? <CoverPill text={`${total} de 60`} color={color} type={type} solid /> : null}
+            {total - have ? <CoverPill text={total - have === 1 ? 'Falta 1' : `Faltam ${total - have}`} color={color} type={type} solid={total === 60} /> : null}
+            {total !== 60 && total > 0 && have === total ? <CoverPill text="Todas na coleção" color={color} type={type} /> : null}
           </View>
         </CoverHeader>
 
@@ -407,7 +410,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {missing.length ? (
             <Muted>
-              {`Tenho ${have} de ${total}, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
+              {`${have} de ${total} na coleção, ${total - have === 1 ? 'falta 1' : `faltam ${total - have}`}.`}
               {cost.brl ? ` Completar custa cerca de ${fmtBRL(cost.brl)}${cost.open ? `, fora ${count(cost.open, 'carta', 'cartas')} sem cotação` : ''}.` : ''}
             </Muted>
           ) : null}
@@ -434,7 +437,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   {plan.length > 1 ? <Button small variant="secondary" label="Trocar" onPress={() => applySwaps([s])} /> : null}
                 </View>
               ))}
-              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pela edição que eu tenho' : 'Trocar pela edição que eu tenho'} onPress={() => applySwaps(plan)} />
+              <Button small icon="repeat" label={plan.length > 1 ? 'Trocar todas pelas que estão na coleção' : 'Trocar pela que está na coleção'} onPress={() => applySwaps(plan)} />
               <Muted style={{ fontSize: 12 }}>É a mesma carta para jogar. Na lista do deck só muda o código da edição.</Muted>
             </View>
           ) : null}
@@ -446,14 +449,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   <Chip key={t.id} label={t.label} active={at === t.id} onPress={() => setTab(t.id)} />
                 ))}
               </ScrollView>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver as figuras'}
-                onPress={() => setSettings({ deckView: view === 'grid' ? 'list' : 'grid' })}
-                style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: pressed ? p.surface2 : p.surface, alignItems: 'center', justifyContent: 'center' })}
-              >
-                <Icon name={view === 'grid' ? 'list' : 'grid'} size={18} color={p.text} />
-              </Pressable>
+              <ViewOptions layout={view} onLayout={(deckView) => setSettings({ deckView })} />
             </View>
           ) : null}
 
@@ -466,13 +462,15 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                   </Muted>
                 ) : null}
                 {view === 'grid' ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tileGap }}>
                     {shown(cat).map((r) => (
                       <Pressable
                         accessibilityRole="button"
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
+                        onLongPress={() => cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }))}
+                        delayLongPress={350}
                         style={({ pressed }) => ({ width: tileW, gap: 4, opacity: pressed ? 0.8 : 1 })}
                       >
                         <View>
@@ -493,14 +491,16 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 ) : (
                   shown(cat).map((r) => {
                     const mark = r.card.regulationMark;
-                    const st = r.owned >= r.qty ? { ...ok, t: 'tenho' } : { ...miss, t: `falta ${r.qty - r.owned}` };
+                    const st = r.owned >= r.qty ? { ...ok, t: TERMS.have.toLowerCase() } : { ...miss, t: `falta ${r.qty - r.owned}` };
                     return (
                       <Pressable
                         accessibilityRole="button"
                         key={r.card.id}
                         accessibilityLabel={`${r.card.name} no deck`}
                         onPress={() => setOpen(r.card.id)}
-                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 8 })}
+                        onLongPress={() => cardQuickMenu(r.card, () => navigation.navigate('Card', { cardId: r.card.id, around }))}
+                        delayLongPress={350}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? p.surface2 : p.surface, borderRadius: 18, padding: 8 })}
                       >
                         <CardImage card={r.card} style={{ width: 34, borderRadius: 4 }} />
                         <View style={{ flex: 1, gap: 3 }}>
@@ -513,7 +513,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                             {r.owned >= r.qty ? (
                               <Tag bg={st.bg} fg={st.fg} text={st.t} />
                             ) : (
-                              <Pressable accessibilityRole="button" onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, marcar como tenho`}>
+                              <Pressable accessibilityRole="button" onPress={() => onMissing(r)} hitSlop={8} accessibilityLabel={`${r.card.name}: ${st.t}, adicionar à coleção`}>
                                 <Tag bg={st.bg} fg={st.fg} text={`${st.t} · marcar`} />
                               </Pressable>
                             )}
@@ -536,8 +536,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
 
           {missing.length ? (
             <View style={{ gap: 10, marginTop: 10 }}>
-              <Button label="Marcar faltantes como Tenho" icon="check" variant="secondary" onPress={markAllOwned} />
-              <Button label="Faltantes → Quero" icon="heart" variant="secondary" onPress={missingToWant} />
+              <Button label="Adicionar faltantes à coleção" icon="check" variant="secondary" onPress={markAllOwned} />
+              <Button label="Faltantes para a lista de desejos" icon="heart" variant="secondary" onPress={missingToWant} />
             </View>
           ) : null}
         </View>
@@ -554,7 +554,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 </Text>
                 <Muted style={{ fontSize: 13 }}>{[printName(openRow.card), local.setName(openRow.card.setId, openRow.card.setName)].filter(Boolean).join(' · ')}</Muted>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text="tenho" /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
+                  {openRow.owned >= openRow.qty ? <Tag bg={ok.bg} fg={ok.fg} text={TERMS.have.toLowerCase()} /> : <Tag bg={miss.bg} fg={miss.fg} text={`falta ${openRow.qty - openRow.owned}`} />}
                   {openRow.owned < openRow.qty && inUse(openRow) ? <Tag bg={warn.bg} fg={warn.fg} text={inUse(openRow)} /> : null}
                   <PriceTag cardId={openRow.card.id} />
                 </View>
@@ -568,7 +568,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 <Stepper value={openRow.qty} min={1} onChange={(v) => setDeckQty(deck.id, openRow.card.id, v)} />
               )}
             </View>
-            {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou tirar esta carta, volte o deck para Em teste.</Muted> : null}
+            {ready ? <Muted style={{ fontSize: 12, paddingHorizontal: 10 }}>Deck pronto: para trocar ou remover esta carta, volte o deck para Em teste.</Muted> : null}
             {(ready ? [] : alts[openRow.line] ?? [])
               .map((card) => ({ card, free: free(card.id) }))
               .filter((x) => x.free > 0)
@@ -593,8 +593,8 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <>
                 <SheetAction
                   icon="check"
-                  text={openRow.qty - openRow.owned > 1 ? `Tenho as ${openRow.qty - openRow.owned} que faltam` : 'Já tenho esta carta'}
-                  hint={`Entra em Tenho como ${lang}`}
+                  text={openRow.qty - openRow.owned > 1 ? `Adicionar as ${openRow.qty - openRow.owned} que faltam à coleção` : 'Adicionar à coleção'}
+                  hint={`Entra na coleção como ${lang}`}
                   onPress={() => {
                     // The notice of what was done shows on the screen, under this panel.
                     setOpen(null);
@@ -603,13 +603,13 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
                 />
                 <SheetAction
                   icon="heart"
-                  text="Pôr em Quero"
+                  text="Adicionar à lista de desejos"
                   onPress={() => {
                     setOpen(null);
                     const need = openRow.qty - openRow.owned;
                     const cur = useStore.getState().states[openRow.card.id]?.want ?? 0;
                     if (cur < need) addWant(openRow.card.id, need - cur);
-                    toast(`${localName(openRow.card)} na lista Quero`);
+                    toast(`${localName(openRow.card)} na lista de desejos`);
                   }}
                 />
               </>
@@ -637,7 +637,7 @@ export function DeckScreen({ route, navigation }: StackProps<'Deck'>) {
               <SheetAction
                 icon="trash"
                 destructive
-                text={`Tirar do deck (${openRow.qty})`}
+                text={`Remover do deck (${openRow.qty})`}
                 onPress={() => {
                   setOpen(null);
                   changeQty(openRow.card, openRow.qty, 0);
