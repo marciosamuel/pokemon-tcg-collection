@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { sameGame } from '../../data/samePrints';
 import { cardFromBrief, cardsNamed, getCardDetail, getSet, listSets, normName, type CardDb, type SetDetail } from '../../data/tcgdex';
-import { wikiPrints } from '../../data/wiki';
+import { prizePrintsOf } from '../../data/prizePacks';
 import { useOwnedIndex } from '../../hooks';
 import { useLocalSetNames } from '../../data/local';
 import { useStore } from '../../store';
@@ -32,25 +32,10 @@ async function otherPrints(card: Card): Promise<Card[]> {
   return same.filter((c): c is Card => !!c);
 }
 
-/**
- * The Prize Pack prints of a card, from the set lists of the wiki, which go by the original
- * numbering. A series may print the same card plain and foil, each a print of its own.
- */
+/** The Prize Pack prints of a card, but the one being looked at, which is not another print of itself. */
 export async function prizePacks(card: Card): Promise<Card[]> {
   if (!/^\d+$/.test(card.number)) return [];
-  const set = (await listSets()).find((s) => s.id === card.setId);
-  const size = set?.cardCount?.official;
-  if (!size) return [];
-  const prints = await wikiPrints(card.number, String(size), 8);
-  // The expansion and the numbering say which card it is; the name only decides when the list has
-  // no expansion, as the wiki writes some of them its own way ("Growing G Energy").
-  const same = (w: (typeof prints)[number]) => (w.from ? normName(w.from) === normName(set.name) : normName(w.name) === normName(card.name));
-  const packs = prints
-    .filter((w) => /Prize Pack/i.test(w.set) && same(w))
-    .map((w) => stampedCard(card, w.set.replace(/^Play! Pokémon\s+/i, ''), w.foil ? 'holo' : undefined))
-    .sort((a, b) => (a.stamp === b.stamp ? Number(!!a.foil) - Number(!!b.foil) : 0));
-  // The one being looked at is not another print of itself.
-  return packs.filter((x) => x.id !== card.id);
+  return (await prizePrintsOf(card)).filter((x) => x.id !== card.id);
 }
 
 function Arrow({ icon, label, onPress }: { icon: 'chevron' | 'chevronLeft'; label: string; onPress?: () => void }) {

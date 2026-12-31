@@ -56,7 +56,11 @@ export function setListEntries(wikitext: string): Entry[] {
     const mark = row.slice(num[0].length).match(/^\s*([A-Z])\s*\|/)?.[1];
     // The symbol before the numbering links to the expansion: [[Image:SetSymbolX.png|x18px|link=X (TCG)]].
     const set = row.match(/^\s*\[\[[^\]]*?link=([^|\]]+?)\s*\((?:A?TCG)\)\s*\]\]/)?.[1]?.trim();
-    out.push({ n: padPrint(num[1]), t: padPrint(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined, ...(mark ? { mark } : null), ...(set ? { set, foil: /\bFoil\b/i.test(line) } : null) });
+    // The numbering of a reprint is typed by hand and may be wrong (Voltaic Energy, Pitch Black 84, is
+    // listed as 083/084); the link to the card page, when it is of that same expansion, has the right one.
+    const link = set ? (line.match(/\{\{TCG ID\|([^|{}]+)\|[^|{}]+\|\s*(\d+)/) ?? line.match(/\[\[[^\]|]+?\s*\(([^()|\]]*?)\s+(\d+)\)\s*[|\]]/)) : null;
+    const linked = link && link[1].trim().toLowerCase() === set?.toLowerCase() ? link[2] : undefined;
+    out.push({ n: padPrint(linked ?? num[1]), t: padPrint(num[2]), name, rarity: rarity && rarity !== '-' ? rarity : undefined, ...(mark ? { mark } : null), ...(set ? { set, foil: /\bFoil\b/i.test(line) } : null) });
   }
   return out;
 }
@@ -66,7 +70,7 @@ const mem = new Map<string, Entry[]>();
 export async function entriesOf(title: string): Promise<Entry[]> {
   const hit = mem.get(title);
   if (hit) return hit;
-  const key = `wiki:set3:${title}`;
+  const key = `wiki:set4:${title}`;
   try {
     const raw = await cacheGet(key);
     const saved = raw ? (JSON.parse(raw) as { at: number; entries: Entry[] }) : null;

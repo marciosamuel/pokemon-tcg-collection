@@ -14,7 +14,7 @@ import { exportBackupZip } from '../features/settings/backup';
 import { strayIds } from '../features/collection/recover';
 import { usePalette } from '../ui/theme';
 
-// The splash stays until the title font is there, so no screen is drawn in the wrong font.
+// The splash stays until the title font is there, and no screen is mounted before it.
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -79,6 +79,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
+  // Android keeps the width a text was measured with: drawn before the font is there, the titles of
+  // the first screen were measured in the system font and lost their last letters.
+  if (!fontsLoaded && !fontError) return null;
   const base = p.dark ? DarkTheme : DefaultTheme;
   return (
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.surface, text: p.text, border: p.border, primary: p.link } }}>

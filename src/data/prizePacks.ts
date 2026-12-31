@@ -23,28 +23,34 @@ const page = (n: number) => `Play! Pokémon ${prizeSeries(n)} (TCG)`;
 /** The mark of a series in the id of its prints: "~pp9", and "~pp9f" for the foil ones ("~pp9r" for one marked by hand as reverse). */
 export const inPrizeSeries = (cardId: string, n: number) => new RegExp(`~${stampSlug(prizeSeries(n))}[fr]?$`).test(cardId);
 
-let known: Promise<SetBrief[]> | null = null;
+type Series = { n: number; entries: Entry[] };
 
-/** The series the wiki has a list for, newest first, as expansions to open. */
-export function listPrizePacks(): Promise<SetBrief[]> {
-  known ??= Promise.all(
+let lists: Promise<Series[]> | null = null;
+
+/** The lists of every series that has one, newest first. Read once while the app is open, unless a page fails. */
+function seriesLists(): Promise<Series[]> {
+  if (lists) return lists;
+  let failed = false;
+  const reading = Promise.all(
     WORDS.map((_, i) =>
       entriesOf(page(i + 1))
-        .then((e) => ({ n: i + 1, size: e.length }))
-        .catch(() => ({ n: i + 1, size: 0 })),
+        .catch(() => {
+          failed = true;
+          return [] as Entry[];
+        })
+        .then((entries) => ({ n: i + 1, entries })),
     ),
-  )
-    .then((found) =>
-      found
-        .filter((x) => x.size > 0)
-        .reverse()
-        .map((x) => ({ id: prizeSetId(x.n), name: `Prize Pack ${x.n}`, cardCount: { total: x.size, official: x.size } })),
-    )
-    .catch(() => {
-      known = null;
-      return [];
-    });
-  return known;
+  ).then((all) => {
+    if (failed) lists = null;
+    return all.filter((x) => x.entries.length > 0).reverse();
+  });
+  lists = reading;
+  return reading;
+}
+
+/** The series the wiki has a list for, newest first, as expansions to open. */
+export async function listPrizePacks(): Promise<SetBrief[]> {
+  return (await seriesLists()).map((x) => ({ id: prizeSetId(x.n), name: `Prize Pack ${x.n}`, cardCount: { total: x.entries.length, official: x.entries.length } }));
 }
 
 const plain = (s: string) =>
@@ -80,4 +86,23 @@ export async function prizePackCards(n: number): Promise<{ cards: Card[]; missed
     if (c && !cards.some((x) => x.id === c.id)) cards.push(c);
   }
   return { cards, missed: entries.filter((e) => !found.has(e)).length };
+}
+
+/** Whether a row of a series is this card: by the expansion and the number, or by the numbering and the name in a row without expansion. */
+export function isRowOf(e: Entry, card: Pick<Card, 'name' | 'number'>, set: { name: string; official: number }): boolean {
+  if (!sameNumber(e.n, card.number)) return false;
+  return e.set ? plain(e.set) === plain(set.name) : Number(e.t) === set.official && plain(e.name) === plain(card.name);
+}
+
+/** The Prize Pack prints of a card. A series may print the same card plain and foil, each a print of its own. */
+export async function prizePrintsOf(card: Card): Promise<Card[]> {
+  const set = (await listSets()).find((s) => s.id === card.setId);
+  const official = set?.cardCount?.official;
+  if (!set || !official) return [];
+  const out: Card[] = [];
+  for (const { n, entries } of await seriesLists()) {
+    const rows = entries.filter((e) => isRowOf(e, card, { name: set.name, official }));
+    for (const foil of [false, true]) if (rows.some((e) => !!e.foil === foil)) out.push(stampedCard(card, prizeSeries(n), foil ? 'holo' : undefined));
+  }
+  return out;
 }
