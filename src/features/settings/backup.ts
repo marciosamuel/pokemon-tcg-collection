@@ -4,6 +4,8 @@ import * as Sharing from 'expo-sharing';
 import JSZip from 'jszip';
 import { initialData, keptCards, useStore, type PersistedData } from '../../store';
 import { useOpenings } from '../openings/store';
+import { useRecords } from '../insights/records';
+import type { Money, Tournament } from '../insights/math';
 import { useHistory } from '../insights/store';
 import type { History } from '../insights/history';
 import type { Opening } from '../../types';
@@ -49,7 +51,8 @@ export async function exportBackupZip(): Promise<void> {
   const { liga: ligaQuotes, prints: ligaPrints, pages: ligaPages } = useQuotes.getState();
   const { openings } = useOpenings.getState();
   const history = useHistory.getState();
-  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, ligaPages, openings, history }));
+  const { money, tournaments } = useRecords.getState();
+  zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ligaQuotes, ligaPrints, ligaPages, openings, history, money, tournaments }));
   zip.file('colecao.csv', collectionCsv(data));
   const decks = zip.folder('decks')!;
   for (const d of data.decks) {
@@ -85,7 +88,7 @@ export async function importBackupZip(): Promise<string | null> {
     if (!entry) throw new Error('Esse ZIP não é um backup do Pokédeck.');
     json = await entry.async('string');
   }
-  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; ligaPages?: Record<string, string>; openings?: Opening[]; history?: History };
+  const parsed = JSON.parse(json) as { version: number; data: PersistedData; ligaQuotes?: Record<string, LigaQuote>; ligaPrints?: Record<string, string>; ligaPages?: Record<string, string>; openings?: Opening[]; history?: History; money?: Money[]; tournaments?: Tournament[] };
   if (!parsed?.data?.cards) throw new Error('Backup inválido.');
   const base = initialData();
   useStore.getState().replaceAll({ ...base, ...parsed.data, settings: { ...base.settings, ...parsed.data.settings } });
@@ -94,6 +97,8 @@ export async function importBackupZip(): Promise<string | null> {
   if (parsed.ligaPages) useQuotes.setState({ pages: parsed.ligaPages });
   // A backup made before the openings existed leaves the ones on the phone as they are.
   if (parsed.openings) useOpenings.setState({ openings: parsed.openings });
+  if (parsed.money) useRecords.setState({ money: parsed.money });
+  if (parsed.tournaments) useRecords.setState({ tournaments: parsed.tournaments });
   // Set after the quotes, whose restored prices would count as news. Without one the history on the phone stays.
   if (parsed.history) useHistory.setState(parsed.history);
   const owned = Object.values(parsed.data.owned).reduce((a, o) => a + o.qty, 0);

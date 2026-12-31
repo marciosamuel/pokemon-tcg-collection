@@ -155,14 +155,24 @@ Ordem de importância para quem usa o app, que guia a v2:
 - "Valeu a pena?": valor das cartas pela cotação contra o gasto. Botão para cotar as que saíram.
 - Apagar a abertura, com opção de tirar as cartas da coleção.
 
-## 14. Ajustes, backup e atualização (`SettingsScreen`, `backup.ts`, `updater.ts`)
+## 14. Gráficos (`features/insights`)
+
+- Aberta pelo cartão de valor do Início, com quatro abas (3.1.0).
+- Valor: quanto a coleção vale por dia, por que mudou (preço, cartas que entraram ou saíram, preços acertados), cartas que mais mexeram e cópias que sobram, que vão para troca de uma vez, com Desfazer.
+- Gastos: registrar gasto ou venda, com o frete junto; gasto por mês e por tipo. Aberturas de booster e inscrições de torneio entram sozinhas.
+- Resultado = vendido + quanto a coleção cresceu desde que o histórico começou − gasto. Achar o preço de uma carta que já era sua não conta como lucro.
+- Torneios: deck, inscrição e cada rodada (oponente e V, E ou D); vitórias por deck e contra cada oponente.
+- Cartas: o que sai na próxima rotação em cada deck, cópias por tipo e quanto falta nos fichários.
+- Planilha: exporta tudo em um arquivo .xlsx.
+
+## 15. Ajustes, backup e atualização (`SettingsScreen`, `backup.ts`, `updater.ts`)
 
 - Idioma em que as cartas aparecem e idioma padrão das cópias.
 - Mensagens do WhatsApp para procurar, trocar e vender.
 - Backup em ZIP (exportar e restaurar), com a hora da última gravação.
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
-## 15. Regras que valem em todo o app
+## 16. Regras que valem em todo o app
 
 - Tirar uma carta de um deck ou de um fichário mostra "Desfazer" por alguns segundos (2.0.0).
 - Vibração leve ao marcar pela folha de ações e ao segurar uma carta (2.0.0).
