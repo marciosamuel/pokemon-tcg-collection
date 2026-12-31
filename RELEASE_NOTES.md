@@ -1,4 +1,4 @@
-Pokédeck 3.2.0: backup automático no Google Drive.
+Pokédeck 3.3.0: backup automático no Google Drive.
 
 - Em Ajustes, toque em "Conectar ao Google Drive" e escolha a sua conta. A partir daí o app guarda sozinho uma cópia de tudo na pasta Pokédeck do seu Drive
 - Vai uma cópia depois que você muda algo, no máximo a cada meia hora, e também quando sai do app

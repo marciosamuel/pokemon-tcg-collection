@@ -524,7 +524,7 @@ export function CoverPicker({
         </View>
       ) : (
       <View style={{ maxHeight: '82%', backgroundColor: p.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 18 }}>
           <H2>Personalizar</H2>
           <Muted style={{ fontWeight: '700', letterSpacing: 0.5 }}>CARTA EM DESTAQUE</Muted>
           {options.length ? (
@@ -620,7 +620,7 @@ export function CoverPicker({
                   style={{ minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface, color: p.text, paddingHorizontal: 14, fontSize: 15 }}
                 />
               ) : null}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
                 {!a.placeholder ? (
                   <Pressable
                     accessibilityRole="button"
