@@ -695,6 +695,14 @@ await step('10b10-shopping-list', async () => {
   await shot('10b10-needs-one-deck');
   await seen('Você tem tudo que estes decks pedem ao mesmo tempo.', false).waitFor();
   await page.getByLabel('Deck importado (cópia) na soma').filter({ visible: true }).click();
+  // The missing cards go to the clipboard in the format of Liga Pokémon, and its page opens.
+  await ctx.route('https://www.ligapokemon.com.br/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Liga' }));
+  const [liga] = await Promise.all([ctx.waitForEvent('page'), tapSeen('Copiar e abrir a Liga')]);
+  if (!liga.url().includes('view=cards/lista')) throw new Error('wrong page of Liga: ' + liga.url());
+  await liga.close();
+  const bought = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+  const copies = bought.reduce((a, l) => a + parseInt(l, 10), 0);
+  if (bought.length !== 3 || copies !== 12 || !bought.every((l) => /^\d+ .+ \(\d+\/\d+\) \[qualidade=nm\]\[idioma=pten\]$/.test(l))) throw new Error('Liga list of the needs: ' + bought.join(' | '));
   await tapSeen('Pedir faltantes');
   await page.getByText('Faltam para os meus decks').first().waitFor();
   await seen('PROCURO').waitFor();
