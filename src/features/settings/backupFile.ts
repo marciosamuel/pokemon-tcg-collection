@@ -36,8 +36,8 @@ function collectionCsv(data: PersistedData): string {
   return rows.join('\n');
 }
 
-/** The ZIP of a backup: everything in one JSON, and the collection and the decks as files other apps read. */
-export async function packBackup(data: PersistedData, extras: BackupExtras): Promise<Uint8Array> {
+/** The ZIP of a backup: everything in one JSON, and the collection and the decks as files other apps read. `small` takes longer to make and is for sending over the internet. */
+export async function packBackup(data: PersistedData, extras: BackupExtras, small = false): Promise<Uint8Array> {
   const zip = new JSZip();
   zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ...extras }));
   zip.file('colecao.csv', collectionCsv(data));
@@ -52,7 +52,7 @@ export async function packBackup(data: PersistedData, extras: BackupExtras): Pro
       .join('\n');
     decks.file(`${d.name.replace(/[^\w\- ]+/g, '_')}.txt`, lines);
   }
-  return zip.generateAsync({ type: 'uint8array' });
+  return zip.generateAsync({ type: 'uint8array', compression: small ? 'DEFLATE' : 'STORE' });
 }
 
 /** Every ZIP starts with "PK". The name of the file is not to be trusted: Android may give an id in place of it. */

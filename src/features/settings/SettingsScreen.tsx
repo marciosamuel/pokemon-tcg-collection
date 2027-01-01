@@ -13,6 +13,7 @@ import { lastSaved } from '../../store/storage';
 import { allowNotices } from '../../native/behind';
 import { AUTO_MANY } from '../quotes/queue';
 import { useRunner } from '../quotes/runner';
+import { CloudCard } from '../cloud/CloudCard';
 import { exportBackupZip, importBackupZip } from './backup';
 import { stamp } from '../../lib/format';
 import { strayIds } from '../collection/recover';
@@ -169,8 +170,10 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
           </View>
         </Card_>
 
+        <CloudCard />
+
         <Card_>
-          <H2>Backup</H2>
+          <H2>Backup em arquivo</H2>
           <Muted>O ZIP leva coleção, fichários, decks, cotações, gastos, torneios e ajustes, mais um CSV e os decks em texto para abrir em qualquer lugar.</Muted>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Exportar ZIP" icon="upload" style={{ flex: 1 }} loading={busy === 'export'} onPress={doExport} />

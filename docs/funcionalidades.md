@@ -92,7 +92,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Faltantes: adicionar à lista de desejos ou à coleção, pedir no WhatsApp, proxy das faltantes.
 - "Exportar ou compartilhar" (2.4.0), um botão só: copiar para o TCG Live, enviar a lista, pedir as faltantes, copiar as faltantes para a Compra por Lista da Liga, lista de torneio, proxy do deck ou das faltantes, copiar com a capa e o nome (ida e volta por arquivo). O fichário e a Coleção têm o mesmo botão com as saídas deles.
 - Importar para um deck que já existe: substituir tudo, só adicionar novas ou somar cópias.
-- Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy. "Copiar e abrir a Liga" (3.5.0) copia as faltantes no formato da Compra por Lista e abre a página dela. O cartão, com "Pedir as cartas" e "Imprimir proxy", está na aba Decks e no Início (`DeckNeedsCard`).
+- Faltantes de todos os decks: soma o que os decks pedem contra a coleção, com escolha dos decks que entram, pedido e proxy. "Copiar e abrir a Liga" (3.7.0) copia as faltantes no formato da Compra por Lista e abre a página dela. O cartão, com "Pedir as cartas" e "Imprimir proxy", está na aba Decks e no Início (`DeckNeedsCard`).
 - Deck Pronto ou Em teste (1.48.0, `deckState.ts`): o deck Pronto trava a lista e ocupa as cópias; o Em teste é livre. As cartas mostram quantas cópias estão em uso em decks prontos e em teste.
 - Decks favoritos (1.48.1): estrela no deck, favoritos primeiro e filtro na aba Decks.
 - Lista de torneio (1.50.0, `TournamentScreen`, `tournament.ts`, `tournamentPdf.ts`): dados do jogador guardados em Ajustes, a lista como mensagem com coleção e número de cada carta, PDF A4 simples e a ficha oficial Play! Pokémon preenchida, para enviar ou imprimir.
@@ -180,6 +180,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Idioma em que as cartas aparecem e idioma padrão das cópias.
 - Mensagens do WhatsApp para procurar, trocar e vender.
 - Backup em ZIP (exportar e restaurar), com a hora da última gravação.
+- Backup automático no Google Drive (3.6.0, `features/cloud`): conectar a conta, cópia sozinha depois de mudanças (no máximo a cada 30 minutos) e ao sair do app, copiar agora, escolher uma cópia para restaurar e desligar. Ao lado dos ZIPs ficam três textos sempre atuais (coleção, decks e fichários), para ler sem o app. Um aviso aparece se ele ficar três dias parado.
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
 ## 16. Regras que valem em todo o app

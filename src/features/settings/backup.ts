@@ -6,9 +6,10 @@ import { useOpenings } from '../openings/store';
 import { useRecords } from '../insights/records';
 import { useHistory } from '../insights/store';
 import { fileTime } from '../../lib/format';
-import { packBackup, readBackup } from './backupFile';
+import { packBackup, readBackup, type Backup, type BackupExtras } from './backupFile';
 
-export async function exportBackupZip(): Promise<void> {
+/** Everything on the phone that a backup keeps. */
+export function phoneData(): { data: PersistedData; extras: BackupExtras } {
   const s = useStore.getState();
   const data: PersistedData = {
     cards: keptCards(s),
@@ -23,7 +24,12 @@ export async function exportBackupZip(): Promise<void> {
   const { openings } = useOpenings.getState();
   const history = useHistory.getState();
   const { money, tournaments } = useRecords.getState();
-  const bytes = await packBackup(data, { ligaQuotes, ligaPrints, ligaPages, ligaConds, openings, history, money, tournaments });
+  return { data, extras: { ligaQuotes, ligaPrints, ligaPages, ligaConds, openings, history, money, tournaments } };
+}
+
+export async function exportBackupZip(): Promise<void> {
+  const { data, extras } = phoneData();
+  const bytes = await packBackup(data, extras);
   const file = new File(Paths.cache, `pokedeck-backup-${fileTime()}.zip`);
   if (file.exists) file.delete();
   file.create();
@@ -36,7 +42,11 @@ export async function importBackupZip(): Promise<string | null> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/zip', 'application/json', '*/*'] });
   if (picked.canceled || !picked.result) return null;
   const file = picked.result;
-  const parsed = await readBackup(await file.bytes(), () => file.text());
+  return applyBackup(await readBackup(await file.bytes(), () => file.text()));
+}
+
+/** Puts a backup in the place of what is on the phone. Returns a summary string. */
+export function applyBackup(parsed: Backup): string {
   const base = initialData();
   useStore.getState().replaceAll({ ...base, ...parsed.data, settings: { ...base.settings, ...parsed.data.settings } });
   if (parsed.ligaQuotes) useQuotes.setState({ liga: parsed.ligaQuotes });
