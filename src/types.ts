@@ -92,6 +92,8 @@ export type Owned = {
 
 export type CardState = {
   want: number;
+  /** Copies bought that did not arrive yet: no longer to be looked for, and not in the collection either. */
+  coming?: number;
   lists: string[];
   note?: string;
   addedAt: number;

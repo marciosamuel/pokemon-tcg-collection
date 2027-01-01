@@ -69,9 +69,10 @@ import { splitStandard, useStandard } from '../decks/legality';
 import { databaseEnergyName } from '../../lib/energyNames';
 import { byText, fold, hasText } from '../../lib/text';
 import { isPatternStamp, printLabel, withFoils, withPrints } from '../cards/finishes';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 import { count } from '../../lib/format';
 import { baseId, deckPrints, printQty } from '../decks/deckPrints';
+import { gain } from '../collection/arrival';
 
 const CODE_QUERY = /^([a-z0-9]{2,7}(?:-[a-z]{2})?)[\s-]+([a-z]{0,4}\d+[a-z]?)$/i;
 // What is printed in the corner of the card, with or without the name before it: "121/103", "Ditto (121/103)".
@@ -679,9 +680,8 @@ export function ExploreScreen() {
       const cur = idx.get(c.id)?.qty ?? 0;
       keepPrint(c);
       if (c.origin) useStore.getState().upsertCards([c]);
-      useStore.getState().addOwned(c.id, langOf(c) ?? defaultLang, 1);
-      const into = langOf(c) ?? defaultLang;
-      toastUndo(`${localName(c)}: ${cur + 1} na coleção${langOf(c) ? ` (${langOf(c)})` : ''}`, () => useStore.getState().addOwned(c.id, into, -1));
+      const undo = gain(c.id, langOf(c) ?? defaultLang, 1);
+      toastUndo(`${localName(c)}: ${cur + 1} na coleção${langOf(c) ? ` (${langOf(c)})` : ''}`, undo);
     } else {
       keepPrint(c);
       // The page of a finish, and the ones the arrows go on to, need the prints in the store.
@@ -951,7 +951,7 @@ export function ExploreScreen() {
   const extras = chosen.filter((c) => (trayOpen ? c.key !== 'std' : !(c.key === 'std' || c.key.startsWith('t:') || (kind && /^(c|tr|e):/.test(c.key)))));
   const kindRow = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-      <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+      <Chip compact icon={MARKS.have} label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
       <Chip compact label="Standard" active={filters.standard} onPress={() => setFilters({ ...filters, standard: !filters.standard })} />
       {KINDS.map((k) => (
         <Chip key={k.key} compact label={k.label} accessibilityLabel={`Só ${k.label}`} active={kind === k.key} onPress={() => narrow(toggleKind(filters, k.key))} />
@@ -1034,7 +1034,7 @@ export function ExploreScreen() {
             {/* What is switched on comes first: a tap takes one filter away, or all of them. */}
             <ActiveFilterChips items={chosen.map((c) => ({ key: c.key, label: c.label, dot: c.dot, onRemove: () => setFilters(c.without) }))} onClear={() => setFilters(noCardFilters)} />
             {!picker ? <Chip compact label={quick ? '✓ Marcando rápido' : 'Marcar rápido'} color="yellow" active={quick} onPress={() => setQuick(!quick)} /> : null}
-            <Chip compact label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
+            <Chip compact icon={MARKS.have} label={TERMS.have} color="green" active={own === 'have'} onPress={() => setOwn(own === 'have' ? 'all' : 'have')} />
             <Chip compact label={TERMS.missing} color="pink" active={own === 'missing'} onPress={() => setOwn(own === 'missing' ? 'all' : 'missing')} />
             {shown.length > 1 ? orderChip : null}
             {shown.length > 1 ? groupChip : null}
@@ -1351,7 +1351,7 @@ export function ExploreScreen() {
           return (
             <View style={asList ? { width: '100%' } : undefined}>
               {asList ? (
-                <CardRow card={item} owned={have} dim={inSet && !has(item) && !have} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
+                <CardRow card={item} owned={have} dim={inSet && !has(item) && !have} trade={idx.get(item.id)?.trade} want={states[item.id]?.want} coming={states[item.id]?.coming} inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)} note={mixed ? found?.[item.id]?.source : undefined} onPressCard={pressCard} onHoldCard={holdCard} />
               ) : (
               <CardCell
                 card={item}
@@ -1361,6 +1361,7 @@ export function ExploreScreen() {
                 dim={inSet && !has(item) && !have}
                 trade={idx.get(item.id)?.trade}
                 want={states[item.id]?.want}
+                coming={states[item.id]?.coming}
                 cornerTaken={!!(inDeck && deckId)}
                 // Building a deck, what matters is what a ready deck already holds.
                 inUse={deckId ? held.get(baseId(item.id)) : inUse.get(item.id)}

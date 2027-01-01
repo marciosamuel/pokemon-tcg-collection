@@ -34,8 +34,10 @@ export function DeckNeedsCard({ rows, picked }: { rows: DeckNeed[]; picked: Deck
             {!picked.length
               ? 'Nenhum deck na soma. Toque para escolher.'
               : totals.missing
-                ? `${totals.missing === 1 ? 'Falta 1 cópia' : `Faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')} para ter ${picked.length === total ? 'todos' : `${picked.length} de ${total} decks`} ao mesmo tempo.`
-                : 'Você tem tudo que eles pedem ao mesmo tempo.'}
+                ? `${totals.missing === 1 ? 'Falta 1 cópia' : `Faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')} para ter ${picked.length === total ? 'todos' : `${picked.length} de ${total} decks`} ao mesmo tempo.${totals.coming ? ` Mais ${totals.coming} a caminho.` : ''}`
+                : totals.coming
+                  ? `Só falta chegar: ${count(totals.coming, 'cópia', 'cópias')} a caminho.`
+                  : 'Você tem tudo que eles pedem ao mesmo tempo.'}
           </Muted>
         </View>
         <Icon name="chevron" size={18} color={p.muted} />

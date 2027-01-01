@@ -6,10 +6,10 @@ import { useOpenings } from '../openings/store';
 import { useRecords } from '../insights/records';
 import { useHistory } from '../insights/store';
 import { fileTime } from '../../lib/format';
-import { packBackup, readBackup, type Backup } from './backupFile';
+import { packBackup, readBackup, type Backup, type BackupExtras } from './backupFile';
 
-/** The ZIP of everything on the phone. `small` takes longer to make and is for sending over the internet. */
-export async function packPhone(small = false): Promise<Uint8Array> {
+/** Everything on the phone that a backup keeps. */
+export function phoneData(): { data: PersistedData; extras: BackupExtras } {
   const s = useStore.getState();
   const data: PersistedData = {
     cards: keptCards(s),
@@ -24,11 +24,12 @@ export async function packPhone(small = false): Promise<Uint8Array> {
   const { openings } = useOpenings.getState();
   const history = useHistory.getState();
   const { money, tournaments } = useRecords.getState();
-  return packBackup(data, { ligaQuotes, ligaPrints, ligaPages, ligaConds, openings, history, money, tournaments }, small);
+  return { data, extras: { ligaQuotes, ligaPrints, ligaPages, ligaConds, openings, history, money, tournaments } };
 }
 
 export async function exportBackupZip(): Promise<void> {
-  const bytes = await packPhone();
+  const { data, extras } = phoneData();
+  const bytes = await packBackup(data, extras);
   const file = new File(Paths.cache, `pokedeck-backup-${fileTime()}.zip`);
   if (file.exists) file.delete();
   file.create();

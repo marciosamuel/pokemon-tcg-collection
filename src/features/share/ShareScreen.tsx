@@ -25,7 +25,7 @@ import { SharePage, type Entry, type Settled } from './SharePage';
 import { energyNameIn } from '../../lib/energyNames';
 import { fold } from '../../lib/text';
 import { cardCode, conditionLegend, count, fmtBRL, isEnergySet, isPromoSet, ligaShoppingList, plainList, simpleList } from '../../lib/format';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 const MAX_IN_IMAGE = 40;
 /** Cards per image offered when a list is split; 0 keeps everything in one image. */
@@ -383,6 +383,22 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
     toast(bare ? `Lista copiada. ${count(bare, 'carta foi', 'cartas foram')} só com o nome, sem numeração.` : 'Lista copiada. Cole na Compra por Lista da Liga.', true);
   };
 
+  // The cards of this list were bought: they leave the wishes and this list, and wait to arrive.
+  const bought = () =>
+    alert('Marcar como a caminho?', `${count(copies, 'cópia sai', 'cópias saem')} da lista de desejos e do que falta nos decks até chegar.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Já comprei',
+        onPress: () => {
+          for (const e of entries) {
+            const s = useStore.getState();
+            s.setComing(e.card.id, (s.states[e.card.id]?.coming ?? 0) + e.qty);
+          }
+          navigation.replace('Coming');
+        },
+      },
+    ]);
+
   const setQty = (at: number, qty: number) => setItems(items.map((it, i) => (i === at ? { ...it, qty } : it)).filter((it) => it.qty > 0));
   const onTile = useStable((e: Entry) =>
     menu(local.name(e.card), [
@@ -453,10 +469,10 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
         ) : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Chip label={TERMS.want} color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
-              <Chip label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
+              <Chip icon={MARKS.want} label={TERMS.want} color="blue" active={kind === 'want'} onPress={() => switchKind('want')} />
+              <Chip icon={MARKS.trade} label="Para troca" color="orange" active={kind === 'trade'} onPress={() => switchKind('trade')} />
               <Chip label="Vendendo" color="green" active={kind === 'sell'} onPress={() => switchKind('sell')} />
-              <Chip label={TERMS.haveShort} active={kind === 'have'} onPress={() => switchKind('have')} />
+              <Chip icon={MARKS.have} label={TERMS.haveShort} active={kind === 'have'} onPress={() => switchKind('have')} />
             </View>
             {items.length > 1 ? filterBar : null}
             {offering ? <DeckWarning ids={offeredIds} /> : null}
@@ -615,6 +631,7 @@ export function ShareScreen({ route, navigation }: StackProps<'Share'>) {
                 <H2>Comprar na Liga Pokémon</H2>
                 <Muted>Copia uma carta por linha, como "1 Honchkrow (068/217) [qualidade=nm][idioma=pten]". É só colar na Compra por Lista da Liga.</Muted>
                 <Button label="Copiar para a Compra por Lista da Liga" icon="copy" variant="secondary" onPress={copyForLiga} />
+                <Button label="Já comprei estas cartas" icon={MARKS.coming} variant="secondary" onPress={bought} />
               </Card_>
             ) : null}
             {single ? (

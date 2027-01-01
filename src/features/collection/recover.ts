@@ -12,7 +12,7 @@ export function strayIds(): string[] {
   const { owned, states, decks } = useStore.getState();
   const { liga, prints } = useQuotes.getState();
   const mine = new Set<string>(Object.values(owned).map((o) => o.cardId));
-  for (const [id, st] of Object.entries(states)) if (st.want > 0 || st.lists.length) mine.add(id);
+  for (const [id, st] of Object.entries(states)) if (st.want > 0 || st.coming || st.lists.length) mine.add(id);
   for (const d of decks) for (const c of d.cards) mine.add(c.cardId);
   const at = (id: string) => liga[id]?.at ?? 0;
   return Array.from(new Set([...Object.keys(liga), ...Object.keys(prints)]))

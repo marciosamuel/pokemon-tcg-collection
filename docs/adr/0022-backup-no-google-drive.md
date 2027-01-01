@@ -12,6 +12,7 @@ O único backup era um ZIP exportado à mão (ADR 0002). Perder o aparelho perdi
 - A permissão é só `drive.file`: o app vê apenas o que ele criou. Ela não é das permissões sensíveis do Google e não pede verificação do app.
 - O acesso vem do Google Play services (`AuthorizationClient`), num módulo próprio pequeno (`modules/drive-access`). O Google reconhece o app pelo pacote e pela assinatura (SHA-1), então não há chave nem segredo no código, e o app não guarda token.
 - A cópia sai um minuto depois da última mudança, no máximo a cada 30 minutos com o app aberto, e ao sair do app. O que não foi (sem internet, app fechado) vai na próxima abertura. Não há tarefa agendada com o app fechado: sem abrir o app nada muda.
+- Junto vão três textos (coleção, decks e fichários, `readable.ts`), sempre regravados no mesmo arquivo. São para quem lê o Drive sem o app, inclusive assistentes ligados a ele, que não abrem ZIP. Não têm gastos, torneios nem os dados do jogador, que só estão no ZIP.
 - Cada cópia é um arquivo novo. Ficam as três últimas, a última de cada um de sete dias e de doze meses, e a que tem mais cartas; as outras vão para a lixeira do Drive. Um app vazio nunca manda cópia.
 - Restaurar manda antes o que está no aparelho para o Drive.
 

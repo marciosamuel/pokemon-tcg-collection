@@ -7,9 +7,10 @@ import { useQuotes } from '../quotes/quotes';
 import { useOpenings } from '../openings/store';
 import { useRecords } from '../insights/records';
 import { useHistory } from '../insights/store';
-import { applyBackup, packPhone } from '../settings/backup';
-import { readBackup } from '../settings/backupFile';
+import { applyBackup, phoneData } from '../settings/backup';
+import { packBackup, readBackup } from '../settings/backupFile';
 import { driveClient, DriveError, type Copy, type CopyInfo } from './drive';
+import { readableDocs } from './readable';
 import { QUIET, spare, waitFor } from './plan';
 import { useCloud, useCloudBusy } from './store';
 
@@ -55,7 +56,13 @@ async function send(): Promise<void> {
   const before = changes;
   useCloud.setState({ triedAt: Date.now() });
   try {
-    await drive.upload(`Pokédeck ${fileTime()}.zip`, await packPhone(true), phoneInfo());
+    const { data, extras } = phoneData();
+    const info = phoneInfo();
+    const folder = await drive.folder();
+    await Promise.all([
+      packBackup(data, extras, true).then((zip) => drive.upload(folder, `Pokédeck ${fileTime()}.zip`, zip, info)),
+      ...readableDocs(data, extras, Date.now()).map((d) => drive.write(folder, d.key, d.name, d.text)),
+    ]);
   } catch (e) {
     const problem = e instanceof DriveError ? e : new DriveError('other', (e as Error).message);
     useCloud.setState({ problem: { kind: problem.problem, text: problem.message } });

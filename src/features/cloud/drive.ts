@@ -29,7 +29,7 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id';
 const FOLDER = 'application/vnd.google-apps.folder';
 /** The mark on what the app keeps there: names are the person's to change. */
-const tagged = (kind: 'folder' | 'backup') => `appProperties has { key='pokedeck' and value='${kind}' } and trashed = false`;
+const tagged = (kind: string) => `appProperties has { key='pokedeck' and value='${kind}' } and trashed = false`;
 
 async function problemOf(res: Response): Promise<DriveError> {
   const body = await res.text().catch(() => '');
@@ -60,6 +60,14 @@ export function driveClient({ fetch, token, forget }: DriveDeps) {
   const send = (method: string, body: object): RequestInit => ({ method, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(body) });
   const search = <T>(q: string, fields: string) => json<{ files: T[] }>(`${API}/files?q=${encodeURIComponent(q)}&orderBy=${encodeURIComponent('createdTime desc')}&pageSize=100&fields=${encodeURIComponent(`files(${fields})`)}`).then((r) => r.files);
 
+  /** Starts a new file and sends what is in it. Gives its id. */
+  const create = async (meta: object, type: string, body: BodyInit): Promise<string> => {
+    const to = (await call(UPLOAD, send('POST', meta))).headers.get('location');
+    if (!to) throw new DriveError('other', 'O Google Drive não aceitou o envio.');
+    return (await json<{ id: string }>(to, { method: 'PUT', headers: { 'Content-Type': type }, body })).id;
+  };
+
+  /** The folder of the app, made the first time. */
   const folder = async (): Promise<string> => {
     const [found] = await search<{ id: string }>(tagged('folder'), 'id');
     if (found) return found.id;
@@ -67,6 +75,8 @@ export function driveClient({ fetch, token, forget }: DriveDeps) {
   };
 
   return {
+    folder,
+
     /** The account the copies go to. */
     account: async (): Promise<string> => (await json<{ user: { emailAddress?: string } }>(`${API}/about?fields=${encodeURIComponent('user(emailAddress)')}`)).user.emailAddress ?? '',
 
@@ -87,12 +97,17 @@ export function driveClient({ fetch, token, forget }: DriveDeps) {
     },
 
     /** Sends a copy. The file only shows up in Drive once all of it arrived. */
-    upload: async (name: string, bytes: Uint8Array, info: CopyInfo): Promise<string> => {
+    upload: async (parent: string, name: string, bytes: Uint8Array, info: CopyInfo): Promise<string> => {
       const appProperties = { pokedeck: 'backup', cards: String(info.cards), decks: String(info.decks), binders: String(info.binders), phone: info.phone.slice(0, 60), app: info.app };
-      const start = await call(UPLOAD, send('POST', { name, mimeType: 'application/zip', parents: [await folder()], appProperties }));
-      const to = start.headers.get('location');
-      if (!to) throw new DriveError('other', 'O Google Drive não aceitou o envio.');
-      return ((await (await call(to, { method: 'PUT', headers: { 'Content-Type': 'application/zip' }, body: bytes as unknown as BodyInit })).json()) as { id: string }).id;
+      return create({ name, mimeType: 'application/zip', parents: [parent], appProperties }, 'application/zip', bytes as unknown as BodyInit);
+    },
+
+    /** Writes a text file over the one of the same key, wherever the person put it, or makes it. */
+    write: async (parent: string, key: string, name: string, text: string): Promise<void> => {
+      const type = 'text/plain; charset=UTF-8';
+      const [old] = await search<{ id: string }>(tagged(`text-${key}`), 'id');
+      if (old) await call(`https://www.googleapis.com/upload/drive/v3/files/${old.id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': type }, body: text });
+      else await create({ name, mimeType: 'text/plain', parents: [parent], appProperties: { pokedeck: `text-${key}` } }, type, text);
     },
 
     download: async (id: string): Promise<Uint8Array> => new Uint8Array(await (await call(`${API}/files/${id}?alt=media`)).arrayBuffer()),

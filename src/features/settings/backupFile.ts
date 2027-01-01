@@ -13,7 +13,7 @@ export type BackupExtras = { ligaQuotes?: Record<string, LigaQuote>; ligaPrints?
 export type Backup = { version: number; data: PersistedData } & BackupExtras;
 
 function collectionCsv(data: PersistedData): string {
-  const rows = ['qty,name,set,number,lang,trade,want,lists,condition,price,finish,foil,reverse'];
+  const rows = ['qty,name,set,number,lang,trade,want,lists,condition,price,finish,foil,reverse,coming'];
   const listName = new Map(data.lists.map((l) => [l.id, l.name]));
   const seen = new Set<string>();
   const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -22,20 +22,21 @@ function collectionCsv(data: PersistedData): string {
     if (!c) continue;
     const st = data.states[o.cardId];
     const lists = (st?.lists ?? []).map((l) => listName.get(l) ?? l).join('|');
-    rows.push([o.qty, q(c.name), c.setCode, c.number, o.lang, o.trade, seen.has(c.id) ? 0 : st?.want ?? 0, q(lists), o.condition ?? '', o.price ?? '', o.finish ?? '', o.foil ?? 0, o.reverse ?? 0].join(','));
+    const first = !seen.has(c.id);
+    rows.push([o.qty, q(c.name), c.setCode, c.number, o.lang, o.trade, first ? st?.want ?? 0 : 0, q(lists), o.condition ?? '', o.price ?? '', o.finish ?? '', o.foil ?? 0, o.reverse ?? 0, first ? st?.coming ?? 0 : 0].join(','));
     seen.add(c.id);
   }
   for (const [id, st] of Object.entries(data.states)) {
     if (seen.has(id)) continue;
     const c = data.cards[id];
-    if (!c || (!st.want && !st.lists.length)) continue;
+    if (!c || (!st.want && !st.coming && !st.lists.length)) continue;
     const lists = st.lists.map((l) => listName.get(l) ?? l).join('|');
-    rows.push([0, q(c.name), c.setCode, c.number, '', 0, st.want, q(lists), '', '', ''].join(','));
+    rows.push([0, q(c.name), c.setCode, c.number, '', 0, st.want, q(lists), '', '', '', 0, 0, st.coming ?? 0].join(','));
   }
   return rows.join('\n');
 }
 
-/** The ZIP of a backup: everything in one JSON, and the collection and the decks as files other apps read. */
+/** The ZIP of a backup: everything in one JSON, and the collection and the decks as files other apps read. `small` takes longer to make and is for sending over the internet. */
 export async function packBackup(data: PersistedData, extras: BackupExtras, small = false): Promise<Uint8Array> {
   const zip = new JSZip();
   zip.file('pokedeck-backup.json', JSON.stringify({ version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data, ...extras }));

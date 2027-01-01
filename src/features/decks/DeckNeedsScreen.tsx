@@ -80,7 +80,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
   const line = (r: Row) => {
     if (r.endless) return `Precisa ${r.need} · energia básica não entra na conta`;
     const got = Math.min(r.need, r.have);
-    return [`Precisa ${r.need}`, `${got} na coleção`, r.other ? `${r.other} em outra edição` : '', r.missing ? (r.missing === 1 ? 'falta 1' : `faltam ${r.missing}`) : ''].filter(Boolean).join(' · ');
+    return [`Precisa ${r.need}`, `${got} na coleção`, r.other ? `${r.other} em outra edição` : '', r.coming ? `${r.coming} a caminho` : '', r.missing ? (r.missing === 1 ? 'falta 1' : `faltam ${r.missing}`) : ''].filter(Boolean).join(' · ');
   };
 
   return (
@@ -108,11 +108,14 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {stat('Preciso', totals.need, 'gray')}
                   {stat(TERMS.have, totals.have, 'green')}
+                  {totals.coming ? stat(TERMS.coming, totals.coming, 'gray') : null}
                   {stat(totals.missing === 1 ? 'Falta' : 'Faltam', totals.missing, 'blue')}
                 </View>
                 <Muted>
                   {totals.missing
                     ? `${count(picked.length, 'deck', 'decks')}: ${totals.missing === 1 ? 'falta 1 cópia' : `faltam ${totals.missing} cópias`} de ${count(totals.cards, 'carta', 'cartas')}. Cada cópia sua conta uma vez só, então a mesma carta não cobre dois decks. Foil, selo e outra edição da mesma carta contam como na coleção; energia básica fica de fora.`
+                    : totals.coming
+                      ? `Só falta chegar: ${count(totals.coming, 'cópia comprada', 'cópias compradas')} a caminho. Energia básica fica de fora da conta.`
                     : 'Você tem tudo que estes decks pedem ao mesmo tempo. Energia básica fica de fora da conta.'}
                 </Muted>
                 {lacking.length ? (
@@ -176,7 +179,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 width={w}
                 onPress={open}
                 onLongPress={() => hold(r)}
-                note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : `${r.need} na coleção`}
+                note={r.endless ? `Precisa ${r.need}` : r.missing ? `${r.missing === 1 ? 'Falta 1' : `Faltam ${r.missing}`} de ${r.need}` : r.coming ? `${r.coming} a caminho` : `${r.need} na coleção`}
               />
             );
           return (
@@ -202,7 +205,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 {r.trade ? <Muted style={{ fontSize: 12 }}>{`${count(r.trade, 'cópia', 'cópias')} para troca ou venda fora da conta`}</Muted> : null}
               </View>
               <View style={{ minWidth: 34, minHeight: 28, paddingHorizontal: 8, borderRadius: 999, backgroundColor: badge.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: badge.fg }}>{r.missing ? `-${r.missing}` : '✓'}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: badge.fg }}>{r.missing ? `-${r.missing}` : r.coming ? TERMS.coming : '✓'}</Text>
               </View>
             </Pressable>
           );

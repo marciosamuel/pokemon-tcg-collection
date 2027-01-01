@@ -49,6 +49,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Imagem grande (toque para ampliar), texto da carta, navegação para a carta anterior e a próxima da lista de onde veio.
 - Na coleção por idioma (PT, EN, JP, ZH, KO, ES, FR, DE, IT, outro), com "+ Outro idioma".
 - Lista de desejos, com quantidade. Cópia que entra na coleção desconta da Lista de desejos.
+- A caminho (3.4.0): cópias compradas que ainda não chegaram. Marcar tira a quantidade da Lista de desejos, das listas de pedido guardadas e do que falta nos decks e fichários; não conta como cópia da coleção. Cópia que entra na coleção desconta primeiro do que está a caminho (menos a que sai de um booster).
+- Tela Cartas a caminho (Início e Coleção): tudo o que foi comprado, com "Chegou" por carta e "Chegaram todas". Entra por ela, pela página da carta, pelos atalhos, pelo deck, por "Já comprei estas cartas" no Compartilhar e pela importação de lista.
 - Para troca ou venda: quantidade, estado (M, NM, SP, MP, HP, D), acabamento e preço por carta, com "Usar a cotação".
 - Outras versões da mesma carta: foil, reverse foil, segunda reverse (Heróis Excelsos), cartas com selo (30 anos, Prize Pack por série com e sem foil, 1ª Edição, pré-lançamento). Cada versão é uma carta própria, com contagem e preço próprios.
 - Cotação: Liga Pokémon lida pelo app (mínimo, médio, máximo e por estado), preço digitado à mão, TCGplayer e Cardmarket convertidos para reais, link para a MYP Cards.
@@ -117,11 +119,12 @@ Ordem de importância para quem usa o app, que guia a v2:
 ## 9. Importar (`ImportScreen`, `parseList.ts`, `resolve.ts`, `listFile.ts`)
 
 - Colar ou abrir arquivo. Formatos: TCG Live, Liga Pokémon, Limitless e CSV (`qty,name,set,number`).
-- Destino: Na coleção, Lista de desejos, Troca, deck novo, deck existente, fichário novo ou existente.
+- Destino: Na coleção, Lista de desejos, A caminho, Troca, deck novo, deck existente, fichário novo ou existente.
 - Arquivo de fichário ou de deck com tudo: nome, bolsos, páginas e títulos, cor, capa, modelo, shield, deckbox, montado ou não. O formato está no `README.md`.
 - Versão de cada carta na linha: `(reverse)`, `(foil)`, `(selo: ...)`. `[x]` marca Na coleção, `[ ]` só coloca, `(vago)` deixa o bolso vazio.
 - Antes de importar: o que foi encontrado, o que não foi, o que o arquivo traz além das cartas.
 - Falha de internet não conta como carta que não existe: a linha é procurada de novo duas vezes e, se continuar sem resposta, aparece à parte com "Tentar de novo" (`NoAnswerError` em `tcgdex.ts`).
+- Nome e código de cartas diferentes ("Totodile SVI 049" é Clauncher): a linha aparece num aviso com a carta do código, a do nome e "Deixar de fora". Vale a do código até a pessoa escolher. Nome em outro idioma, energia com a letra do tipo e versão (ex, Mega, V) não contam como diferença (`nameCheck.ts`).
 - Em fichário existente: substituir pelo arquivo ou acrescentar no fim.
 
 ## 10. Compartilhar (`ShareScreen`)
@@ -151,6 +154,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).
+- A normal, a foil e a reverse têm cada uma a sua faixa e os seus anúncios, com estado e idioma, lidos da lista que a própria página traz. Preço que a página mostra em imagem não é lido.
+- Quando a Liga tem duas cartas com o mesmo nome e número, o app abre a da coleção certa.
 - Uma visita à página vale para a normal, a foil e a reverse da carta; página de outra carta é recusada. O preço é sempre de NM, salvo outro estado escolhido na carta; "≈" marca o que não veio de um anúncio nesse estado. Prize Pack é lido na edição própria dele (`ed=PPPSn`) (2.5.0).
 
 ## 13. Abrir booster (`OpeningsScreen`, `OpeningScreen`)
@@ -175,7 +180,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Idioma em que as cartas aparecem e idioma padrão das cópias.
 - Mensagens do WhatsApp para procurar, trocar e vender.
 - Backup em ZIP (exportar e restaurar), com a hora da última gravação.
-- Backup automático no Google Drive (3.3.0, `features/cloud`): conectar a conta, cópia sozinha depois de mudanças (no máximo a cada 30 minutos) e ao sair do app, copiar agora, escolher uma cópia para restaurar e desligar. Um aviso aparece se ele ficar três dias parado.
+- Backup automático no Google Drive (3.6.0, `features/cloud`): conectar a conta, cópia sozinha depois de mudanças (no máximo a cada 30 minutos) e ao sair do app, copiar agora, escolher uma cópia para restaurar e desligar. Ao lado dos ZIPs ficam três textos sempre atuais (coleção, decks e fichários), para ler sem o app. Um aviso aparece se ele ficar três dias parado.
 - Procurar atualização, baixar e instalar o APK da release mais nova do GitHub.
 
 ## 16. Regras que valem em todo o app

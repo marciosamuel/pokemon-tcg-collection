@@ -64,7 +64,7 @@ export function CloudCard() {
     return (
       <Card_>
         <H2>Backup automático</H2>
-        <Muted>O app guarda sozinho uma cópia de tudo no seu Google Drive, na pasta Pokédeck. Ele só enxerga os arquivos que ele mesmo criou, não o resto do seu Drive.</Muted>
+        <Muted>O app guarda sozinho uma cópia de tudo no seu Google Drive, na pasta Pokédeck, e a coleção, os decks e os fichários em texto, que o Claude consegue ler. Ele só enxerga os arquivos que ele mesmo criou, não o resto do seu Drive.</Muted>
         <Button label="Conectar ao Google Drive" icon="upload" loading={busy === 'connect'} onPress={connect} />
       </Card_>
     );

@@ -27,16 +27,23 @@ import { isBasicEnergy } from '../features/cards/cardFilters';
 import { stampInPicture, stampShort } from '../features/cards/stamps';
 import { FoilSheen, SymbolMark, printSymbol } from './PrintMarks';
 import { Icon, type IconName } from './Icon';
-import { TERMS } from './terms';
+import { MARKS, TERMS } from './terms';
 
 export function Title({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const p = usePalette();
   return <Text style={[{ fontFamily: DISPLAY, fontSize: 28, color: p.text, letterSpacing: -0.5 }, style]}>{children}</Text>;
 }
 
-export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
+export function H2({ children, style, icon }: { children: React.ReactNode; style?: StyleProp<TextStyle>; icon?: IconName }) {
   const p = usePalette();
-  return <Text style={[{ fontFamily: HEADING, fontSize: 18, color: p.text }, style]}>{children}</Text>;
+  const title = <Text style={[{ fontFamily: HEADING, fontSize: 18, color: p.text }, style]}>{children}</Text>;
+  if (!icon) return title;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+      <Icon name={icon} size={18} color={p.muted} />
+      {title}
+    </View>
+  );
 }
 
 export function Muted({ children, style, numberOfLines }: { children: React.ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
@@ -134,6 +141,8 @@ export function IconButton({ icon, onPress, label, color, glass }: { icon: IconN
 
 export function Chip({
   label,
+  icon,
+  bare,
   color = 'gray',
   active,
   onPress,
@@ -146,6 +155,9 @@ export function Chip({
   /** Narrower, for a row of short labels that has to fit in one line. */
   compact?: boolean;
   label: string;
+  icon?: IconName;
+  /** Shows the icon without the label while the chip is off, to fit more in a row. */
+  bare?: boolean;
   /** What the chip does, when its label alone does not tell ("NM"). */
   accessibilityLabel?: string;
   color?: string;
@@ -168,7 +180,7 @@ export function Chip({
       accessibilityRole="button"
       // Only a chip that can be on tells whether it is; the others are plain buttons.
       accessibilityState={active === undefined ? undefined : { selected: active }}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? (bare ? [label, count].filter((x) => x !== undefined).join(', ') : undefined)}
       hitSlop={{ top: compact ? 8 : 6, bottom: compact ? 8 : 6, left: 3, right: 3 }}
       style={({ pressed }) => ({
         paddingHorizontal: compact ? 10 : 14,
@@ -183,7 +195,8 @@ export function Chip({
       })}
     >
       {dot && !tinted ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} /> : null}
-      <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+      {icon ? <Icon name={icon} size={15} color={fg} /> : null}
+      {bare && icon && !active ? null : <Text style={{ color: fg, fontWeight: '600', fontSize: 13 }}>{label}</Text>}
       {count !== undefined ? <Text style={{ color: fg, opacity: 0.7, fontSize: 12 }}>{count}</Text> : null}
     </Pressable>
   );
@@ -455,12 +468,13 @@ export function ProgressBar({ value, total, label = true, what }: { value: numbe
   );
 }
 
-/** Small worded marker over a card: "Tenho 4", "Quero 2", "Troca 1". */
-function Marker({ label, value, bg, fg, short }: { label: string; value: number | string; bg: string; fg: string; /** Only the number, on a card too small for the word. */ short?: boolean }) {
+/** Small marker over a card: the icon of where it is and how many, or a word where there is no icon ("Teste 2x"). */
+function Marker({ label, icon, value, bg, fg, short }: { label: string; icon?: IconName; value: number | string; bg: string; fg: string; /** Only the number, on a card too small for the word. */ short?: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${label} ${value}`} style={{ minHeight: short ? 18 : 20, minWidth: 20, paddingHorizontal: short ? 5 : 7, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontSize: 10.5, fontWeight: '800' }}>
-        {short ? value : `${label} ${value}`}
+    <View accessible accessibilityLabel={`${label} ${value}`} style={{ minHeight: short ? 18 : 20, minWidth: 20, paddingHorizontal: short ? 5 : 7, borderRadius: 999, backgroundColor: bg, flexDirection: 'row', gap: 3, alignItems: 'center', justifyContent: 'center' }}>
+      {icon ? <Icon name={icon} size={11} color={fg} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontSize: icon ? 11.5 : 10.5, fontWeight: '800' }}>
+        {short || icon ? value : `${label} ${value}`}
       </Text>
     </View>
   );
@@ -493,6 +507,7 @@ export function CardTile({
   card,
   owned,
   want,
+  coming,
   trade,
   dim,
   onPress,
@@ -514,6 +529,8 @@ export function CardTile({
   note?: string;
   owned?: number;
   want?: number;
+  /** Copies bought that did not arrive yet. */
+  coming?: number;
   /** Copies offered for trade or sale. */
   trade?: number;
   /** Fade the card, to tell missing cards from owned ones at a glance. */
@@ -534,7 +551,7 @@ export function CardTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`].filter(Boolean).join(', ') : undefined}
+      accessibilityLabel={short ? [name, cardCode(card), label, owned && `${ownedLabel ?? TERMS.haveShort} ${owned}`, trade && `Troca ${trade}`, want && `${TERMS.wantShort} ${want}`, coming && `${TERMS.coming} ${coming}`].filter(Boolean).join(', ') : undefined}
       onPress={
         onPress
           ? (e) => {
@@ -549,9 +566,10 @@ export function CardTile({
       <View>
         <CardImage card={card} label={name} style={dim && !endless ? { opacity: 0.38 } : undefined} />
         <View style={{ position: 'absolute', top: cornerTaken ? 38 : 4, right: 4, gap: 3, alignItems: 'flex-end' }}>
-          {endless || owned ? <Marker short={short} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
-          {trade ? <Marker short={short} label="Troca" value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
-          {want ? <Marker short={short} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {endless || owned ? <Marker short={short} icon={ownedLabel ? undefined : MARKS.have} label={ownedLabel ?? TERMS.haveShort} value={endless ? '∞' : owned!} bg={p.dark ? '#F4F6FF' : '#0E1430'} fg={p.dark ? '#0A0F1F' : '#FFFFFF'} /> : null}
+          {trade ? <Marker short={short} icon={MARKS.trade} label={TERMS.tradeShort} value={trade} bg="#FF9F43" fg="#0A0F1F" /> : null}
+          {want ? <Marker short={short} icon={MARKS.want} label={TERMS.wantShort} value={want} bg="#4C8DFF" fg="#0A0F1F" /> : null}
+          {coming ? <Marker short={short} icon={MARKS.coming} label={TERMS.coming} value={coming} bg="#3DDC97" fg="#0A0F1F" /> : null}
           {inUse?.ready ? <Marker short={short} label="Em uso" value={`${inUse.ready}x`} bg="#C9333A" fg="#FFFFFF" /> : null}
           {inUse?.test ? <Marker short={short} label="Teste" value={`${inUse.test}x`} bg="#7350DE" fg="#FFFFFF" /> : null}
         </View>

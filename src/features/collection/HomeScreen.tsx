@@ -9,11 +9,11 @@ import { readsAlone } from '../quotes/liga';
 import { deckCoverCards } from '../decks/deckCover';
 import { CoverButton, CoverTile, DeckArt, DEFAULT_COVER, FeaturedCard } from '../binders/Cover';
 import { CoverBack, Scene } from '../../ui/Scene';
-import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
-import { useScrollTop } from '../../ui/ScrollTop';
+import { CoverStatusBar, useCoverScroll } from '../../ui/CoverStatusBar';
 import { Logo, Wordmark } from '../../ui/Logo';
 import { onCover, sceneOf } from '../../ui/scenes';
 import { Icon, type IconName } from '../../ui/Icon';
+import { MARKS } from '../../ui/terms';
 import { alert, toast } from '../../ui/Dialog';
 import { binderMenu, deckMenu } from '../cards/quickMenu';
 import { Body, Button, Empty, H2, IconButton, Muted, ProgressBar, Screen } from '../../ui/ui';
@@ -384,7 +384,7 @@ export function HomeScreen() {
   const p = usePalette();
   const setName = useLocalSetNames();
   const insets = useSafeAreaInsets();
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   const nav = useNavigation();
   const lists = useStore((s) => s.lists);
   const decks = useStore((s) => s.decks);
@@ -423,8 +423,12 @@ export function HomeScreen() {
       trade += o.trade;
     }
     let want = 0;
-    for (const st of Object.values(states)) want += st.want;
-    return { total, trade, want };
+    let coming = 0;
+    for (const st of Object.values(states)) {
+      want += st.want;
+      coming += st.coming ?? 0;
+    }
+    return { total, trade, want, coming };
   }, [owned, states]);
 
   // Who already used the app is told once what changed in version 3. The saved collection
@@ -441,14 +445,17 @@ export function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const Stat = ({ value, label, color, onPress }: { value: number; label: string; color: string; onPress: () => void }) => (
+  const Stat = ({ icon, value, label, color, onPress }: { icon: IconName; value: number; label: string; color: string; onPress: () => void }) => (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       accessibilityLabel={`${value} ${label}`}
       style={({ pressed }) => ({ flex: 1, minHeight: 60, backgroundColor: p.surface2, opacity: pressed ? 0.7 : 1, borderRadius: radius.md, padding: 10, gap: 1 })}
     >
-      <Text style={{ fontFamily: HEADING, fontSize: 22, color }}>{value}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon name={icon} size={16} color={color} />
+        <Text style={{ fontFamily: HEADING, fontSize: 22, color }}>{value}</Text>
+      </View>
       <Muted style={{ fontSize: text.small }}>{label}</Muted>
     </Pressable>
   );
@@ -485,9 +492,9 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <CoverStatusBar ink={headerInk} gone={clock.far} />
-      <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
+      <CoverStatusBar ink={headerInk} gone={clock.gone} />
+      <ScrollView {...clock.scroll} contentContainerStyle={{ paddingBottom: 40 }}>
+        <View onLayout={clock.onLayout} style={{ backgroundColor: '#0B1024', paddingTop: insets.top + 12, paddingHorizontal: GUTTER, paddingBottom: 32 + space.lg, minHeight: 272 + insets.top, justifyContent: 'space-between', gap: space.xl }}>
           {scene ? <Scene scene={scene} scrim /> : <CoverBack color={main?.color} type={mainCards[0]?.types?.[0]} />}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View accessible accessibilityRole="header" accessibilityLabel="Pokédeck" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -538,11 +545,26 @@ export function HomeScreen() {
 
         <CollectionValue copies={stats.total}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Stat value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF9AA6' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
-            <Stat value={stats.trade} label="para troca" color={p.dark ? '#FFB875' : '#934708'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
-            <Stat value={stats.want} label="na lista de desejos" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
+            <Stat icon="decks" value={needs.missing} label="faltam para os decks" color={p.dark ? '#FF9AA6' : '#B01E33'} onPress={() => nav.navigate('DeckNeeds')} />
+            <Stat icon={MARKS.trade} value={stats.trade} label="para troca" color={p.dark ? '#FFB875' : '#934708'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'trade', at: Date.now() } })} />
+            <Stat icon={MARKS.want} value={stats.want} label="na lista de desejos" color={p.dark ? '#9DBBFF' : '#2447C9'} onPress={() => nav.navigate('Tabs', { screen: 'Collection', params: { view: 'want', at: Date.now() } })} />
           </View>
         </CollectionValue>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cartas a caminho"
+          onPress={() => nav.navigate('Coming')}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, borderRadius: radius.lg, padding: 12, opacity: pressed ? 0.8 : 1 })}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: p.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={MARKS.coming} size={18} color={p.link} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontWeight: '700', fontSize: 14 }}>Cartas a caminho</Body>
+            <Muted style={{ fontSize: 12 }}>{stats.coming ? `${count(stats.coming, 'cópia comprada', 'cópias compradas')}. Toque para marcar o que chegou.` : 'Marque o que comprou para não comprar de novo.'}</Muted>
+          </View>
+          <Icon name="chevron" size={18} color={p.muted} />
+        </Pressable>
         <StrayNote />
 
         {stats.total === 0 ? (
@@ -598,7 +620,7 @@ export function HomeScreen() {
         <H2>Enviar pelo WhatsApp</H2>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Shortcut icon="search" label="Pedir cartas" width={third} onPress={() => share('want')} />
-          <Shortcut icon="repeat" label="Trocar cartas" width={third} onPress={() => share('trade')} />
+          <Shortcut icon="trade" label="Trocar cartas" width={third} onPress={() => share('trade')} />
           <Shortcut icon="dollar" label="Vender cartas" width={third} onPress={() => share('sell')} />
         </View>
 

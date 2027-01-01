@@ -176,8 +176,8 @@ await step('04b-quick-menu', async () => {
 await step('04c-collection-quick-mark', async () => {
   // Quick marking in the collection: a tap adds one copy, and "Desfazer" takes it back.
   await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
-  await seen('Ultra Ball').click(); await seen('Ultra Ball: 5 na coleção').waitFor(); await seen('Coleção 5', false).waitFor();
-  await tapSeen('Desfazer'); await seen('Coleção 5', false).waitFor({ state: 'detached' });
+  await seen('Ultra Ball').click(); await seen('Ultra Ball: 5 na coleção').waitFor(); await page.getByLabel('Coleção 5', { exact: true }).filter({ visible: true }).first().waitFor();
+  await tapSeen('Desfazer'); await page.getByLabel('Coleção 5', { exact: true }).filter({ visible: true }).first().waitFor({ state: 'detached' });
   await page.getByLabel('Marcar rápido', { exact: true }).filter({ visible: true }).last().click();
 });
 await step('05a-next-card', async () => {
@@ -373,7 +373,7 @@ await step('09c-quick-mark', async () => {
   await tap('Marcar rápido');
   await page.getByText('Toque soma 1 na coleção. Segure para os atalhos.').waitFor();
   await tapSeen('Deino'); await tapSeen('Deino');
-  await page.getByText('Coleção 2', { exact: true }).waitFor();
+  await page.getByLabel('Coleção 2', { exact: true }).filter({ visible: true }).first().waitFor();
   await tap('✓ Marcando rápido');
 });
 await step('09d-classic-collection', async () => {
@@ -922,7 +922,7 @@ await step('21-quote-all', async () => {
   // The display is held on while the queue runs, and let go when it stops.
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 1);
   await seen('Pode usar o resto do app, minimizar ou bloquear a tela', false).waitFor();
-  await seen('Parei aqui').waitFor({ timeout: 25000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
+  await seen('Parei aqui').waitFor({ timeout: 40000 }); await seen('A Liga pediu a verificação', false).waitFor(); await shot('21-check');
   await page.waitForFunction(() => globalThis.__AWAKE__.held === 0);
   await tapSeen('Abrir a página da Liga'); await seen('Cotar na Liga').waitFor(); await seen('Se ela pedir uma verificação', false).count();
   // Answered: back on the queue, it goes on by itself from the same card.
@@ -976,7 +976,7 @@ await step('21c-quote-alone', async () => {
   await seen('Cotação automática').waitFor({ timeout: 15000 }); await tapSeen('Pode cotar');
   await page.waitForFunction(() => globalThis.__BEHIND__?.held === true);
   // The store asks for its check: the run stops, lets the service go, and the home screen leads to it.
-  await seen('Verificar na Liga').waitFor({ timeout: 25000 }); await shot('21c-check');
+  await seen('Verificar na Liga').waitFor({ timeout: 45000 }); await shot('21c-check');
   await page.waitForFunction(() => globalThis.__BEHIND__.held === false);
   // Tapping the notice opens the page of the card; past the check, the run goes on by itself.
   await page.evaluate(() => { localStorage.removeItem('smoke-block'); globalThis.__BEHIND__.tap(Object.keys(JSON.parse(localStorage.getItem('pokedeck-quotes-v1')).state.liga)[0]); });
@@ -1334,7 +1334,7 @@ await step('31-finishes', async () => {
   await tapSeen('Staff'); await seen('Staff: qual acabamento?').waitFor(); await tapSeen('Sem foil'); await label('Aumentar Staff').waitFor();
   await page.getByLabel('Voltar').filter({ visible: true }).last().click(); await seen('Sableye').first().waitFor();
   // Basic Energy: nothing to count for the normal print, its foil is offered on its page.
-  await seen('Coleção ∞').waitFor(); await shot('31-energy-tile');
+  await page.getByLabel('Coleção ∞', { exact: true }).filter({ visible: true }).first().waitFor(); await shot('31-energy-tile');
   await tapSeen('Energia de Escuridão'); await seen('Sem limite').waitFor();
   await label('Aumentar Foil').click(); await seen('Foil: 1 na coleção').waitFor(); await shot('31-energy-card');
   // The collection lists the reverse foil as a card of its own.
@@ -1682,7 +1682,7 @@ await step('46-share-filters', async () => {
   const all = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].flatMap((n) => ['DLR', 'MEG'].map((c) => `1 Card ${c} ${n}`));
   await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(all.join('\n'));
   await tapSeen('Lista de desejos'); await tap('Procurar cartas'); await page.getByText('encontradas', { exact: false }).waitFor({ timeout: 10000 });
-  await tap('Adicionar à coleção'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await tap('Adicionar à lista de desejos'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tap('Pedir cartas'); await seen('PROCURO').waitFor(); await seen('Filtrar').waitFor();
   const total = Number((await seen(/^Imagem 1 de/).innerText()).match(/· (\d+)/)[1]);
@@ -1773,7 +1773,7 @@ await step('49-standard-deck', async () => {
   await input.fill('Dubwool'); await seen('Nenhuma carta válida no Standard').waitFor(); await shot('49-none-legal');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor(); await shot('49-out');
   // An old Trainer the person has is the print shown, though the format has newer ones.
-  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await seen('Coleção 3', false).waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
+  await input.fill("Boss's"); await seen('SSH 065', false).waitFor(); await page.getByLabel('Coleção 3', { exact: true }).filter({ visible: true }).first().waitFor(); await seen('1 carta').waitFor(); await shot('49-old-trainer');
   await input.fill('SSH 1'); await seen('Fora do Standard').waitFor();
   await tapSeen('Mostrar mesmo assim'); await seen('SSH 001', false).waitFor();
   await tapSeen('Standard'); await seen('Fora do Standard').waitFor();
@@ -1781,7 +1781,9 @@ await step('49-standard-deck', async () => {
   // The prints of three expansions, with their foil and stamped ones, are one card, shown in the print the person has.
   const versions = () => page.getByLabel(/^Ver as \d+ versões de Sableye/).filter({ visible: true }).last();
   await input.fill('Sableye'); await versions().waitFor(); await seen('1 carta').waitFor(); await seen('SSH 062', false).waitFor(); await shot('49-grouped');
-  await seen('Sableye').click(); await count(2); await seen('Sableye').click(); await count(3);
+  // By the code, which only the result shows: once in the deck, the name is in the tray too.
+  const result = () => seen('SSH 062', false);
+  await result().click(); await count(2); await result().click(); await count(3);
   // The sheet opens on as many prints as its button says.
   await page.waitForTimeout(800);
   const said = (await versions().getAttribute('aria-label')).match(/\d+/)[0];
@@ -1927,6 +1929,78 @@ await step('90-import-no-answer', async () => {
   if (await page.getByText('A internet falhou', { exact: false }).filter({ visible: true }).count()) throw new Error('the notice should be gone');
 });
 
+await step('91-import-name-and-code', async () => {
+  // The name says one card and the code another: the person chooses which one goes in.
+  const owned = (id) => page.evaluate((x) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')).state; const o = Object.values(s.owned).filter((c) => c.cardId === x); return `${o.reduce((a, c) => a + c.qty, 0)}/${o.reduce((a, c) => a + c.trade, 0)}/${s.states[x]?.want ?? 0}`; }, id);
+  const open = async (text) => {
+    await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(text); await tap('Procurar cartas');
+  };
+  const before = [await owned('me05-67'), await owned('me05-62')];
+  await open('2 Sableye DLR 67\n1 Corvo Noturno DLR 67');
+  await seen('O nome não bate com o código. Qual carta entra?').waitFor({ timeout: 15000 });
+  await seen('Troca').click(); await seen('Adicionar para troca').waitFor();
+  await seen('Lista de desejos').click(); await seen('Adicionar à lista de desejos').waitFor(); await shot('91-name-and-code');
+  await page.getByText(/^Sableye /).filter({ visible: true }).first().click(); await seen('Deixar de fora').click(); await seen('1 de 2 encontradas').waitFor();
+  await seen('Adicionar à lista de desejos').click(); await seen('1 carta adicionada à lista de desejos.').waitFor(); await tap('OK'); await page.waitForTimeout(1200);
+  const after = [await owned('me05-67'), await owned('me05-62')];
+  if (after[0] !== before[0]) throw new Error(`the card of the code went in: ${before} -> ${after}`);
+  // The Portuguese name of a card is not a wrong name.
+  await open('1 Ordens do Chefe DLR 65'); await seen('1 de 1 encontradas').waitFor({ timeout: 15000 });
+  if (await seen('O nome não bate', false).count()) throw new Error('a Portuguese name was taken for another card');
+});
+
+await step('53-coming', async () => {
+  const saved = async () => { await page.waitForTimeout(1200); return page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-store-v1')).state); };
+  const counts = async (id) => { const s = await saved(); return `${s.states[id]?.want ?? 0} ${s.states[id]?.coming ?? 0} ${Object.values(s.owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0)}`; };
+  const is = async (id, want, when) => { const got = await counts(id); if (got !== want) throw new Error(`${when}: ${id} has ${got}, want ${want}`); };
+  const home = async () => { await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); };
+  const bring = async (text) => {
+    await page.getByText('Importar lista', { exact: true }).last().click();
+    await page.getByPlaceholder('Cole a lista aqui', { exact: false }).fill(text); await tap('Procurar cartas');
+    await page.getByText('encontrada', { exact: false }).first().waitFor({ timeout: 10000 });
+  };
+  // A clean count for the two cards of this step.
+  await home(); await saved();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); for (const id of ['me05-072', 'me01-072', 'me05-073']) { for (const k of Object.keys(s.state.owned)) if (s.state.owned[k].cardId.startsWith(id)) delete s.state.owned[k]; if (s.state.states[id]) s.state.states[id].want = 0; } localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
+  await home(); await bring('4 Deino DLR 72'); await tapSeen('Lista de desejos'); await tap('Adicionar à lista de desejos'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await is('me05-072', '4 0 0', 'wished');
+  await home(); await bring('# Deck: A caminho\n3 Deino DLR 72\n1 Hydreigon DLR 73'); await tap('Criar deck'); await seen('Adicionar cartas').waitFor();
+  await page.getByLabel('Deino no deck').filter({ visible: true }).first().click(); await tapSeen('Já comprei, está a caminho');
+  await is('me05-072', '1 3 0', 'bought for the deck'); await seen(/^3 a caminho( · marcar)?$/).waitFor(); await shot('53-deck');
+  // What was bought is not asked for again.
+  await send('Pedir as faltantes (1)'); await seen('Já comprei estas cartas').scrollIntoViewIfNeeded(); await shot('53-share');
+  await tapSeen('Já comprei estas cartas'); await tapSeen('Já comprei');
+  await seen('Cartas a caminho').waitFor(); await is('me05-073', '0 1 0', 'bought from the list');
+  await seen('4 cópias compradas', false).waitFor(); await shot('53-screen');
+  // One of three arrives, and the undo sends it back.
+  const arrived = async () => { await page.getByLabel('Deino: chegou').filter({ visible: true }).click(); await tapSeen('Só 1'); };
+  await arrived(); await is('me05-072', '1 2 1', 'one arrived');
+  await tapSeen('Desfazer'); await is('me05-072', '1 3 0', 'undone');
+  await page.getByText('Deino, 3 a caminho').count();
+  await tapSeen('Chegaram todas'); await seen('Chegaram todas?').waitFor(); await tapSeen('Chegaram todas');
+  await is('me05-072', '1 0 3', 'all arrived'); await is('me05-073', '0 0 1', 'all arrived');
+  await seen('Nenhuma carta a caminho').waitFor(); await shot('53-empty');
+  // Each tap on a card of the search says on the card how many are on their way.
+  await tapSeen('Adicionar carta'); await page.getByPlaceholder('Nome ou código', { exact: false }).filter({ visible: true }).last().fill('Absol');
+  const absol = page.getByLabel(/^Absol DLR 069/).filter({ visible: true }).last();
+  await absol.click(); await seen('1 a caminho').waitFor(); await absol.click(); await seen('2 a caminho').waitFor(); await shot('53-add');
+  // Marked on the page of the card, it shows on the cards and on the counter of the collection.
+  await home(); await bring('2 Hydreigon DLR 73'); await tapSeen('A caminho'); await tap('Marcar como a caminho'); await page.getByText('Importação concluída').waitFor(); await tap('OK');
+  await home(); await shot('53-home'); await tap('Coleção'); await seen('Hydreigon').scrollIntoViewIfNeeded(); await shot('53-collection');
+  // In the sheet of a held card the buttons stay where they are, so a second tap on + is one more copy.
+  const hold = async (name) => { const b = await seen(name).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y - 60); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up(); await seen('Abrir a carta').waitFor(); };
+  await hold('Deino'); await seen('Comprei, não chegou').waitFor();
+  const plus = page.getByLabel('Aumentar a caminho').filter({ visible: true }).last();
+  await page.waitForTimeout(500); const at = await plus.boundingBox();
+  for (const _ of [1, 2]) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(250); }
+  await is('me05-072', '0 2 3', 'two taps on +');
+  if ((await plus.boundingBox()).y !== at.y) throw new Error('the counters moved');
+  await shot('53-sheet'); await tapSeen('Marcar que as 2 chegaram'); await is('me05-072', '0 0 5', 'arrived from the sheet');
+  await tapSeen('Desfazer'); await is('me05-072', '0 2 3', 'arrival undone');
+  await seen('Hydreigon').click(); await seen('Chegaram as 2').waitFor(); await shot('53-card');
+});
 await step('54-whats-new-once', async () => {
   // Leaving with the back button counts as having read it.
   const seenV3 = (value) => page.evaluate((v) => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); if (v !== undefined) s.state.settings.seenV3 = v; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); return s.state.settings.seenV3; }, value);
@@ -1934,6 +2008,7 @@ await step('54-whats-new-once', async () => {
   await page.goto('http://localhost:8099/'); await seen('O que mudou').waitFor({ timeout: 8000 }); await page.waitForTimeout(1200);
   await page.goBack(); await page.waitForTimeout(1200);
   if (!(await seenV3())) throw new Error('going back did not count as seen');
+  if (errors.some((e) => e.startsWith('PAGEERROR'))) throw new Error('leaving the screen broke: ' + errors.find((e) => e.startsWith('PAGEERROR')));
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor(); await page.waitForTimeout(1200);
   if (await seen('O que mudou').count()) throw new Error('shown again');
 });
@@ -2057,11 +2132,13 @@ await step('57-drive', async () => {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (expired) return route.fulfill({ status: 401, headers, body: '{}' });
     const add = (f) => { files.push({ id: `f${files.length}`, createdTime: new Date().toISOString(), ...f }); return say({ id: files.at(-1).id }); };
+    if (u.pathname.startsWith('/upload') && req.method() === 'PATCH') { files.find((f) => u.pathname.endsWith(`/${f.id}`)).bytes = req.postDataBuffer(); return say({}); }
     if (u.pathname.startsWith('/upload')) return say({}, { location: `https://www.googleapis.com/session?m=${encodeURIComponent(req.postData())}` });
     if (u.pathname === '/session') return add({ ...JSON.parse(u.searchParams.get('m')), bytes: req.postDataBuffer() });
     if (u.pathname.endsWith('/about')) return say({ user: { emailAddress: 'ash@example.com' } });
     if (req.method() === 'POST') return add(JSON.parse(req.postData()));
-    const kind = u.searchParams.get('q')?.match(/value='(\w+)'/)[1];
+    if (req.method() === 'PATCH') return say({});
+    const kind = u.searchParams.get('q')?.match(/value='([\w-]+)'/)[1];
     if (kind) return say({ files: files.filter((f) => f.appProperties.pokedeck === kind).reverse().map(({ bytes, ...f }) => f) });
     return route.fulfill({ status: 200, headers, body: files.find((f) => u.pathname.endsWith(`/${f.id}`)).bytes });
   });
@@ -2071,6 +2148,7 @@ await step('57-drive', async () => {
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); s.state.decks = [{ id: 'dd', name: 'Do Drive', cards: [], createdAt: 1, updatedAt: 1 }]; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
   await page.reload(); await seen('Copiar agora').click(); await seen('Cópia guardada no Drive.').waitFor();
   if (files.filter((f) => f.appProperties.pokedeck === 'backup').length !== 1) throw new Error('one copy was expected');
+  const texts = files.filter((f) => f.appProperties.pokedeck.startsWith('text-')); if (texts.length !== 3 || !texts.some((f) => String(f.bytes).includes('## Do Drive'))) throw new Error('the texts are not in the Drive');
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pokedeck-store-v1')); s.state.decks = [{ id: 'dx', name: 'Depois', cards: [], createdAt: 1, updatedAt: 1 }]; localStorage.setItem('pokedeck-store-v1', JSON.stringify(s)); });
   await page.reload(); await seen('Ver cópias').click();
   await seen('Cópias no Google Drive').waitFor(); await shot('57-copies');

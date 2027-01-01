@@ -5,7 +5,7 @@ import { isEnergySet, isPromoSet, ligaName, ligaNumber, ligaShoppingList } from 
 import { databaseEnergyName, energiesNamed, energyNameIn, ligaEnergyName } from '../src/lib/energyNames';
 import { strayPrints } from '../src/features/cards/prints';
 import { readFileSync } from 'node:fs';
-import { isExact, isHumanCheck, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
+import { dataPrices, isExact, isHumanCheck, listedPage, type PageData, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
 import { ligaEdition, readsAlone } from '../src/features/quotes/edition';
 import { finishSiblings, foilCard, ligaFinish } from '../src/features/cards/finishes';
 import { AUTO_MANY, autoQueue, quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
@@ -181,7 +181,7 @@ eq('a stamped print goes alone', finishSiblings({ ...common, id: 's', origin: 'c
 // Prize Pack prints: an edition of the store with its own page.
 const prize = (series: string, more: object = {}) => mk('p', { stamp: series, origin: 'c', rarity: 'Common', ...more });
 eq('the edition of a Prize Pack', [ligaEdition(prize('Prize Pack Series Three')), ligaEdition(prize('Prize Pack Series Ten')), ligaEdition(prize('30 anos')), ligaEdition(common)], ['PPPS3', 'PPPS10', undefined, undefined]);
-eq('its finish: plain, foil, and a card only printed in foil', [ligaFinish(prize('Prize Pack Series Three')), ligaFinish(prize('Prize Pack Series Three', { foil: 'holo' })), ligaFinish(prize('Prize Pack Series Three', { rarity: 'Double rare' }))], ['normal', 'foil', 'only']);
+eq('its finish: plain, foil, and a card only printed in foil', [ligaFinish(prize('Prize Pack Series Three')), ligaFinish(prize('Prize Pack Series Three', { foil: 'holo' })), ligaFinish(prize('Prize Pack Series Three', { rarity: 'Double rare' }))], ['normal', 'foil-holo', 'only']);
 eq('what the app reads alone', [readsAlone(common), readsAlone(prize('Prize Pack Series Three')), readsAlone(prize('30 anos'))], [true, true, false]);
 const prizePage = `Play! Pokémon Prize Pack Series Three\n${cardPage}`;
 eq('a Prize Pack is not priced by the regular page', ligaSummary(cardPage, 'normal', { prizePack: true }), null);
@@ -205,5 +205,36 @@ eq(
   ].map(isHumanCheck),
   [true, true, true, false, false],
 );
+
+// Real pages of 2026-12-31. The ranges are the ones their scripts list; the page itself shows only "N" and "F".
+const sprigatito = readFileSync(new URL('./fixtures/liga-sprigatito-svi-013.txt', import.meta.url), 'utf8');
+const langs = { '2': 'Inglês', '8': 'Português' };
+const names = { '0': 'Normal', '2': 'Foil', '3': 'Reverse Foil', '7': 'Promo' };
+const at = (x: string, q: number, v: number, l = 8, more: Partial<PageData['stock'][number]> = {}) => ({ x, q, v, l, ...more });
+const sprigatitoData: PageData = {
+  code: 'SV1', num: '013', names, langs,
+  price: { '0': { p: '0.16', m: '1.12', g: '7.10' }, '3': { p: '0.75', m: '3.78', g: '7.00' }, '2': { p: '6.90', m: '9.98', g: '14.99' }, '7': { p: '10.00', m: '10.62', g: '14.99' } },
+  stock: [at('0', 2, 0.16), at('0', 3, 0), at('0', 2, 0.43), at('3', 3, 0), at('0', 2, 0.95), at('3', 2, 0, 2), at('3', 2, 0), at('3', 2, 2.5), at('2', 2, 6.9), at('7', 2, 10)],
+};
+eq('the reverse foil goes by its own range, not by the one of the plain foil', ligaSummary(sprigatito, 'foil', { lang: 'PT', data: sprigatitoData }), { min: 0.75, avg: 3.78, max: 7, byCond: { NM: 2.5, SP: 0.75 }, lang: 'PT' });
+eq('without the script, the page only has the other foil', ligaSummary(sprigatito, 'foil')?.min, 6.9);
+eq('near mint in the language of the copy', ligaSummary(sprigatito, 'foil', { lang: 'EN', data: sprigatitoData })?.byCond, { NM: 2.5 });
+eq('the normal print', ligaSummary(sprigatito, 'normal', { lang: 'PT', data: sprigatitoData })?.byCond, { NM: 0.16, SP: 0.43 });
+eq('a graded copy and other extras are left out', dataPrices({ ...sprigatitoData, stock: [at('0', 2, 5, 8, { g: 1 }), at('7', 2, 10), at('0', 2, 12, 8, { s: 2 })] }).filter((x) => !x.label), []);
+eq('no price is guessed from a list out of order', dataPrices({ ...sprigatitoData, stock: [at('0', 2, 5), at('0', 2, 0), at('0', 2, 1)] }).filter((x) => !x.label).map((x) => x.value), [5, 1]);
+eq('a card with a Poké Ball foil keeps its foils by hand', ligaSummary(sprigatito, 'foil', { data: { ...sprigatitoData, names: { ...names, '7': 'Poke Ball Foil' } } }), null);
+eq('a plain foil goes by its own range', ligaSummary(sprigatito, 'foil-holo', { data: sprigatitoData })?.min, 6.9);
+eq('to pick by hand, each price says its print', [...new Set(pricesFor(sprigatito, undefined, undefined, sprigatitoData).map((x) => x.finish))], ['normal', 'holo', 'reverse']);
+
+const weedle = readFileSync(new URL('./fixtures/liga-list-weedle-001.txt', import.meta.url), 'utf8');
+const card = 'https://www.ligapokemon.com.br/?view=cards/card&card=Weedle%20(001%2F086)&num=001';
+const link = (ed: string, name: string) => ({ u: `https://www.ligapokemon.com.br/?view=cards/card&card=Weedle%20(001%2F086)&ed=${ed}&num=001`, t: `Weedle\n(001/086)\n${name}\nR$ 1,00` });
+const both = [link('HRT', 'Holon Research Tower'), link('CRI', 'Chaos Rising')];
+const chaos = { name: 'Chaos Rising', code: 'CRI' };
+eq('the edition of the card in a list with two', listedPage(weedle, both, card, 'Weedle (001/086)', chaos), both[1].u);
+eq('a list whose addresses were not read goes by the code', listedPage(weedle, [], card, 'Weedle (001/086)', chaos), `${card}&ed=CRI`);
+eq('an edition that is not in the list is not guessed', listedPage(weedle, both, card, 'Weedle (001/086)', { name: 'Perfect Order', code: 'POR' }), undefined);
+eq('another card of the list is not taken', listedPage(weedle, both, card, 'Kakuna (002/086)', chaos), undefined);
+eq('the page of a card is no list', listedPage(sprigatito, both, card, 'Weedle (001/086)', chaos), undefined);
 
 if (failed) process.exit(1);

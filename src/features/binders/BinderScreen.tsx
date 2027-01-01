@@ -6,8 +6,7 @@ import { menu, toastUndo, type DialogAction } from '../../ui/Dialog';
 import type { Card, Owned } from '../../types';
 import { cardQuickMenu, haptic } from '../cards/quickMenu';
 import { AccessoryLine, CoverButton, CoverHeader, CoverPicker, DEFAULT_COVER } from './Cover';
-import { COVER_GONE } from '../../ui/CoverStatusBar';
-import { useScrollTop } from '../../ui/ScrollTop';
+import { useCoverScroll } from '../../ui/CoverStatusBar';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Body, Button, CardImage, Chip, Empty, Muted, Screen, toast } from '../../ui/ui';
 import { binderLabel, useBinderItems, useOwnedIndex, type BinderItem } from '../../hooks';
@@ -52,7 +51,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   // What a tap on a second pocket does while organizing.
   const [mode, setMode] = useState<MoveMode>('move');
   const insets = useSafeAreaInsets();
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   // Where the binder is open: 2 is page 3 lying flat, 2.5 is page 3 half way through its turn.
   const pos = useRef(new Animated.Value(0)).current;
   const pageRef = useRef(0);
@@ -208,6 +207,9 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const asked = Array.from(offers?.values() ?? []).reduce((a, o) => ({ copies: a.copies + o.qty, total: a.total + o.total, unpriced: a.unpriced + (o.unpriced ? 1 : 0) }), { copies: 0, total: 0, unpriced: 0 });
   const owned = items.filter((i) => i.owned > 0).length;
   const missing = items.filter((i) => !i.owned);
+  // Bought and on the way: not here yet, and not to be bought again.
+  const toBuy = missing.filter((i) => !i.coming);
+  const coming = missing.length - toBuy.length;
   const pct = items.length ? owned / items.length : 0;
   const sort = list.sort ?? (master ? 'number' : 'pokedex');
   const ok = chip('green', p);
@@ -369,18 +371,18 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
     menu(
       'Exportar ou compartilhar',
       [
-        ...(missing.length
+        ...(toBuy.length
           ? [
               {
                 text: 'Pedir as que faltam (WhatsApp)',
                 icon: 'share' as const,
-                onPress: () => navigation.navigate('Share', { kind: 'want', title: `Faltam no fichário ${list.name}`, items: missing.map((m) => ({ cardId: m.card.id, qty: 1 })) }),
+                onPress: () => navigation.navigate('Share', { kind: 'want', title: `Faltam no fichário ${list.name}`, items: toBuy.map((m) => ({ cardId: m.card.id, qty: 1 })) }),
               },
               {
                 text: 'Copiar as que faltam para a Liga',
                 icon: 'copy' as const,
                 onPress: async () => {
-                  await Clipboard.setStringAsync(await listLiga(missing.map((m) => ({ card: m.card, qty: 1 }))));
+                  await Clipboard.setStringAsync(await listLiga(toBuy.map((m) => ({ card: m.card, qty: 1 }))));
                   toast('Lista copiada. Cole na Compra por Lista da Liga.', true);
                 },
               },
@@ -424,7 +426,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                 ...(temp
                   ? [
                       { text: `Ver a temporária: ${localName(temp.card)}`, icon: 'info' as const, onPress: () => navigation.navigate('Card', { cardId: temp.card.id }) },
-                      { text: 'Trocar a carta temporária', icon: 'repeat' as const, onPress: pickTemp },
+                      { text: 'Trocar a carta temporária', icon: 'refresh' as const, onPress: pickTemp },
                       { text: 'Remover a carta temporária', icon: 'trash' as const, onPress: () => { useStore.getState().setTemp(list.id, card.id); toast('Carta temporária removida do bolso'); } },
                       {
                         text: 'A temporária vira a oficial deste bolso',
@@ -437,7 +439,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                       },
                     ]
                   : [{ text: 'Adicionar uma carta temporária neste bolso', icon: 'plus' as const, onPress: pickTemp }]),
-                { text: 'Trocar a carta deste bolso', icon: 'repeat' as const, onPress: () => placeCard(index) },
+                { text: 'Trocar a carta deste bolso', icon: 'refresh' as const, onPress: () => placeCard(index) },
                 ...(list.coverCardId !== card.id
                   ? [{ text: 'Usar na capa do fichário', icon: 'image' as const, onPress: () => { useStore.getState().updateList(list.id, { coverCardId: card.id }); toast(`${localName(card)} é a carta em destaque do fichário`, true); } }]
                   : []),
@@ -498,7 +500,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
             {nameOf(pickedSlot)} · bolso {picked + 1}
           </Text>
           <View style={{ flexDirection: 'row' }}>
-            {!auto ? <BarBtn icon="repeat" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
+            {!auto ? <BarBtn icon="refresh" label={pickedSlot.item ? 'Trocar carta' : 'Adicionar carta'} onPress={() => placeCard(picked)} /> : null}
             <BarBtn icon="plus" label="Vago antes" onPress={() => addBlank(picked)} />
             <BarBtn icon="plus" label="Vago depois" onPress={() => addBlank(picked + 1)} />
             {pickedSlot.item ? <BarBtn icon="info" label="Ver carta" onPress={() => navigation.navigate('Card', { cardId: pickedSlot.item!.card.id, around: around() })} /> : null}
@@ -518,7 +520,8 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   const header = (
     <View>
       <CoverHeader
-        gone={clock.far}
+        gone={clock.gone}
+        onLayout={clock.onLayout}
         color={color}
         card={list.coverCardId ? cards[list.coverCardId] : undefined}
         sleeve={list.sleeve?.color}
@@ -627,7 +630,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         <View style={{ flexDirection: 'row' }}>
           <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: missing.length ? miss.bg : ok.bg }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: missing.length ? miss.fg : ok.fg }}>
-              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) : '✓ Completo'}
+              {missing.length ? (missing.length === 1 ? 'Falta 1 carta' : `Faltam ${missing.length} cartas`) + (coming ? `, ${coming} a caminho` : '') : '✓ Completo'}
             </Text>
           </View>
           {standing ? (
@@ -650,15 +653,15 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
         </>
       ) : null}
       {!trade && slots.length ? <Button label="Exportar ou compartilhar" icon="share" onPress={send} /> : null}
-      {missing.length ? (
+      {toBuy.length ? (
         <Button
           label="Faltantes para a lista de desejos"
           icon="heart"
           variant="secondary"
           onPress={() => {
             const { setWant, states } = useStore.getState();
-            for (const m of missing) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
-            toast(`${count(missing.length, 'carta', 'cartas')} na lista de desejos`);
+            for (const m of toBuy) if (!(states[m.card.id]?.want ?? 0)) setWant(m.card.id, 1);
+            toast(`${count(toBuy.length, 'carta', 'cartas')} na lista de desejos`);
           }}
         />
       ) : null}
@@ -674,13 +677,14 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
   return (
     <Screen>
       <FlatList
+        {...clock.scroll}
         ref={scroller}
         data={[0]}
         // The list redraws its one row when the pocket in the hand changes place.
         scrollEnabled={!drag}
         onScroll={(e) => {
           scrollY.current = e.nativeEvent.contentOffset.y;
-          clock.onScroll(e);
+          clock.scroll.onScroll(e);
         }}
         // Often enough for the card being dragged to stay under the finger while the screen scrolls.
         scrollEventThrottle={16}
@@ -779,7 +783,7 @@ export function BinderScreen({ route, navigation }: StackProps<'Binder'>) {
                           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' }}>
                             <View style={{ backgroundColor: p.dark ? '#0A0F1F' : '#FFFFFF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: p.border }}>
                               <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: '700', color: p.text }}>
-                                FALTA
+                                {it.coming ? 'A CAMINHO' : 'FALTA'}
                               </Text>
                             </View>
                           </View>

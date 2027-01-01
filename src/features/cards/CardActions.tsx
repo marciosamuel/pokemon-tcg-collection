@@ -6,7 +6,7 @@ import { cardCode, count, fmtBRL } from '../../lib/format';
 import { navigation } from '../../navigation';
 import { useStore } from '../../store';
 import type { Card, Lang } from '../../types';
-import { menu, toast, type DialogAction } from '../../ui/Dialog';
+import { menu, toast, toastUndo, type DialogAction } from '../../ui/Dialog';
 import { tick, thud } from '../../ui/haptics';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet, SheetAction } from '../../ui/Sheet';
@@ -17,9 +17,10 @@ import { useOwnedPrintCounts } from '../../hooks';
 import { printQty } from '../decks/deckPrints';
 import { isReady } from '../decks/deckState';
 import { useQuotes } from '../quotes/quotes';
+import { arrive } from '../collection/arrival';
 import { isBasicEnergy } from './cardFilters';
 import { FOIL_LABELS, printLabel } from './finishes';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 type Request = {
   card: Card;
@@ -43,13 +44,18 @@ export function openCardActions(card: Card, openCard: () => void, extra: DialogA
 }
 
 /** A count with its name and what it means, and the two buttons that change it. */
-function Row({ title, hint, value, onChange, label }: { title: string; hint?: string; value: number; onChange: (v: number) => void; label: string }) {
+function Row({ icon, title, hint, onHint, value, onChange, label }: { icon: IconName; title: string; hint?: string; /** Makes the hint a button. It keeps its line, so nothing moves under the finger. */ onHint?: () => void; value: number; onChange: (v: number) => void; label: string }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingHorizontal: space.md }}>
+      <Icon name={icon} size={18} color={p.muted} />
       <View style={{ flex: 1 }}>
         <Text style={{ color: p.text, fontSize: text.body, fontWeight: '600' }}>{title}</Text>
-        {hint ? <Text style={{ color: p.muted, fontSize: text.small }}>{hint}</Text> : null}
+        {hint && onHint ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={hint} onPress={onHint} hitSlop={{ top: 6, bottom: 12, left: 36, right: 4 }} style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}>
+            <Text numberOfLines={1} style={{ color: p.link, fontSize: text.small, fontWeight: '700' }}>{hint}</Text>
+          </Pressable>
+        ) : hint ? <Text style={{ color: p.muted, fontSize: text.small }}>{hint}</Text> : null}
       </View>
       <Stepper value={value} onChange={onChange} label={label} />
     </View>
@@ -84,6 +90,7 @@ function Content({ request, close }: { request: Request; close: () => void }) {
   const lang = request.lang ?? langForDb(card.db) ?? defaultLang;
   const owned = useStore((s) => s.owned);
   const want = useStore((s) => s.states[card.id]?.want ?? 0);
+  const coming = useStore((s) => s.states[card.id]?.coming ?? 0);
   const decks = useStore((s) => s.decks);
   const printCounts = useOwnedPrintCounts();
   const lists = useStore((s) => s.lists);
@@ -120,6 +127,11 @@ function Content({ request, close }: { request: Request; close: () => void }) {
     tick();
     store().upsertCards([card]);
     store().setWant(card.id, next);
+  };
+  const setComing = (next: number) => {
+    tick();
+    store().upsertCards([card]);
+    store().setComing(card.id, next);
   };
   const setTrade = (next: number) => {
     if (next > trade) {
@@ -202,10 +214,22 @@ function Content({ request, close }: { request: Request; close: () => void }) {
             <Text style={{ color: p.muted, fontSize: text.small }}>Energia básica normal não precisa ser contada.</Text>
           </View>
         ) : (
-          <Row title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
+          <Row icon={MARKS.have} title={TERMS.have} hint={`Novas cópias entram em ${lang}`} value={have} onChange={setHave} label="na coleção" />
         )}
-        <Row title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
-        <Row title="Para troca ou venda" hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
+        <Row icon={MARKS.want} title={TERMS.want} value={want} onChange={setWant} label="na lista de desejos" />
+        {endless ? null : (
+          <Row
+            icon={MARKS.coming}
+            title={TERMS.coming}
+            hint={coming ? (coming === 1 ? 'Marcar que chegou' : `Marcar que as ${coming} chegaram`) : 'Comprei, não chegou'}
+            // The notice with the undo shows on the screen, under this sheet.
+            onHint={coming ? leave(() => toastUndo(`${name}: ${coming === 1 ? '1 cópia foi' : `${coming} cópias foram`} para a coleção`, arrive([card], lang))) : undefined}
+            value={coming}
+            onChange={setComing}
+            label="a caminho"
+          />
+        )}
+        <Row icon={MARKS.trade} title={TERMS.trade} hint={trade ? 'Condição e preço na página da carta' : undefined} value={trade} onChange={setTrade} label="Para troca ou venda" />
       </View>
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>

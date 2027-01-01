@@ -112,7 +112,9 @@ export const CLASSIC_30C: Record<string, string[]> = {
   darktyranitar: ['CC9'],
   scizorex: ['CC10'],
   metagross: ['CC11'],
+  // The card is Palkia LV.X; the database now calls it only Palkia.
   palkialvx: ['CC12'],
+  palkia: ['CC12'],
   uxie: ['CC13'],
   crobatg: ['CC14'],
   gengar: ['CC15'],

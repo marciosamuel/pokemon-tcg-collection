@@ -141,7 +141,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   const add = (c: Card) => {
     if (isBasicEnergy(c)) return toast('Energia básica normal não entra na conta. Marque a foil, se foi ela que saiu.');
     useStore.getState().upsertCards([c]);
-    useStore.getState().addOwned(c.id, opening.lang, 1);
+    useStore.getState().addOwned(c.id, opening.lang, 1, true);
     useOpenings.getState().pull(opening.id, c.id, 1);
     toast(`${local.name(c)}: ${(pulled.get(c.id) ?? 0) + 1} nesta abertura`);
   };

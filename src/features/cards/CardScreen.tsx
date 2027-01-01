@@ -14,10 +14,10 @@ import { inStandard } from './cardFilters';
 import { Icon } from '../../ui/Icon';
 import { ColorGradient } from '../../ui/Gradient';
 import { Scene } from '../../ui/Scene';
-import { COVER_GONE, CoverStatusBar } from '../../ui/CoverStatusBar';
-import { useScrollTop } from '../../ui/ScrollTop';
+import { CoverStatusBar, useCoverScroll } from '../../ui/CoverStatusBar';
 import { sceneOf } from '../../ui/scenes';
-import { alert, menu, toast } from '../../ui/Dialog';
+import { alert, menu, toast, toastUndo } from '../../ui/Dialog';
+import { arrive } from '../collection/arrival';
 import { haptic } from './quickMenu';
 import { Body, Button, CardImage, Card_, Chip, H2, IconButton, Input, Muted, Stepper, Title } from '../../ui/ui';
 import type { ShareKind, StackProps } from '../../navigation';
@@ -40,7 +40,7 @@ import { ANNIVERSARY, LEAGUE, restamp, stampedCard } from './stamps';
 import { isBasicEnergy } from './cardFilters';
 import { energyWords } from './energyWords';
 import { CardPlace, prizePacks } from './CardPlace';
-import { TERMS } from '../../ui/terms';
+import { MARKS, TERMS } from '../../ui/terms';
 
 const typeLabel = (type?: string) => TYPE_COLORS.find((t) => t.key === type)?.label ?? type ?? '';
 
@@ -179,14 +179,14 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
   const decks = useStore((s) => s.decks);
   const printCounts = useOwnedPrintCounts();
   const defaultLang = useStore((s) => s.settings.defaultLang);
-  const { addOwned, addTrade, setOffer, setWant, toggleList, setDeckQty, upsertCards } = useStore.getState();
+  const { addOwned, addTrade, setOffer, setWant, setComing, toggleList, setDeckQty, upsertCards } = useStore.getState();
   const [pricing, setPricing] = useState<Pricing | undefined>();
   const [loading, setLoading] = useState(true);
   const [extra, setExtra] = useState<{ detail?: CardDetail }>({});
   const [zoom, setZoom] = useState(false);
   const landing = useLanding(cardId, card);
   const insets = useSafeAreaInsets();
-  const clock = useScrollTop(COVER_GONE);
+  const clock = useCoverScroll();
   const { width } = useWindowDimensions();
 
   useEffect(() => {
@@ -426,7 +426,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     addOwned(cardId, from?.lang ?? mainLang, d);
     // A copy gained takes one from Quero: say so, as the number changes without a tap on it.
     const want = st?.want ?? 0;
-    toast(d > 0 && want > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, want - d)} na lista de desejos` : `${totalOwned + d} na coleção`);
+    const coming = st?.coming ?? 0;
+    // One that was on its way answers no wish: it left the list when it was bought.
+    toast(d > 0 && coming > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, coming - d)} a caminho` : d > 0 && want > 0 ? `${totalOwned + d} na coleção, ${Math.max(0, want - d)} na lista de desejos` : `${totalOwned + d} na coleção`);
   };
   const stampedQty = (id: string) => Object.values(owned).reduce((a, o) => a + (o.cardId === id ? o.qty : 0), 0);
   const bumpStamped = (print: Card, d: number) => {
@@ -497,9 +499,9 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
   return (
     <View ref={landing.root} collapsable={false} style={{ flex: 1, backgroundColor: p.bg }}>
-    <CoverStatusBar ink={onTint} gone={clock.far} />
-    <ScrollView onScroll={clock.onScroll} scrollEventThrottle={clock.scrollEventThrottle} contentContainerStyle={{ paddingBottom: 60 }}>
-      <View {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+    <CoverStatusBar ink={onTint} gone={clock.gone} />
+    <ScrollView {...clock.scroll} contentContainerStyle={{ paddingBottom: 60 }}>
+      <View onLayout={clock.onLayout} {...(at >= 0 ? swipe.panHandlers : null)} style={{ backgroundColor: tint, paddingTop: insets.top + 8, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
         {scene ? <Scene scene={scene} scrim /> : <ColorGradient color={tint} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }}>
           {/* Both sides take the same room, so the code stays in the middle. */}
@@ -572,17 +574,19 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {(
               [
-                [TERMS.haveShort, endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
-                ['Troca', totalTrade, '#FF9F43', bumpTrade],
-                [TERMS.wantShort, st?.want ?? 0, '#4C8DFF', bumpWant],
+                [TERMS.haveShort, MARKS.have, endless && !totalOwned ? '∞' : totalOwned, p.dark ? '#F4F6FF' : '#0E1430', bumpOwned],
+                [TERMS.tradeShort, MARKS.trade, totalTrade, '#FF9F43', bumpTrade],
+                [TERMS.wantShort, MARKS.want, st?.want ?? 0, '#4C8DFF', bumpWant],
               ] as const
-            ).map(([label, value, color, bump]) => (
+            ).map(([label, icon, value, color, bump]) => {
+              const ink = value ? (p.dark || icon === MARKS.have ? color : icon === MARKS.trade ? '#934708' : '#2447C9') : p.muted;
+              return (
               <View key={label} style={{ flex: 1, borderRadius: 20, backgroundColor: p.surface, paddingTop: 10, paddingBottom: 8, paddingHorizontal: 6, alignItems: 'center', gap: 6 }}>
-                <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center' }}>
+                <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name={icon} size={20} color={ink} />
                   <Bump value={value}>
-                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: value ? (p.dark || label === TERMS.haveShort ? color : label === 'Troca' ? '#934708' : '#2447C9') : p.muted }}>{value}</Text>
+                    <Text style={{ fontFamily: HEADING, fontSize: 24, color: ink }}>{value}</Text>
                   </Bump>
-                  <Muted style={{ fontSize: 12 }}>{label}</Muted>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {([-1, 1] as const).map((d) => (
@@ -600,17 +604,39 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
                   ))}
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
           {endless || askedLang ? (
             <Muted style={{ fontSize: 11, textAlign: 'center' }}>
-              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O número em Coleção soma só as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
+              {[endless ? 'Energia básica normal não precisa marcar: conta como sem limite. O número da coleção soma só as foil.' : '', askedLang ? `As cópias novas entram em ${askedLang}.` : ''].filter(Boolean).join(' ')}
             </Muted>
           ) : null}
         </View>
 
+      {endless ? null : (
+        <Card_>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <H2 icon={MARKS.coming}>{TERMS.coming}</H2>
+            <Stepper label={TERMS.coming} value={st?.coming ?? 0} onChange={(v) => setComing(cardId, v)} />
+          </View>
+          {st?.coming ? (
+            <Button
+              label={st.coming === 1 ? 'Chegou' : `Chegaram as ${st.coming}`}
+              icon="check"
+              onPress={() => {
+                const n = st.coming ?? 0;
+                toastUndo(`${n === 1 ? '1 cópia foi' : `${n} cópias foram`} para a coleção`, arrive([card], mainLang));
+              }}
+            />
+          ) : (
+            <Muted style={{ fontSize: 12 }}>Comprou e ainda não chegou? Marque aqui: ela sai da lista de desejos e do que falta nos decks.</Muted>
+          )}
+        </Card_>
+      )}
+
       <Card_>
-        <H2>{TERMS.have}</H2>
+        <H2 icon={MARKS.have}>{TERMS.have}</H2>
         {shownLangs.map((lang) => (
           <View key={lang} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -684,7 +710,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
       </Card_>
 
       <Card_>
-        <H2>Para troca ou venda</H2>
+        <H2 icon={MARKS.trade}>{TERMS.trade}</H2>
         {totalTrade > 0 && short > 0 ? (
           <View style={{ backgroundColor: p.warnBg, borderRadius: 12, padding: 10 }}>
             <Text style={{ color: p.warnText, fontSize: 13 }}>
@@ -749,7 +775,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
 
       <Card_>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <H2>{TERMS.want}</H2>
+          <H2 icon={MARKS.want}>{TERMS.want}</H2>
           <Stepper value={st?.want ?? 0} onChange={(v) => setWant(cardId, v)} />
         </View>
       </Card_>
@@ -833,7 +859,7 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
           </View>
         ) : null}
         {/* The page of the card at Liga loads out of sight and the app reads its lowest price. */}
-        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} label={ligaLabel} prizePack={!!ligaEdition(card)} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
+        {ligaState === 'reading' && ligaPage ? <LigaAuto uri={ligaPage} onDone={onLigaRead} label={ligaLabel} edition={{ name: card.setName, code: card.setCode }} prizePack={!!ligaEdition(card)} finish={ligaFinishOf} lang={shownLangs[0]} /> : null}
         <Button
           small
           variant="secondary"
