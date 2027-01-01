@@ -1,8 +1,4 @@
-Pokédeck 3.6.0: backup automático no Google Drive.
+Pokédeck 3.7.0: faltantes direto para a Liga.
 
-- Em Ajustes, toque em "Conectar ao Google Drive" e escolha a sua conta. A partir daí o app guarda sozinho uma cópia de tudo na pasta Pokédeck do seu Drive
-- Vai uma cópia depois que você muda algo, no máximo a cada meia hora, e também quando sai do app
-- Aparelho novo ou app reinstalado: conecte a mesma conta e escolha qual cópia restaurar
-- A coleção, os decks e os fichários também vão em texto, sempre atualizados, para você abrir no Drive ou pedir ao Claude que leia
-- O app só enxerga os arquivos que ele mesmo criou, não o resto do seu Drive
-- O backup em arquivo ZIP continua como era
+- Em Faltantes dos decks, o botão "Copiar e abrir a Liga" copia tudo o que falta e abre a Compra por Lista da Liga. Lá é só colar
+- Ao rolar essa tela, os textos não passam mais por baixo do relógio do celular

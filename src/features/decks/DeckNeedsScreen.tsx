@@ -65,7 +65,7 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
     const next = (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]).filter((x) => decks.some((d) => d.id === x));
     setSettings({ needDecksOff: next.length ? next : undefined });
   };
-  const { ask, proxy } = useNeedsActions(rows);
+  const { ask, buy, proxy } = useNeedsActions(rows);
 
   const stat = (label: string, value: number, color: string) => {
     const c = chip(color, p);
@@ -85,8 +85,10 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
 
   return (
     <Screen>
+      {/* The list ends below the status bar, so what scrolls never mixes with the clock. */}
       <FlatList
-        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 60 }}
+        style={{ marginTop: insets.top }}
+        contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 60 }}
         data={shown}
         keyExtractor={(r) => r.cardId}
         key={grid ? `grid-${columns}` : 'list'}
@@ -120,7 +122,9 @@ export function DeckNeedsScreen({ navigation }: StackProps<'DeckNeeds'>) {
                 </Muted>
                 {lacking.length ? (
                   <>
-                    <Button label="Pedir faltantes" icon="share" variant="accent" onPress={ask} />
+                    <Button label="Copiar e abrir a Liga" icon="copy" variant="accent" onPress={buy} />
+                    <Muted>Copia todas as faltantes e abre a Compra por Lista da Liga: lá é só colar.</Muted>
+                    <Button label="Pedir faltantes" icon="share" variant="secondary" onPress={ask} />
                     <Muted>
                       {saved
                         ? 'Você tem uma lista editada guardada: ela abre como você deixou. Para voltar à conta de agora, toque em "Voltar à original" lá.'

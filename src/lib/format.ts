@@ -138,6 +138,9 @@ export function ligaName(card: Pick<Card, 'name' | 'number'>, official?: number,
   return numbering ? `${ligaCardName(card.name)}${numbering}` : undefined;
 }
 
+/** "Compra por Lista" of Liga Pokémon, where a list is pasted (it asks for a login). */
+export const LIGA_LIST_URL = 'https://www.ligapokemon.com.br/?view=cards/lista';
+
 /** What Liga Pokémon reads after each line of a list: the condition and the languages that will do. */
 export const LIGA_LIST_TAGS = '[qualidade=nm][idioma=pten]';
 
