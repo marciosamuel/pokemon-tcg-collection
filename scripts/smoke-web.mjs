@@ -28,10 +28,13 @@ const pt = { "Colress's Tenacity": 'Tenacidade do Colress', 'Mega Evolution': 'M
 const oldCards = [{ id: 'swsh1-001', localId: '001', name: 'Dubwool' }, { id: 'swsh1-062', localId: '062', name: 'Sableye' }, { id: 'swsh1-065', localId: '065', name: "Boss's Orders" }];
 // The card whose league print the app knows, answered from the step that looks for it on.
 const fable = [{ id: 'sv06.5-057', localId: '057', name: "Colress's Tenacity" }];
-const setCards = (id) => id === 'swsh1' ? oldCards : id === 'sv06.5' ? fable : id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
+// The promos, which have no size, answered from the step that opens a box with one on.
+const promoCards = [{ id: 'mep-024', localId: '024', name: 'Pikachu' }, { id: 'mep-025', localId: '025', name: 'Mega Kangaskhan ex' }];
+const setCards = (id) => id === 'mep' ? promoCards : id === 'swsh1' ? oldCards : id === 'sv06.5' ? fable : id === 'me03c' ? classic : names.map((n, i) => ({ id: `${id}-${String(60 + i).padStart(3, '0')}`, localId: String(60 + i).padStart(3, '0'), name: n }));
 const detail = (id) => {
   const [sid, num] = id.split('-');
   if (sid === 'swsh1') return { ...detail(num === '065' ? 'me01-065' : 'me01-062'), id, localId: num, name: oldCards.find((c) => c.id === id)?.name, regulationMark: 'D', set: { id: sid, name: 'Sword & Shield' } };
+  if (sid === 'mep') return { ...detail('me01-062'), id, localId: num, name: promoCards.find((c) => c.id === id)?.name, rarity: 'Promo', set: { id: sid, name: 'MEP Black Star Promos' } };
   if (sid === 'sv06.5') return { ...detail('me01-065'), id, localId: num, name: fable[0].name, rarity: 'Uncommon', regulationMark: 'H', set: { id: sid, name: 'Shrouded Fable' } };
   const i = parseInt(num, 10) - 60;
   const s = sets.find((x) => x.id === sid);
@@ -1482,6 +1485,40 @@ await step('35-deck-import-into', async () => {
   await page.getByLabel('Mais opções').filter({ visible: true }).last().click(); await seen('Importar lista para este deck').waitFor();
 });
 
+await step('35b-opening-box', async () => {
+  // A box: the promo it brought, and boosters of more than one expansion, each with how many came.
+  const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
+  const promoSet = { id: 'mep', name: 'MEP Black Star Promos', cardCount: { total: 2, official: 2 } };
+  sets.unshift(promoSet);
+  try {
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
+    await tapSeen('Abrir booster'); await tapSeen('Abrir coleção com promo');
+    await seen('O que você abriu').waitFor(); await shot('35b-box-new');
+    await tapSeen('Marcar a carta promo');
+    await page.getByPlaceholder('Número ou nome da carta').fill('25');
+    await seen('Mega Kangaskhan ex').click(); await seen('Tirei 1').waitFor(); await shot('35b-box-promo');
+    await page.getByPlaceholder('Número ou nome da carta').fill('');
+    await label('Mudar os detalhes da abertura').click(); await seen('Promo: Mega Kangaskhan ex').waitFor();
+    await tapSeen('Adicionar boosters'); await label('Megaevolução').click();
+    await tapSeen('Boosters de outra expansão'); await label('Delta Reign').click();
+    await label('Aumentar Boosters de Megaevolução').click(); await label('Aumentar Boosters de Megaevolução').click();
+    await seen('Boosters de cada expansão (4 no total)').waitFor();
+    await page.getByPlaceholder('0,00').fill('199,90'); await shot('35b-box-filled');
+    await label('Fechar os detalhes').click(); await seen('Coleção / combo · 4 boosters · paguei R$ 199,90 · PT').waitFor();
+    // Each expansion is one tap away, and the cards of both stay in the same opening.
+    await seen('Honchkrow').click(); await seen('Tirei 1').waitFor();
+    await label('Cartas de Megaevolução').click(); await page.getByText('Tirei 1', { exact: true }).filter({ visible: true }).waitFor({ state: 'detached' });
+    await seen('Absol').click(); await seen('Tirei 1').waitFor(); await shot('35b-box-cards');
+    await tapSeen('Tirei · 3'); await seen('3 cartas saíram', false).waitFor(); await seen('Promo · ', false).waitFor(); await shot('35b-box-pulls');
+    const o = await page.evaluate(() => JSON.parse(localStorage.getItem('pokedeck-openings-v1')).state.openings[0]);
+    if (o.packs !== 4 || o.boosters.map((b) => b.packs).join() !== '3,1' || o.pulls.filter((x) => x.promo).map((x) => x.cardId).join() !== 'mep-025') throw new Error(`the box was not kept as told: ${JSON.stringify(o)}`);
+    await label('Voltar').click(); await seen('Mega Kangaskhan ex · Coleção / combo').waitFor(); await shot('35b-box-list');
+  } finally {
+    sets.splice(sets.indexOf(promoSet), 1);
+  }
+});
+
 await step('36-openings', async () => {
   // Opening a booster: the expansion is picked once and each card that came out is one tap, with what they are worth against what was paid.
   const label = (text) => page.getByLabel(text, { exact: true }).filter({ visible: true }).last();
@@ -1489,7 +1526,7 @@ await step('36-openings', async () => {
   await page.evaluate(() => localStorage.clear());
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await tapSeen('Abrir booster'); await seen('Nenhuma abertura ainda').waitFor(); await shot('36-openings-empty');
-  await tapSeen('Abrir booster ou combo'); await seen('De qual expansão?').waitFor(); await shot('36-opening-set');
+  await tapSeen('Abrir booster'); await seen('De qual expansão?').waitFor(); await shot('36-opening-set');
   await page.getByPlaceholder('Nome da expansão').fill('delta');
   await label('Delta Reign').click(); await seen('Gastei').waitFor();
   await seen('Honchkrow').waitFor({ timeout: 10000 });

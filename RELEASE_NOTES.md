@@ -1,4 +1,6 @@
-Pokédeck 3.8.1: preço das cartas de Prize Pack.
+Pokédeck 3.9.0: abrir coleção com carta promo.
 
-- A Liga numera cada série de Prize Pack do seu jeito (o Ethan's Magcargo é 036/90 na série 8, e não 036/182). O app agora abre a página por esse número
-- O log diz quando a Liga respondeu que não achou a carta
+- Abrir booster > "Abrir coleção com promo": marque a carta promo e diga quantos boosters vieram de cada expansão
+- Uma abertura pode ter várias expansões, e você troca entre elas com um toque enquanto marca as cartas
+- A promo entra na coleção e na conta do "Valeu a pena?", separada do que saiu dos boosters
+- As aberturas que você já tinha continuam como estavam

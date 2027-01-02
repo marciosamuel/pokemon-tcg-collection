@@ -161,7 +161,8 @@ Ordem de importância para quem usa o app, que guia a v2:
 
 ## 13. Abrir booster (`OpeningsScreen`, `OpeningScreen`)
 
-- Registrar uma abertura: booster, blister, combo, Elite Trainer Box, caixa de boosters, lata ou outro; edição, quantidade de boosters, quanto custou, idioma.
+- Registrar uma abertura: booster, blister, coleção ou combo, Elite Trainer Box, caixa de boosters, lata ou outro; boosters de cada expansão com a quantidade, quanto custou, idioma.
+- "Abrir coleção com promo" (3.9.0): a carta promo é marcada à parte, entre as promos (ou em outra expansão), e a box pode ter boosters de várias expansões, cada uma a um toque. A promo entra no valor e aparece separada do que saiu dos boosters.
 - Marcar as cartas que saíram tocando nelas; elas entram na coleção.
 - "Valeu a pena?": valor das cartas pela cotação contra o gasto. Botão para cotar as que saíram.
 - Apagar a abertura, com opção de tirar as cartas da coleção.
