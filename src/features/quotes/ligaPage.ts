@@ -217,7 +217,8 @@ const plainName = (s: string) => s.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '
  * not always the ones of the store.
  */
 export function otherCard(text: string, label?: string): string | undefined {
-  const TITLE = /([^\n\r()]*?)\s*\(\s*([A-Z]*)0*(\d+)\s*\/\s*0*(\d+|∞)\s*\)/g;
+  // Cards that share a number in a Prize Pack get a letter after it, which the card itself does not have: "(036b/90)".
+  const TITLE = /([^\n\r()]*?)\s*\(\s*([A-Z]*)0*(\d+)[a-z]?\s*\/\s*0*(\d+|∞)\s*\)/g;
   const end = text.search(/Pre[çc]o M[ée]dio/i);
   const read = (s: string) => [...s.matchAll(TITLE)].map((m) => ({ title: m[0].trim(), name: plainName(m[1]), number: `${m[2]}${m[3]}`, size: m[4] }));
   const want = label ? read(label)[0] : undefined;

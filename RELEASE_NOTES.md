@@ -1,6 +1,3 @@
-Pokédeck 3.9.0: abrir coleção com carta promo.
+Pokédeck 3.9.1: cartas de Prize Pack com letra no número.
 
-- Abrir booster > "Abrir coleção com promo": marque a carta promo e diga quantos boosters vieram de cada expansão
-- Uma abertura pode ter várias expansões, e você troca entre elas com um toque enquanto marca as cartas
-- A promo entra na coleção e na conta do "Valeu a pena?", separada do que saiu dos boosters
-- As aberturas que você já tinha continuam como estavam
+- A Liga põe uma letra no número de algumas cartas de Prize Pack, como 036b/90. O app não confunde mais essa página com a de outra carta
