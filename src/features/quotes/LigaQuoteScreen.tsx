@@ -8,6 +8,7 @@ import { ligaPrintSearch, pageReport } from './LigaAuto';
 import { READ_PAGE, READ_STRUCTURE } from './pageScripts';
 import { Body, Button, Chip, IconButton, Muted, Screen, Title, toast } from '../../ui/ui';
 import { ligaEdition, useLigaPrint } from './liga';
+import { logPlain } from './quoteLog';
 import { checkPassed } from './runner';
 import { useLocalNames } from '../../data/local';
 import { WebView, type WebViewMessageEvent } from '../../native/webview';
@@ -80,6 +81,7 @@ export function LigaQuoteScreen({ route, navigation }: StackProps<'LigaQuote'>) 
     const brl = value ?? (Number.isFinite(typed) && typed > 0 ? Math.round(typed * 100) / 100 : undefined);
     if (!brl) return toast('Digite o preço ou toque num dos valores da página.');
     useQuotes.getState().setLiga(cardId, brl, { cond });
+    logPlain(card, 'hand', { uri: here.current, brl, cond });
     if (cond) useQuotes.getState().setCond(cardId, cond);
     // The page priced on is kept, so the next readings of the price go straight to it. The page the
     // app builds by itself needs no keeping, and a search is not the page of a card.

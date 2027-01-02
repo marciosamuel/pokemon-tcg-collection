@@ -12,6 +12,8 @@ import { LANG_NAMES, LANGS, type Lang, type ThemePref } from '../../types';
 import { lastSaved } from '../../store/storage';
 import { allowNotices } from '../../native/behind';
 import { AUTO_MANY } from '../quotes/queue';
+import { LOG_SIZE } from '../quotes/quoteLogText';
+import { copyQuoteLog } from '../quotes/quoteLog';
 import { useRunner } from '../quotes/runner';
 import { CloudCard } from '../cloud/CloudCard';
 import { exportBackupZip, importBackupZip } from './backup';
@@ -168,6 +170,8 @@ export function SettingsScreen({ navigation }: StackProps<'Settings'>) {
               }}
             />
           </View>
+          <Muted>Uma carta ficou sem preço ou com preço errado? O log mostra o que a Liga respondeu nas últimas {LOG_SIZE} tentativas.</Muted>
+          <Button small variant="secondary" icon="copy" label="Copiar log da cotação" onPress={() => void copyQuoteLog()} />
         </Card_>
 
         <CloudCard />

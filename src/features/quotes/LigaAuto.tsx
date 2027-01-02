@@ -68,7 +68,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
       const { text, offers, data: facts, links } = JSON.parse(data) as { text?: string; offers?: string[]; data?: PageData; links?: PageLink[] };
       if (!text || done.current) return;
       lastLigaText = seen.current = pageReport(text, offers);
-      reading.current = { text, offers, data: facts };
+      reading.current = { text, offers, data: facts, opened: at };
       const next = at === uri ? listedPage(text, links, uri, label, edition) : undefined;
       if (next) return setListed({ from: uri, to: next });
       if (otherCard(text, label)) return finish(null);

@@ -186,6 +186,13 @@ const ofFinish = (all: PagePrice[], finish: LigaFinish, listed = false): PagePri
   if (finish === 'only') {
     // A card of one finish: the store may file it as normal or as foil.
     const normal = all.filter((x) => x.finish === 'normal');
+    if (listed) {
+      // With every offer at hand, the card is under the finish most stores file it by: one offer filed
+      // by mistake as normal does not stand for the many in foil (Lileep SCR 145, seen on 2027-01-02).
+      const offers = (f: PageFinish) => all.filter((x) => x.finish === f && !x.label).length;
+      const most = (['normal', 'holo', 'reverse'] as const).reduce((a, b) => (offers(b) > offers(a) ? b : a));
+      if (offers(most)) return all.filter((x) => x.finish === most);
+    }
     return normal.length ? normal : all;
   }
   if (listed && (finish === 'foil' || finish === 'foil-holo')) {

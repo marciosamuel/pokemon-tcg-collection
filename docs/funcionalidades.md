@@ -152,6 +152,7 @@ Ordem de importância para quem usa o app, que guia a v2:
 - Verificação humana da Liga: o app para e pede que a pessoa abra a página e passe por ela. O app nunca responde a verificação.
 - Cotação automática (2.11.0): até 60 cartas por vez, a cada 12 horas, com o app aberto, minimizado ou com a tela bloqueada (serviço em primeiro plano com notificação). Fechado na lista de apps recentes, para. Notificação quando a Liga pede a verificação. Desliga em Ajustes.
 - Cotação manual: digitar o preço ou tocar num valor da página. O link da página fica gravado e as próximas leituras usam esse link.
+- Log da cotação (3.8.0, `quoteLog.ts`): as últimas 200 tentativas, com o endereço, o resultado ou o motivo da falha e o que a página trazia. "Copiar log da cotação" em Cotações e em Ajustes. Fica só no aparelho, fora do backup.
 - Preços de referência do TCGplayer e do Cardmarket em reais (câmbio do dia).
 - A cotação confere idioma, estado e acabamento de cada anúncio, lê a faixa da reverse foil e marca como estimativa o preço que a página mostra em imagem (1.48.2).
 - A normal, a foil e a reverse têm cada uma a sua faixa e os seus anúncios, com estado e idioma, lidos da lista que a própria página traz. Preço que a página mostra em imagem não é lido.

@@ -5,6 +5,7 @@ import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, Text, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brlRates, isExact, priceFor, quoteNote, useQuotes } from '../quotes/quotes';
 import { LigaAuto, lastLigaText, type LigaSummary } from '../quotes/LigaAuto';
+import { logPlain, logRead } from '../quotes/quoteLog';
 import { keepSiblings, keepSummary, type LigaReading } from '../quotes/keepReading';
 import { isHumanCheck, otherCard } from '../quotes/ligaPage';
 import { fetchCard, langForDb, localCard, type CardDb, type CardDetail, type Pricing } from '../../data/tcgdex';
@@ -266,19 +267,21 @@ export function CardScreen({ route, navigation }: StackProps<'Card'>) {
     [navigation, cardId],
   );
   const quoteAtLiga = () => {
-    if (ligaPage) setLigaState('reading');
-    else navigation.navigate('LigaQuote', { cardId });
+    if (ligaPage) return setLigaState('reading');
+    if (card) logPlain(card, !readsAlone(card) ? 'eye' : !liga.search ? 'name' : 'number', { from: 'card', lang: shownLangs[0] });
+    navigation.navigate('LigaQuote', { cardId });
   };
   // The page the person kept was chosen by eye, so only the one the app builds is checked against the card.
   const ligaLabel = keptPage ? undefined : liga.label;
   // The card the page turned out to be of, when it was not this one.
   const [wrongCard, setWrongCard] = useState<string | undefined>();
-  const onLigaRead = (found: LigaSummary | null, _text: string, reading?: LigaReading) => {
+  const onLigaRead = (found: LigaSummary | null, pageText: string, reading?: LigaReading) => {
     setWrongCard(found || !reading ? undefined : otherCard(reading.text, ligaLabel));
+    if (found) keepSummary(cardId, found, wantCond.current);
+    if (card && ligaPage) logRead(card, !!found, pageText, reading, { from: 'card', lang: shownLangs[0], uri: ligaPage, label: ligaLabel, edition: { name: card.setName, code: card.setCode }, prizePack: !!ligaEdition(card) });
     if (!found) return setLigaState('failed');
-    keepSummary(cardId, found, wantCond.current);
     // The other finishes are on the same page: no need to load it again for them.
-    if (card && ligaPage && reading) void keepSiblings(card, ligaPage, reading);
+    if (card && ligaPage && reading) void keepSiblings(card, ligaPage, reading, [], 'card');
     setLigaState('idle');
   };
   useEffect(() => {

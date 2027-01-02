@@ -224,6 +224,9 @@ eq('a graded copy and other extras are left out', dataPrices({ ...sprigatitoData
 eq('no price is guessed from a list out of order', dataPrices({ ...sprigatitoData, stock: [at('0', 2, 5), at('0', 2, 0), at('0', 2, 1)] }).filter((x) => !x.label).map((x) => x.value), [5, 1]);
 eq('a card with a Poké Ball foil keeps its foils by hand', ligaSummary(sprigatito, 'foil', { data: { ...sprigatitoData, names: { ...names, '7': 'Poke Ball Foil' } } }), null);
 eq('a plain foil goes by its own range', ligaSummary(sprigatito, 'foil-holo', { data: sprigatitoData })?.min, 6.9);
+const lileep: PageData = { ...sprigatitoData, price: { '0': { p: '45.00', m: '45.00', g: '45.00' }, '2': { p: '24.90', m: '40.34', g: '59.99' } }, stock: [at('2', 3, 24.9), at('2', 2, 31.41), at('2', 2, 40), at('0', 2, 45)] };
+eq('a card only in foil does not go by one offer filed as normal', ligaSummary(sprigatito, 'only', { lang: 'PT', data: lileep })?.byCond, { NM: 31.41, SP: 24.9 });
+eq('and one most stores file as normal goes by it', ligaSummary(sprigatito, 'only', { lang: 'PT', data: { ...lileep, stock: [at('0', 2, 45), at('0', 2, 46), at('2', 2, 50)] } })?.byCond, { NM: 45 });
 eq('to pick by hand, each price says its print', [...new Set(pricesFor(sprigatito, undefined, undefined, sprigatitoData).map((x) => x.finish))], ['normal', 'holo', 'reverse']);
 
 const weedle = readFileSync(new URL('./fixtures/liga-list-weedle-001.txt', import.meta.url), 'utf8');

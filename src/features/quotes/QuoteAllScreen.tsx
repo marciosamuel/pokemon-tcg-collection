@@ -8,6 +8,7 @@ import { useDeckNeeds } from '../../hooks';
 import { allowNotices } from '../../native/behind';
 import { Body, Button, Card_, Chip, H2, IconButton, Muted, ProgressBar, Screen, Title } from '../../ui/ui';
 import { readsAlone } from './liga';
+import { copyQuoteLog } from './quoteLog';
 import { useLocalNames } from '../../data/local';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
@@ -200,6 +201,8 @@ export function QuoteAllScreen({ navigation, route }: StackProps<'QuoteAll'>) {
               ))}
           </Card_>
         ) : null}
+
+        <Button small variant="ghost" icon="copy" label="Copiar log da cotação" onPress={() => void copyQuoteLog()} />
       </ScrollView>
     </Screen>
   );

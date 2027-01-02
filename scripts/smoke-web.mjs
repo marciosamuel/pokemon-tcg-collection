@@ -907,6 +907,7 @@ await step('20-stray-note', async () => {
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   if (await page.getByText('Cartas que podem ter sumido').count()) throw new Error('note shown before it was asked for');
   await page.getByLabel('Ajustes').click(); await page.getByText('Backup').waitFor();
+  await seen('Copiar log da cotação').scrollIntoViewIfNeeded(); await shot('20-log-settings');
   await tapSeen('Ver cartas cotadas que não estão na coleção'); await seen('O aviso com essas cartas está no Início.').waitFor();
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
   await seen('Cartas que podem ter sumido').waitFor(); await seen('cotação ou numeração guardada', false).waitFor(); await shot('20-stray-home');
@@ -937,6 +938,11 @@ await step('21-quote-all', async () => {
   await page.evaluate(() => localStorage.removeItem('smoke-block'));
   await page.getByLabel('Voltar').filter({ visible: true }).last().click();
   await seen('Terminei').waitFor({ timeout: 25000 }); await seen(/^\d+ cartas? cotadas? agora$/).waitFor(); await shot('21-done');
+  // The log tells how each card went, the check of the store among them.
+  await tapSeen('Copiar log da cotação'); await seen('Log da cotação copiado. Cole na conversa.').waitFor();
+  const log = await page.evaluate(() => navigator.clipboard.readText());
+  for (const part of ['Log da cotação, Pokédeck', 'a Liga pediu a verificação', 'Com preço', 'ligapokemon.com.br', ' | fila']) if (!log.includes(part)) throw new Error(`log without "${part}": ${log.slice(0, 600)}`);
+  console.log(log.slice(0, 1500).replace(/^/gm, 'LOG '));
   const awake = await page.evaluate(() => globalThis.__AWAKE__);
   if (awake.held !== 0 || awake.asked < 2) throw new Error('display hold: ' + JSON.stringify(awake));
   await page.goto('http://localhost:8099/'); await page.getByText('Fichários').first().waitFor();
