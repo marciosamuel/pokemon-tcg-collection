@@ -235,7 +235,7 @@ export type ViewKey = 'all' | 'have' | 'want' | 'trade' | `list:${string}`;
 export const OPENING_KINDS = [
   { key: 'booster', label: 'Booster' },
   { key: 'blister', label: 'Blister' },
-  { key: 'combo', label: 'Combo / box' },
+  { key: 'combo', label: 'Coleção / combo' },
   { key: 'etb', label: 'Elite Trainer Box' },
   { key: 'display', label: 'Caixa de boosters' },
   { key: 'tin', label: 'Lata' },
@@ -243,17 +243,22 @@ export const OPENING_KINDS = [
 ] as const;
 export type OpeningKind = (typeof OPENING_KINDS)[number]['key'];
 
-/** Copies of one card that came out of an opening. */
-export type OpeningPull = { cardId: string; qty: number };
+/** Copies of one card that came out of an opening. `promo`: it came with the product, not out of a booster. */
+export type OpeningPull = { cardId: string; qty: number; promo?: boolean };
+
+/** The boosters of one expansion inside what was opened. */
+export type OpeningBoosters = { setId: string; setName: string; packs: number };
 
 /** Boosters (or a product with boosters) opened at one time: what was paid and the cards that came out. */
 export type Opening = {
   id: string;
   kind: OpeningKind;
-  /** The expansion being looked at; the cards may come from more than one (a combo with mixed boosters). */
+  /** The expansion being looked at: one of `boosters`. */
   setId?: string;
   setName?: string;
-  /** How many boosters were opened. */
+  /** The boosters, by expansion. Openings made before 3.9.0 do not have it (see `boostersOf`). */
+  boosters?: OpeningBoosters[];
+  /** How many boosters were opened, of all the expansions. */
   packs: number;
   /** What was paid for all of it, in BRL. */
   cost?: number;

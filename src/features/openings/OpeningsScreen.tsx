@@ -5,10 +5,12 @@ import { useQuotes } from '../quotes/quotes';
 import { Button, Card_, Empty, H2, IconButton, Muted, Screen, Title } from '../../ui/ui';
 import type { StackProps } from '../../navigation';
 import { useStore } from '../../store';
+import { useLocalNames } from '../../data/local';
+import type { Opening, OpeningKind } from '../../types';
 import { useOpenings } from './store';
 import { chip, usePalette } from '../../ui/theme';
 import { count, fmtBRL, stamp } from '../../lib/format';
-import { openingTotals } from './openings';
+import { copiesOf, expansionsLabel, openingTotals } from './openings';
 import { kindLabel, OpeningStats } from './OpeningScreen';
 
 /** The openings the person kept, the newest first, with what all of them cost and gave back. */
@@ -18,6 +20,8 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
   const openings = useOpenings((s) => s.openings);
   const liga = useQuotes((s) => s.liga);
   const lang = useStore((s) => s.settings.defaultLang);
+  const known = useStore((s) => s.cards);
+  const local = useLocalNames();
 
   const rows = useMemo(() => [...openings].sort((a, b) => b.at - a.at).map((o) => ({ o, t: openingTotals(o, liga) })), [openings, liga]);
   // The sum only sets value against cost for the openings that say what was paid.
@@ -28,7 +32,12 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
   const unquoted = rows.reduce((a, r) => a + r.t.cards - r.t.priced, 0);
   const packs = rows.reduce((a, r) => a + r.o.packs, 0);
 
-  const start = () => navigation.navigate('Opening', { openingId: useOpenings.getState().start({ lang }) });
+  const start = (kind: OpeningKind) => navigation.navigate('Opening', { openingId: useOpenings.getState().start({ kind, lang }) });
+  // A product goes by the promo it brought, which is what its box is named after; the others by their expansions.
+  const nameOf = (o: Opening) => {
+    const promo = known[[...copiesOf(o.pulls, 'promo').keys()][0]];
+    return promo ? `${local.name(promo)} · ${kindLabel(o)}` : [kindLabel(o), expansionsLabel(o)].filter(Boolean).join(' · ');
+  };
 
   return (
     <Screen>
@@ -43,10 +52,11 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
               <IconButton icon="back" label="Voltar" onPress={() => navigation.goBack()} />
               <View style={{ flex: 1 }}>
                 <Title>Aberturas</Title>
-                <Muted>Boosters, combos e boxes que você abriu: o que saiu e se valeu o gasto.</Muted>
+                <Muted>Boosters, coleções e combos que você abriu: o que saiu e se valeu o gasto.</Muted>
               </View>
             </View>
-            <Button label="Abrir booster ou combo" icon="plus" variant="accent" onPress={start} />
+            <Button label="Abrir booster" icon="plus" variant="accent" onPress={() => start('booster')} />
+            <Button label="Abrir coleção com promo" icon="star" variant="secondary" onPress={() => start('combo')} />
             {rows.length ? (
               <Card_>
                 <H2>No total</H2>
@@ -58,19 +68,19 @@ export function OpeningsScreen({ navigation }: StackProps<'Openings'>) {
             ) : null}
           </View>
         }
-        ListEmptyComponent={<Empty icon="package" title="Nenhuma abertura ainda" text="Abriu booster? Toque no botão acima, escolha a expansão e vá tocando nas cartas que saíram. Elas entram na coleção e o app soma quanto valem." />}
+        ListEmptyComponent={<Empty icon="package" title="Nenhuma abertura ainda" text={'Abriu booster? Escolha a expansão e vá tocando nas cartas que saíram. Box com carta promo e boosters variados entra em "Abrir coleção com promo". As cartas entram na coleção e o app soma quanto valem.'} />}
         renderItem={({ item: { o, t } }) => {
           const badge = chip(t.balance === undefined || t.priced < t.cards ? 'gray' : t.balance >= 0 ? 'green' : 'pink', p);
           return (
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate('Opening', { openingId: o.id })}
-              accessibilityLabel={`${kindLabel(o)} ${o.setName ?? ''}`.trim()}
+              accessibilityLabel={nameOf(o)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: p.surface, opacity: pressed ? 0.8 : 1, borderWidth: 1, borderColor: p.border, borderRadius: 16, padding: 12 })}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text numberOfLines={1} style={{ color: p.text, fontWeight: '700', fontSize: 14 }}>
-                  {`${kindLabel(o)}${o.setName ? ` · ${o.setName}` : ''}`}
+                  {nameOf(o)}
                 </Text>
                 <Muted style={{ fontSize: 12 }}>{`${stamp(o.at)} · ${count(o.packs, 'booster', 'boosters')} · ${count(t.copies, 'carta', 'cartas')}`}</Muted>
                 <Muted style={{ fontSize: 12 }}>{`${o.cost ? `Paguei ${fmtBRL(o.cost)}` : 'Sem valor pago'} · cartas valem ${fmtBRL(t.value)}${t.priced < t.cards ? ` · ${t.cards - t.priced} sem cotação` : ''}`}</Muted>

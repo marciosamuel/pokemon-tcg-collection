@@ -24,10 +24,10 @@ const round = (v: number) => Math.round(v * 100) / 100;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Everything that moved money: what was written down, the boosters opened and the tournament entries. */
-export function allMoney(money: Money[], openings: Pick<Opening, 'id' | 'cost' | 'at' | 'setName'>[], tournaments: Tournament[]): Money[] {
+export function allMoney(money: Money[], openings: Pick<Opening, 'id' | 'cost' | 'at' | 'setName' | 'boosters'>[], tournaments: Tournament[]): Money[] {
   return [
     ...money,
-    ...openings.filter((o) => o.cost).map((o): Money => ({ id: `opening:${o.id}`, side: 'spent', kind: 'booster', amount: o.cost!, at: o.at, note: o.setName })),
+    ...openings.filter((o) => o.cost).map((o): Money => ({ id: `opening:${o.id}`, side: 'spent', kind: 'booster', amount: o.cost!, at: o.at, note: o.boosters?.map((b) => b.setName).join(' + ') || o.setName })),
     ...tournaments.filter((t) => t.entry).map((t): Money => ({ id: `tournament:${t.id}`, side: 'spent', kind: 'entry', amount: t.entry!, at: t.at, note: t.deckName })),
   ].sort((a, b) => b.at - a.at);
 }
