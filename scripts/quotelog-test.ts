@@ -21,6 +21,7 @@ eq('a page that never answered', why(''), { result: 'silent' });
 eq('the check of the store', why('www.ligapokemon.com.br\nPerforming security verification'), { result: 'check' });
 eq('another card', why('Bronzong (064/084)\nPreço Médio', { label: 'Pikachu (025/084)' }), { result: 'other', detail: 'Bronzong (064/084)' });
 eq('a list in place of a card', why(weedle, { label: 'Weedle (001/086)' }), { result: 'list' });
+eq('a card the store does not have there', why('Pokemon Marketplace\nItens encontrados\nNenhum item encontrado com a busca realizada.\nMagcargo do Ethan (036/182)'), { result: 'none' });
 eq('the regular edition in place of the Prize Pack', why(bronzong, { prizePack: true }), { result: 'pack' });
 eq('the card, without a price for the finish', why(bronzong, { label: 'Bronzong (064/084)' }), { result: 'price' });
 const data: PageData = {

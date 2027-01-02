@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuotes } from './quotes';
 import { englishName, listSets, type CardDb } from '../../data/tcgdex';
 import type { Card } from '../../types';
-import { ligaEdition } from './edition';
+import { ligaEdition, prizeNumbering } from './edition';
 import { isEnergySet, isPromoSet, ligaCardName, ligaCardUrl, ligaName, ligaNumber, ligaUrl } from '../../lib/format';
 
 export { ligaEdition, readsAlone } from './edition';
@@ -11,6 +11,12 @@ export { ligaEdition, readsAlone } from './edition';
 const pageOf = (card: Card, label: string, number: string) => {
   const ed = ligaEdition(card);
   return `${ligaCardUrl(label, number)}${ed ? `&ed=${ed}` : ''}`;
+};
+
+/** The name of a Prize Pack print at the store, which numbers each series by its own size. */
+const prizeLabel = (card: Card, name: string): string | undefined => {
+  const numbering = prizeNumbering(card);
+  return numbering && `${ligaCardName(name)} ${numbering}`;
 };
 
 /** "018/208": a numbering as it is printed in the corner of a card. */
@@ -73,7 +79,7 @@ export function useLigaPrint(card?: Card): LigaPrint {
   const storeName = db ? english : card.name;
   if (!storeName) return { print };
   const typed = print?.match(PRINT);
-  const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaName({ name: storeName, number: card.number }, size?.official, size?.promo, size?.energies);
+  const label = typed ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})` : ligaEdition(card) ? prizeLabel(card, storeName) : ligaName({ name: storeName, number: card.number }, size?.official, size?.promo, size?.energies);
   return { label, page: label ? pageOf(card, label, typed ? typed[1] : ligaNumber(card.number, size?.energies)) : undefined, search: ligaUrl(storeName), print };
 }
 
@@ -90,6 +96,8 @@ export async function ligaPrintOf(card: Card): Promise<LigaPrint> {
   const energies = !db && isEnergySet(set ?? { id: card.setId });
   const label = typed
     ? `${ligaCardName(storeName)} (${typed[1]}/${typed[2]})`
-    : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }), energies);
+    : ligaEdition(card)
+      ? prizeLabel(card, storeName)
+      : ligaName({ name: storeName, number: card.number }, set?.cardCount?.official, !db && isPromoSet(set ?? { id: card.setId }), energies);
   return { label, page: label ? pageOf(card, label, typed ? typed[1] : ligaNumber(card.number, energies)) : undefined, search: ligaUrl(storeName), print };
 }

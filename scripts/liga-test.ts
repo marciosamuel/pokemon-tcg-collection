@@ -6,7 +6,7 @@ import { databaseEnergyName, energiesNamed, energyNameIn, ligaEnergyName } from 
 import { strayPrints } from '../src/features/cards/prints';
 import { readFileSync } from 'node:fs';
 import { dataPrices, isExact, isHumanCheck, listedPage, type PageData, ligaPageToKeep, ligaSummary, offerLang, otherCard, priceFor, pricesFor, quoteNote, sameLigaPage } from '../src/features/quotes/ligaPage';
-import { ligaEdition, readsAlone } from '../src/features/quotes/edition';
+import { ligaEdition, readsAlone , otherPadding, prizeNumbering } from '../src/features/quotes/edition';
 import { finishSiblings, foilCard, ligaFinish } from '../src/features/cards/finishes';
 import { AUTO_MANY, autoQueue, quoteQueue, type QuoteScope } from '../src/features/quotes/queue';
 
@@ -181,6 +181,10 @@ eq('a stamped print goes alone', finishSiblings({ ...common, id: 's', origin: 'c
 // Prize Pack prints: an edition of the store with its own page.
 const prize = (series: string, more: object = {}) => mk('p', { stamp: series, origin: 'c', rarity: 'Common', ...more });
 eq('the edition of a Prize Pack', [ligaEdition(prize('Prize Pack Series Three')), ligaEdition(prize('Prize Pack Series Ten')), ligaEdition(prize('30 anos')), ligaEdition(common)], ['PPPS3', 'PPPS10', undefined, undefined]);
+const numbered = (series: string, number: string) => prizeNumbering(prize(series, { number }) as never);
+eq('a Prize Pack is numbered by the size of its series', [numbered('Prize Pack Series Eight', '036'), numbered('Prize Pack Series Three', '79'), numbered('Prize Pack Series Six', '114'), numbered('Prize Pack Series Fifteen', '1')], ['(036/90)', '(079/163)', '(114/094)', undefined]);
+const magcargo = "https://www.ligapokemon.com.br/?view=cards/card&card=Ethan's%20Magcargo%20(036%2F90)&num=036&ed=PPPS8";
+eq('the size written the other way', [otherPadding(magcargo), otherPadding(magcargo.replace('90', '094')), otherPadding(magcargo.replace('90', '163')), otherPadding(magcargo.replace('PPPS8', 'DRI'))], [magcargo.replace('90', '090'), magcargo.replace('90', '94'), undefined, undefined]);
 eq('its finish: plain, foil, and a card only printed in foil', [ligaFinish(prize('Prize Pack Series Three')), ligaFinish(prize('Prize Pack Series Three', { foil: 'holo' })), ligaFinish(prize('Prize Pack Series Three', { rarity: 'Double rare' }))], ['normal', 'foil-holo', 'only']);
 eq('what the app reads alone', [readsAlone(common), readsAlone(prize('Prize Pack Series Three')), readsAlone(prize('30 anos'))], [true, true, false]);
 const prizePage = `Play! Pokémon Prize Pack Series Three\n${cardPage}`;
