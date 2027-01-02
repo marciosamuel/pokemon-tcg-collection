@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuotes } from '../quotes/quotes';
 import { cardFromBrief, getSet, type SetBrief } from '../../data/tcgdex';
@@ -91,6 +91,44 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   // The form is open while the opening is new; after that it folds into one line, so the cards are close.
   const [details, setDetails] = useState(() => !opening?.cost && !opening?.pulls.length);
   const [paid, setPaid] = useState(opening?.cost ? String(opening.cost).replace('.', ',') : '');
+
+  // The Android back button leaves the choice of an expansion as the arrow does, when there is an opening to go back to.
+  const canClosePicker = !!picking && !!opening && (boostersOf(opening).length > 0 || bringsPromo(opening.kind) || opening.pulls.some((x) => x.promo));
+  useEffect(() => {
+    if (!canClosePicker) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPicking(undefined);
+      return true;
+    });
+    return () => sub.remove();
+  }, [canClosePicker]);
+
+  // The window does not shrink with the keyboard: the field of the price is brought above it, with room below to scroll.
+  const listRef = useRef<FlatList<Card>>(null);
+  const scrolled = useRef(0);
+  const paidBox = useRef<View>(null);
+  const paying = useRef(false);
+  const [keyboard, setKeyboard] = useState(0);
+  const showPaid = (top: number, height: number) => {
+    setKeyboard(height);
+    // After the room below is laid out, or the list would stop short.
+    setTimeout(() => {
+      paidBox.current?.measureInWindow((_x, y, _w, h) => {
+        const hidden = y + h + 40 - top;
+        if (hidden > 0) listRef.current?.scrollToOffset({ offset: scrolled.current + hidden, animated: true });
+      });
+    }, 60);
+  };
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      if (paying.current) showPaid(e.endCoordinates.screenY, e.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   // An opening left with nothing in it is not kept.
   useEffect(
@@ -247,7 +285,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
           ListHeaderComponent={
             <View style={{ gap: 12, paddingBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <IconButton icon="back" label="Voltar" onPress={() => (boosters.length || hasPromo ? setPicking(undefined) : navigation.goBack())} />
+                <IconButton icon="back" label="Voltar" onPress={() => (canClosePicker ? setPicking(undefined) : navigation.goBack())} />
                 <View style={{ flex: 1 }}>
                   <Title>De qual expansão?</Title>
                   <Muted>{`${picking.for === 'promo' ? 'Escolha a expansão escrita na carta promo.' : 'Escolha a do booster que você abriu.'} As mais novas vêm primeiro.`}</Muted>
@@ -299,8 +337,13 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   return (
     <Screen>
       <FlatList
+        ref={listRef}
         key={`cards-${layout}-${columns}`}
-        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 80 }}
+        onScroll={(e) => {
+          scrolled.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 80 + keyboard }}
         data={shown}
         numColumns={layout === 'list' ? 1 : columns}
         keyExtractor={(c) => c.id}
@@ -357,16 +400,27 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
                 ))}
                 <Button small variant="secondary" icon="plus" label={boosters.length ? 'Boosters de outra expansão' : 'Adicionar boosters'} onPress={() => setPicking({ for: 'add' })} />
                 <Muted>Quanto você pagou por tudo (R$)</Muted>
-                <Input
-                  icon="dollar"
-                  placeholder="0,00"
-                  keyboardType="decimal-pad"
-                  value={paid}
-                  onChangeText={(t) => {
-                    setPaid(t);
-                    update(opening.id, { cost: parseBRL(t) });
-                  }}
-                />
+                <View ref={paidBox} collapsable={false}>
+                  <Input
+                    icon="dollar"
+                    placeholder="0,00"
+                    keyboardType="decimal-pad"
+                    value={paid}
+                    onFocus={() => {
+                      paying.current = true;
+                      // The keyboard may be open already, from the search.
+                      const open = Keyboard.metrics?.();
+                      if (open) showPaid(open.screenY, open.height);
+                    }}
+                    onBlur={() => {
+                      paying.current = false;
+                    }}
+                    onChangeText={(t) => {
+                      setPaid(t);
+                      update(opening.id, { cost: parseBRL(t) });
+                    }}
+                  />
+                </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Chip compact label={`Idioma: ${opening.lang}`} accessibilityLabel="Trocar o idioma" onPress={pickLang} />
                   <Chip compact color="yellow" label="Pronto" accessibilityLabel="Fechar os detalhes" onPress={() => setDetails(false)} />
