@@ -228,6 +228,9 @@ export function otherCard(text: string, label?: string): string | undefined {
   return titles[titles.length - 1].title;
 }
 
+/** True when the store answered that it has no such card. */
+export const foundNothing = (text: string): boolean => /nenhum item encontrado/i.test(text) && !/Lojas Vendendo/i.test(text);
+
 /** The edition of a card: its name as the card database writes it, in English, and its code. */
 export type Edition = { name?: string; code?: string };
 

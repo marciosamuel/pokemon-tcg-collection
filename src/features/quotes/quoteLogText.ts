@@ -1,15 +1,16 @@
 import type { LigaFinish } from '../../lib/format';
 import { LANG_NAMES, type Condition, type Lang } from '../../types';
-import { dataPrices, isHumanCheck, isPrizePackPage, otherCard, type Edition, type PageData } from './ligaPage';
+import { dataPrices, isHumanCheck, foundNothing, isPrizePackPage, otherCard, type Edition, type PageData } from './ligaPage';
 
 /**
  * How an attempt to price a card ended. `ok`: priced; `hand`: the person picked the price. The others
  * are why there is no price: `eye` the app does not read this print by itself, `name` and `number` the
  * address could not be built, `silent` the page did not answer, `check` the store asked for its check,
- * `list` the address opened no page of a card, `other` it opened another card, `pack` the regular
+ * `none` the store
+ * knows no such card, `list` the address opened no page of a card, `other` it opened another card, `pack` the regular
  * edition in place of the Prize Pack, `price` the page has no price for this finish.
  */
-export type QuoteResult = 'ok' | 'hand' | 'eye' | 'name' | 'number' | 'silent' | 'check' | 'list' | 'other' | 'pack' | 'price';
+export type QuoteResult = 'ok' | 'hand' | 'eye' | 'name' | 'number' | 'silent' | 'check' | 'none' | 'list' | 'other' | 'pack' | 'price';
 
 export type LogEntry = {
   at: number;
@@ -49,6 +50,7 @@ export function whyNot(seen: string, reading: Reading | undefined, ask: Asked): 
   const text = reading?.text ?? seen;
   if (!text.trim()) return { result: 'silent' };
   if (isHumanCheck(text)) return { result: 'check' };
+  if (foundNothing(text)) return { result: 'none' };
   const other = otherCard(text, ask.label);
   if (other) return { result: 'other', detail: other };
   const code = reading?.data?.code;
@@ -101,6 +103,7 @@ const REASONS: Record<QuoteResult, string> = {
   number: 'sem numeração para montar o endereço (ou a coleção não carregou)',
   silent: 'a página não respondeu a tempo',
   check: 'a Liga pediu a verificação',
+  none: 'a Liga não achou esta carta neste endereço',
   list: 'não abriu a página de uma carta (lista, busca vazia ou erro)',
   other: 'abriu outra carta',
   pack: 'abriu a edição comum, não a do Prize Pack',

@@ -5,7 +5,8 @@ import { WebView, type WebViewMessageEvent } from '../../native/webview';
 import type { Lang } from '../../types';
 import type { LigaFinish } from '../../lib/format';
 import { READ_PAGE } from './pageScripts';
-import { isHumanCheck, ligaSummary, listedPage, otherCard, type Edition, type LigaSummary, type PageData, type PageLink } from './ligaPage';
+import { otherPadding } from './edition';
+import { foundNothing, isHumanCheck, ligaSummary, listedPage, otherCard, type Edition, type LigaSummary, type PageData, type PageLink } from './ligaPage';
 import type { LigaReading } from './keepReading';
 
 /** The text of a page with what its offers carry besides text, for a report of a reading that failed. */
@@ -69,7 +70,7 @@ export function LigaAuto({ uri, onDone, timeout = 15000, finish: kind = 'normal'
       if (!text || done.current) return;
       lastLigaText = seen.current = pageReport(text, offers);
       reading.current = { text, offers, data: facts, opened: at };
-      const next = at === uri ? listedPage(text, links, uri, label, edition) : undefined;
+      const next = at === uri ? (listedPage(text, links, uri, label, edition) ?? (foundNothing(text) ? otherPadding(uri) : undefined)) : undefined;
       if (next) return setListed({ from: uri, to: next });
       if (otherCard(text, label)) return finish(null);
       // The code of the card is not always the one of the store: another edition that opened by it is no answer.

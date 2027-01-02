@@ -1,5 +1,4 @@
-Pokédeck 3.8.0: log da cotação.
+Pokédeck 3.8.1: preço das cartas de Prize Pack.
 
-- O botão "Copiar log da cotação", em Cotações e em Ajustes, copia as últimas 200 tentativas de preço na Liga para você colar na conversa
-- Cada carta sem preço diz o motivo: não achou a página, abriu outra carta, não tem preço para o acabamento, a Liga pediu a verificação ou a página demorou
-- Uma carta que só existe em foil não pega mais o preço de um anúncio cadastrado por engano como normal
+- A Liga numera cada série de Prize Pack do seu jeito (o Ethan's Magcargo é 036/90 na série 8, e não 036/182). O app agora abre a página por esse número
+- O log diz quando a Liga respondeu que não achou a carta
