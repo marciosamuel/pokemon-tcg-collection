@@ -141,6 +141,7 @@ eq('a page of another card', otherCard(bronzong, 'Bronzong (065/084)'), 'Bronzon
 eq('same number and name, another size of the set', otherCard(bronzong, 'Bronzong (064/090)'), undefined);
 eq('same number, another card of another set', otherCard(bronzong, 'Murkrow (064/128)'), 'Bronzong (064/084)');
 eq('a name in Portuguese with the same numbering', otherCard('Talento do Lauro (139/131)\nPreço Médio\n', "Larry's Skill (139/131)"), undefined);
+eq('a number with the letter a Prize Pack gives it', [otherCard('Magcargo do Ethan (036b/90)\nPreço Médio\n', "Ethan's Magcargo (036/90)"), otherCard('Conkeldurr (049a/90)\nPreço Médio\n', "Ethan's Magcargo (036/90)")], [undefined, 'Conkeldurr (049a/90)']);
 eq('a promo and an energy', [otherCard('Zarude (88/∞)\nPreço Médio', 'Zarude (088/∞)'), otherCard('Water Energy (Mega Evolution) (MEE003/008)\nPreço Médio', 'Water Energy (Mega Evolution) (MEE003/008)')], [undefined, undefined]);
 eq('a page that does not tell, or nothing to compare', [otherCard('Preço Médio\nN', 'Zarude (088/∞)'), otherCard(bronzong), otherCard('Just a moment...', 'Zarude (088/∞)')], [undefined, undefined, undefined]);
 
