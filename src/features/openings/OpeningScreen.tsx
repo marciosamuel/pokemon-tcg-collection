@@ -106,7 +106,7 @@ export function OpeningScreen({ navigation, route }: StackProps<'Opening'>) {
   // The window does not shrink with the keyboard: the field of the price is brought above it, with room below to scroll.
   const listRef = useRef<FlatList<Card>>(null);
   const scrolled = useRef(0);
-  const paidBox = useRef<View>(null);
+  const paidBox = useRef<React.ComponentRef<typeof View>>(null);
   const paying = useRef(false);
   const [keyboard, setKeyboard] = useState(0);
   const showPaid = (top: number, height: number) => {
