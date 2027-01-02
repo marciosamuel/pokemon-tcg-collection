@@ -47,9 +47,10 @@ const text = logText(
   '3.8.0',
   new Date(2027, 0, 1, 12, 0).getTime(),
 );
-has('the header and the count', text, 'Pokédeck 3.8.0 · 01/01 12:00', '2x preço achado', '1x não abriu a página de uma carta');
-has('a failure in full', text, '01/01 10:03 · Pikachu SVI 063 · reverse foil, Japonês, NM · fila', uri, 'Página: Nenhum resultado');
+has('the header and the count', text, 'Pokédeck 3.8.0, 01/01 12:00', '2x preço achado', '1x não abriu a página de uma carta');
+has('a failure in full', text, '01/01 10:03 | Pikachu SVI 063 | reverse foil, Japonês, NM | fila', uri, 'Página: Nenhum resultado');
 has('the price found, and the one that is not exact', text, '\n  R$ 2,50 (NM PT)', '≈ R$ 1,00 (menor da página, qualquer estado e idioma)');
-eq('failures come first', text.indexOf('FALHAS') < text.indexOf('COM PREÇO'), true);
+has('a finish its name already says is not repeated', logText([e(1, { card: 'Centiskorch PBL 010 Reverse foil', finish: 'foil', lang: 'PT', want: 'SP' })], '3.8.0'), 'Reverse foil | Português, SP');
+eq('failures come first', text.indexOf('Falhas (') < text.indexOf('Com preço'), true);
 
 if (failed) process.exit(1);

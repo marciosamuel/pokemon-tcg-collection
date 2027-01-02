@@ -941,7 +941,7 @@ await step('21-quote-all', async () => {
   // The log tells how each card went, the check of the store among them.
   await tapSeen('Copiar log da cotação'); await seen('Log da cotação copiado. Cole na conversa.').waitFor();
   const log = await page.evaluate(() => navigator.clipboard.readText());
-  for (const part of ['Log da cotação · Pokédeck', 'a Liga pediu a verificação', 'COM PREÇO', 'ligapokemon.com.br', ' · fila']) if (!log.includes(part)) throw new Error(`log without "${part}": ${log.slice(0, 600)}`);
+  for (const part of ['Log da cotação, Pokédeck', 'a Liga pediu a verificação', 'Com preço', 'ligapokemon.com.br', ' | fila']) if (!log.includes(part)) throw new Error(`log without "${part}": ${log.slice(0, 600)}`);
   console.log(log.slice(0, 1500).replace(/^/gm, 'LOG '));
   const awake = await page.evaluate(() => globalThis.__AWAKE__);
   if (awake.held !== 0 || awake.asked < 2) throw new Error('display hold: ' + JSON.stringify(awake));

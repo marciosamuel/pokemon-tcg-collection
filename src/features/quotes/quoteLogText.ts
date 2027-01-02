@@ -123,8 +123,14 @@ function outcome(e: LogEntry): string {
   return `${e.about || !e.cond || e.cond !== e.want ? '≈ ' : ''}${price} (${of}${e.about ? ', preço em imagem' : ''})`;
 }
 
+/** The finish asked for, unless the name of the print already says it. */
+const finishWord = (e: LogEntry) => {
+  const word = e.finish && FINISH_WORDS[e.finish];
+  return word && e.card.toLowerCase().includes(word) ? undefined : word;
+};
+
 const line = (e: LogEntry) =>
-  `${when(e.at)} · ${e.card} · ${[e.finish && FINISH_WORDS[e.finish], e.lang && LANG_NAMES[e.lang].replace(/ \(.*\)$/, ''), e.want].filter(Boolean).join(', ')}${e.from ? ` · ${FROM[e.from]}` : ''}\n  ${outcome(e)}`;
+  `${when(e.at)} | ${e.card} | ${[finishWord(e), e.lang && LANG_NAMES[e.lang].replace(/ \(.*\)$/, ''), e.want].filter(Boolean).join(', ')}${e.from ? ` | ${FROM[e.from]}` : ''}\n  ${outcome(e)}`;
 
 const more = (e: LogEntry) =>
   [e.uri, e.opened && e.opened !== e.uri && `abriu: ${e.opened}`, ...(e.facts?.split('\n') ?? []), e.excerpt && `Página: ${e.excerpt}`]
@@ -139,10 +145,10 @@ export function logText(entries: LogEntry[], version: string, now = Date.now()):
   const bad = entries.filter((e) => !good(e));
   const fine = entries.filter(good);
   return [
-    `Log da cotação · Pokédeck ${version} · ${when(now)}`,
+    `Log da cotação, Pokédeck ${version}, ${when(now)}`,
     [...tally].sort((a, b) => b[1] - a[1]).map(([r, n]) => `${n}x ${REASONS[r]}`).join('\n'),
-    bad.length ? `FALHAS (da mais nova para a mais antiga)\n\n${bad.map((e) => line(e) + more(e)).join('\n\n')}` : '',
-    fine.length ? `COM PREÇO\n\n${fine.map((e) => line(e) + more(e)).join('\n\n')}` : '',
+    bad.length ? `Falhas (da mais nova para a mais antiga)\n\n${bad.map((e) => line(e) + more(e)).join('\n\n')}` : '',
+    fine.length ? `Com preço\n\n${fine.map((e) => line(e) + more(e)).join('\n\n')}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
