@@ -1,4 +1,4 @@
-Pokédeck 3.7.0: faltantes direto para a Liga.
+Pokédeck 3.8.0: log da cotação.
 
-- Em Faltantes dos decks, o botão "Copiar e abrir a Liga" copia tudo o que falta e abre a Compra por Lista da Liga. Lá é só colar
-- Ao rolar essa tela, os textos não passam mais por baixo do relógio do celular
+- O botão "Copiar log da cotação", em Cotações e em Ajustes, copia as últimas 200 tentativas de preço na Liga para você colar na conversa
+- Cada carta sem preço diz o motivo: não achou a página, abriu outra carta, não tem preço para o acabamento, a Liga pediu a verificação ou a página demorou

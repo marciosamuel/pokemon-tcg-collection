@@ -11,6 +11,7 @@ import { ligaFinish } from '../cards/finishes';
 import { fillEmptyPrices } from '../collection/offers';
 import { copyLang, keepSiblings, keepSummary, type LigaReading } from './keepReading';
 import { ligaEdition, ligaPrintOf, readsAlone } from './liga';
+import { logPlain, logRead } from './quoteLog';
 import { LigaAuto, type LigaSummary } from './LigaAuto';
 import { isHumanCheck, otherCard } from './ligaPage';
 import { AUTO_EVERY, autoQueue } from './queue';
@@ -163,7 +164,10 @@ export function QuoteRunner() {
           // The page the person priced the card on by hand is read in place of the one built here.
           const kept = useQuotes.getState().pages[card.id];
           const uri = kept ?? print.page;
-          if (!uri || !readsAlone(card)) return skip('page');
+          if (!uri || !readsAlone(card)) {
+            logPlain(card, !readsAlone(card) ? 'eye' : !print.search ? 'name' : 'number', { from: auto ? 'auto' : 'queue', lang: copyLang(card.id) });
+            return skip('page');
+          }
           setPage({ cardId: card.id, run, uri, label: kept ? undefined : print.label, try: ++tries.current });
         });
       },
@@ -190,12 +194,14 @@ export function QuoteRunner() {
       streak.current = [];
     };
     const away = AppState.currentState !== 'active';
+    const from = auto ? 'auto' : 'queue';
+    if (found) keepSummary(card.id, found);
+    logRead(card, !!found, pageText, reading, { from, lang: copyLang(card.id), uri: page.uri, label: page.label, edition: { name: card.setName, code: card.setCode }, prizePack: !!ligaEdition(card) });
     if (found) {
-      keepSummary(card.id, found);
       fillEmptyPrices(card.id);
       answered();
       // The other finishes are on the same page: priced now, they need no visit of their own.
-      if (reading) for (const id of await keepSiblings(card, page.uri, reading, queue.map((c) => c.id)).catch(() => [])) known.current.add(id);
+      if (reading) for (const id of await keepSiblings(card, page.uri, reading, queue.map((c) => c.id), from).catch(() => [])) known.current.add(id);
       return go();
     }
     if (isHumanCheck(pageText)) {

@@ -3,11 +3,13 @@ import { useStore } from '../../store';
 import { finishSiblings, ligaFinish } from '../cards/finishes';
 import { fillEmptyPrices } from '../collection/offers';
 import { ligaPrintOf } from './liga';
+import { logRead } from './quoteLog';
 import { ligaSummary, priceFor, type LigaSummary, type PageData } from './ligaPage';
+import type { LogEntry } from './quoteLogText';
 import { useQuotes } from './quotes';
 
 /** What a page of the store said, as it was read. */
-export type LigaReading = { text: string; offers?: string[]; data?: PageData };
+export type LigaReading = { text: string; offers?: string[]; data?: PageData; /** The address it was read at. */ opened?: string };
 
 /** The language of the copy a quote is for: the one of a copy the person has, else the usual one. */
 export const copyLang = (cardId: string): Lang => {
@@ -31,7 +33,7 @@ export function keepSummary(cardId: string, found: LigaSummary, cond: Condition 
  * are in `also`. A price picked by hand stays, unless its card is in `also`. Returns the ones the
  * page had no price for, which another visit would not find either.
  */
-export async function keepSiblings(card: Card, uri: string, reading: LigaReading, also: string[] = []): Promise<string[]> {
+export async function keepSiblings(card: Card, uri: string, reading: LigaReading, also: string[] = [], from?: LogEntry['from']): Promise<string[]> {
   const { cards, owned, states } = useStore.getState();
   const none: string[] = [];
   for (const sib of finishSiblings(card, cards)) {
@@ -45,10 +47,12 @@ export async function keepSiblings(card: Card, uri: string, reading: LigaReading
     if ((pages[sib.id] ?? (await ligaPrintOf(sib)).page) !== uri) continue;
     const found = ligaSummary(reading.text, finish, { lang: copyLang(sib.id), offers: reading.offers, data: reading.data, prizePack: false });
     if (!found) {
+      logRead(sib, false, reading.text, reading, { from, lang: copyLang(sib.id), uri });
       none.push(sib.id);
       continue;
     }
     keepSummary(sib.id, found);
+    logRead(sib, true, reading.text, reading, { from, lang: copyLang(sib.id), uri });
     fillEmptyPrices(sib.id);
   }
   return none;
